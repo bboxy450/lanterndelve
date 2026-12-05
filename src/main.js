@@ -186,6 +186,15 @@ async function clearGuard(o, title) {
 }
 
 // --- visiting things ---------------------------------------------------------------------------------
+const ROADSIDE = {
+  vale: 'They have come down out of the dark to the edge of the lantern light, and they are not moving off the road.',
+  mire: 'The water is still, and then it is not. Something has been waiting under the reeds.',
+  barrow: 'The mounds are open. What was buried here did not stay buried, and it holds the path between the stones.',
+  ash: 'Heat shimmers over the black ground. Shapes stand in it, and the ash does not settle on them.',
+  frost: 'Tracks in the snow, circling. Whatever made them has stopped circling.',
+  storm: 'The air tastes of metal. They wait on the open rock as if the lightning were on their side.',
+  hollow: 'This close to the throne the Gloom does not send scouts. It sends what it trusts.',
+};
 const WARDENS = {
   broodmother: 'Webs hang between the drowned trees like sails. Something vast shifts its weight above them, and the sigil pulses in its nest.',
   colossus: 'A hill of old bones stands up. The sigil burns green behind its ribs where a heart would be.',
@@ -193,7 +202,7 @@ const WARDENS = {
   rimewyrm: 'The snow has a spine. It lifts a head rimed white, and the sigil is frozen into its brow.',
   tempest: 'She stands where the lightning lands and does not flinch. The sigil turns slowly over her open hand.',
 };
-async function interact(o) {
+async function interact(o, ambush = false) {
   const r = G.run, h = r.hero, k = o.kind, v = G.view;
   G.lock = true; showTip(null); v.showPath(null);
   const done = () => { G.cm = costMap(r); hud(); if (G.mode === 'map' && h.hp > 0 && !G.won) { G.lock = false; save(); } };
@@ -202,10 +211,21 @@ async function interact(o) {
   // every place opens as a scene: `ask` shows it with its choices and resolves to the one taken
   const ask = (title, text, options, { what = k === 'stone' ? ['stone', STONE[o.stat]] : k, guards = [], note = '' } = {}) => encounter({ art: sceneArt(what, land, guards), where, title, text, note, options });
   const LEAVE = { label: 'Leave', icon: 'x', color: '#9a93a8', cls: 'stone', value: 0 };
+  // Foes: who they are and what hurts them, then fight or give ground. Falling back puts you on the
+  // tile you came from, so nobody slips past a guard by refusing the fight.
+  const back = !ambush && G.back && World.canStand(r, G.back.x, G.back.y) && !zocOwner(r, G.back.x, G.back.y) ? G.back : null;
+  const traits = (f) => `<b>${f.name}</b>${f.weak ? `, weak to ${ELEMENTS[f.weak].name}` : ''}${f.resist ? `, shrugs off ${ELEMENTS[f.resist].name}` : ''}`;
+  const meet = async (title, text, foes, what, extra = '') => {
+    const go = await ask(title, text, [{ label: ambush ? 'Stand and fight' : 'Fight', detail: `Threat: ${threatName(o)}`, icon: 'sword', color: '#ff8a70', cls: 'red', value: 1 },
+      ...(back ? [{ ...LEAVE, label: 'Fall back', detail: 'Return to where you rode in from' }] : [])], { what, note: foes.map(traits).join('<br>') + extra });
+    if (!go) { h.x = back.x; h.y = back.y; G.back = null; v.placeHero(h.x, h.y); entered(true); }
+    return go;
+  };
   if (o.used) { toast('Nothing more to find here.'); return done(); }
 
   if (k === 'rival') {
-    const name = HERALDS[o.cls].name, loot = o.relics.filter((id) => !ownedRelics(h).includes(id));
+    const name = HERALDS[o.cls].name, loot = o.relics.filter((id) => !ownedRelics(h).includes(id)), def = heraldDef(o);
+    if (!(await meet(name, ambush ? 'Hooves in the dark, then a lantern that burns the wrong colour. It has found you.' : 'A rider of the Gloom, with a lantern that burns the wrong colour. It has been gathering what you have not.', [def], ['rider', HERALDS[o.cls].look], `<br>Level <b>${o.level}</b>${o.relics.length ? ` · carries ${o.relics.map((id) => RELICS[id].name).join(', ')}` : ''}`))) return done();
     if (!(await clearGuard(o, name))) return;
     if (loot.length) await gainRelic(await pickRelic({ title: `Spoils of the ${name}`, text: 'It carried what it plundered. Take one.', relics: loot }));
     toast(`The ${name} is unhorsed for good.`);
@@ -214,7 +234,8 @@ async function interact(o) {
   if (k === 'house') { await house(o, sceneArt('house', land), where); refresh(); return done(); }
   if (k === 'stack' || k === 'lair') {
     const lead = FOES[o.group.reduce((a, b) => (FOES[b].tier > FOES[a].tier ? b : a))];
-    if (k === 'lair') await ask(lead.name, WARDENS[o.key], [{ label: 'Break the sigil', detail: `Fight ${foeLine(o.group)}`, icon: 'sword', color: '#ff8a70', cls: 'red', value: 1 }], { what: lead.model, note: `Sigils broken: <b>${h.sigils.length} of ${SIGILS}</b>${lead.weak ? ` · weak to <b>${ELEMENTS[lead.weak].name}</b>` : ''}` });
+    const pack = [...new Set(o.group)].map((f) => FOES[f]);
+    if (!(await meet(k === 'lair' ? lead.name : pack.length > 1 ? `${lead.name} and company` : o.group.length > 1 ? `${lead.name}s` : lead.name, k === 'lair' ? WARDENS[o.key] : ROADSIDE[land], pack, lead.model, k === 'lair' ? `<br>Sigils broken: <b>${h.sigils.length} of ${SIGILS}</b>` : ''))) return done();
     if (!(await clearGuard(o, k === 'lair' ? lead.name : ''))) return;
     if (k === 'lair') { h.sigils.push(o.key); toast(`Sigil broken (${h.sigils.length}/${SIGILS}).`); if (h.sigils.length === SIGILS) toast('The Hollow Throne is unsealed!'); }
     removeObject(r, o); refresh(); return done();
@@ -258,10 +279,14 @@ async function interact(o) {
       if (i >= 0) { const [c] = h.deck.splice(i, 1); o.used = true; sfx.debuff(); toast(`${cardView(c).name} removed.`); refresh(); }
     }
   } else if (k === 'mine') {
-    if (!o.owned) { o.owned = true; o.seized = false; sfx.coin(); toast(`Mine claimed: +${mineIncome(o)} gold each day.`); refresh(); } else toast('Your miners are hard at work.');
+    const pay = mineIncome(o);
+    if (await ask('Gold Mine', o.owned ? 'Picks ring in the dark below. Your miners are hard at work.' : o.seized ? 'A herald drove your miners off. The shaft is quiet and the lamps are out.' : 'A shaft, a winch and a cold lamp. Whoever worked it left in a hurry.',
+      o.owned ? [LEAVE] : [{ label: o.seized ? 'Take it back' : 'Claim the mine', detail: `+${pay} gold each dawn`, icon: 'coin', value: 1 }, LEAVE], { what: ['mine', o.owned ? 1 : undefined], note: o.owned ? `It pays <b>${pay}</b> gold each dawn.` : '' })) { o.owned = true; o.seized = false; sfx.coin(); toast(`Mine claimed: +${pay} gold each day.`); refresh(); }
   } else if (k === 'altar') {
-    await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, ownedRelics(h)) }));
-    o.used = true; refresh();
+    if (await ask('Relic Altar', 'Two things rest on the stone, lit from nowhere. The air says plainly that only one of them will let itself be lifted.', [{ label: 'Approach the altar', detail: 'Choose one of two relics', icon: 'gem', color: '#c08aff', value: 1 }, LEAVE])) {
+      await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, ownedRelics(h)) }));
+      o.used = true; refresh();
+    }
   } else if (k === 'archive') {
     const cards = rollCards(r.rng, 3, { lean: lean(r), only: 'rare' }), i = await pickCard({ title: 'Sunken Archive', text: 'Three pages survived the damp. You can carry one out.', cards, skip: 'Leave them' });
     if (i >= 0) { h.deck.push(cards[i]); o.used = true; sfx.buff(); refresh(); }
@@ -276,14 +301,16 @@ async function interact(o) {
     const to = await ask('Waygate', 'The arch hums. Through it, other skies. A gate only opens on gates you have already found.', [
       ...others.map((g) => ({ label: BIOMES[biomeAt(r.world, g.x, g.y)].name, detail: `Step through: ${Math.round(Math.hypot(g.x - o.x, g.y - o.y))} tiles away`, icon: 'star', color: '#7fe8ff', value: g })), LEAVE], { note: others.length ? '' : 'No other waygate found yet.' });
     if (to) { // arrive on the nearest open tile beside the far gate
-      const spot = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [to.x + dx, to.y + dy]).find(([x, y]) => World.canStand(r, x, y));
-      if (spot) { sfx.buff(); await fade(() => { h.x = spot[0]; h.y = spot[1]; reveal(r); v.placeHero(h.x, h.y); v.syncVisibility(); v.follow = true; }); entered(); } else toast('The far side is blocked.');
+      const spot = World.gateExit(r, to);
+      if (spot) { sfx.buff(); await fade(() => { h.x = spot.x; h.y = spot.y; reveal(r); v.placeHero(h.x, h.y); v.syncVisibility(); v.follow = true; }); entered(); } else toast('The far side is blocked.');
     }
   } else if (k === 'tower') {
-    reveal(r, o.x, o.y, 9); o.used = true; v.syncVisibility(); sfx.buff(); toast('You see for miles.'); refresh();
+    if (await ask('Watchtower', 'The stair is sound and the brazier at the top still has oil. From up there the fog has edges.', [{ label: 'Climb the tower', detail: 'See the land for 9 tiles around', icon: 'eye', color: '#9ad0ff', value: 1 }, LEAVE])) { reveal(r, o.x, o.y, 9); o.used = true; v.syncVisibility(); sfx.buff(); toast('You see for miles.'); refresh(); }
   } else if (k === 'merchant') {
-    o.shop ||= makeShop(1.0);
-    await shop(o.shop, 'Wandering Merchant', 'Everything has a price, warden.');
+    if (await ask('Wandering Merchant', 'A cart with one good wheel and a lantern hung where a horse should be. "Everything has a price, warden. Some of it is even gold."', [{ label: 'See the wares', detail: 'Cards, relics, and a card removed for a fee', icon: 'coin', value: 1 }, LEAVE])) {
+      o.shop ||= makeShop(1.0);
+      await shop(o.shop, 'Wandering Merchant', 'Everything has a price, warden.');
+    }
   } else if (k === 'keep') {
     for (;;) {
       const rested = r.keepRested === r.week;
@@ -434,7 +461,8 @@ function travel(path) {
     const o = objectAt(r, s.x, s.y);
     if (o && o.kind === 'gold') { const g = pileGold(r, o); h.gold += g; r.stats.gold += g; removeObject(r, o); v.refreshObject(o); sfx.coin(); const p = v.tileScreen(s.x, s.y, 0.8); floatText(`+${g}`, p.x, p.y, '#f2c14a'); }
     hud();
-    return !zocOwner(r, s.x, s.y); // stepping next to foes ends the walk
+    G.back = zocOwner(r, s.x, s.y) ? steps[i - 1] : null; // where to fall back to, if this step ends beside foes
+    return !G.back; // stepping next to foes ends the walk
   }, () => {
     v.showPath(null);
     const here = objectAt(r, h.x, h.y), foe = zocOwner(r, h.x, h.y);
@@ -456,7 +484,7 @@ function nextDay() {
   for (const o of new Set(t.moved)) G.view.refreshObject(o);
   for (const line of t.news) toast(line);
   G.cm = costMap(r); hud(); save();
-  if (t.ambush) { toast(`The ${HERALDS[t.ambush.cls].name} falls upon you!`); interact(t.ambush); }
+  if (t.ambush) { toast(`The ${HERALDS[t.ambush.cls].name} falls upon you!`); interact(t.ambush, true); }
 }
 
 // --- map input ---------------------------------------------------------------------------------------
@@ -548,7 +576,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   gfx.time += dt;
   // fades: gfx.fade eases toward G.fadeTo; at black, run the pending switch
-  if (gfx.fade !== G.fadeTo) { gfx.fade += Math.sign(G.fadeTo - gfx.fade) * Math.min(Math.abs(G.fadeTo - gfx.fade), dt * 3.4); }
+  if (gfx.fade !== G.fadeTo) { gfx.fade += Math.sign(G.fadeTo - gfx.fade) * Math.min(Math.abs(G.fadeTo - gfx.fade), dt * 3.4 * gfx.speed); }
   if (gfx.fade <= 0.001 && G.onDark) { const f = G.onDark; G.onDark = null; f(); }
   if (G.mode === 'battle' && G.battle) { G.battle.update(dt); G.battle.render(); }
   else if (G.view) {
@@ -572,7 +600,7 @@ G.autoBattle = async () => {
     const b = G.battle, c = b.combat;
     if (b.busy) { await tick(); continue; }
     const card = c.hand.find((h) => c.canPlay(h));
-    if (card) b.playCard(card.uid, c.living()[0].who); else b.endTurn();
+    if (card) b.playCard(card.uid, c.living()[0].who, 0); else b.endTurn();
     await tick();
   }
   return G.battle ? G.battle.combat.over : 'gone';
@@ -582,6 +610,7 @@ document.fonts.ready.then(() => {
   backdrop();
   G.fadeTo = 1;
   if (savedRun()) $('#continue').classList.remove('hidden');
+  if (params.has('fast')) gfx.speed = 12; // tests play whole journeys: do not make them wait for the animations
   if (params.has('battle')) { // straight into a fight, for screenshots and tests
     startRun(+params.get('seed') || 3, null, params.get('hero') || 'ember');
     const o = { id: 1, kind: params.get('arena') || 'stack', tier: 2, group: params.get('battle').split(','), x: 0, y: 0 };

@@ -129,7 +129,7 @@ function roll(seed, rolled) {
   }
 
   const world = { seed, type, height, occ, biome, objects: [], sites };
-  const add = (o) => { o.id = world.objects.length; world.objects.push(o); return o; };
+  const add = (o) => { o.id = world.objects.length; o.rank = BIOMES[BIOME_KEYS[biome[idx(o.x, o.y)]]].rank; world.objects.push(o); return o; }; // a thing is as hard as the land it stands in
   const stamp = (o) => { for (const [x, y] of footprint(o)) if (inside(x, y)) { occ[idx(x, y)] = o.id; if (!passable(type[idx(x, y)])) type[idx(x, y)] = T.GRASS; } };
 
   const keep = add({ kind: 'keep', ...sites.vale });
@@ -329,6 +329,8 @@ export function pathTo(run, cm, tx, ty) {
 
 // Can the hero stand on this tile: open ground with nothing on it.
 export const canStand = (run, x, y) => inside(x, y) && passable(run.world.type[idx(x, y)]) && run.world.occ[idx(x, y)] < 0 && !run.world.objects.some((o) => !o.gone && o.x === x && o.y === y);
+// Where a waygate lets you out: the nearest open tile beside it, or null if it is walled in.
+export const gateExit = (run, g) => [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => ({ x: g.x + dx, y: g.y + dy })).find((p) => canStand(run, p.x, p.y)) || null;
 export function objectAt(run, x, y) {
   const id = run.world.occ[idx(x, y)];
   if (id >= 0) return run.world.objects[id];
@@ -426,7 +428,7 @@ export function rivalsTurn(run) {
     const beside = (o) => { let best = -1, bd = Infinity; for (const [dx, dy] of DIRS) { const i = inside(o.x + dx, o.y + dy) ? idx(o.x + dx, o.y + dy) : -1; if (i >= 0 && dist[i] < bd) { bd = dist[i]; best = i; } } return [best, bd]; };
     let goal = -1, gd = Infinity, target = null;
     const want = (o, tile, d, bias) => { if (tile >= 0 && d + bias < gd) { gd = d + bias; goal = tile; target = o; } };
-    if (run.week >= 1 || cheb(r, h) <= 6) { const [t, d] = beside(h); want(h, t, d, run.week >= 1 ? -8 : 0); }
+    if (run.week >= 2 || cheb(r, h) <= 6) { const [t, d] = beside(h); want(h, t, d, run.week >= 2 ? -8 : 0); }
     for (const o of objects) {
       if (o.gone) continue;
       if (o.kind === 'mine' && o.owned) { const [t, d] = beside(o); want(o, t, d, -3); }
@@ -443,7 +445,7 @@ export function rivalsTurn(run) {
     if (stop === goal && target !== h) {
       if (target.kind === 'mine') { target.owned = false; target.seized = true; out.news.push(`The ${name} has seized one of your mines.`); }
       else if (target.kind === 'altar') { target.used = true; const id = HERALD_RELICS.find((x) => !r.relics.includes(x)); if (id) r.relics.push(id); out.news.push(`The ${name} has plundered a relic altar.`); out.moved.push(target); }
-      else { removeObject(run, target); out.moved.push(target); if (++r.loot % 2 === 0) { r.level++; out.news.push(`The ${name} grows stronger on plunder.`); } }
+      else { removeObject(run, target); out.moved.push(target); if (++r.loot % 4 === 0) { r.level++; out.news.push(`The ${name} grows stronger on plunder.`); } }
     }
     if (cheb(r, h) <= 1 && !out.ambush) out.ambush = r;
   }
@@ -484,7 +486,7 @@ export function afterWin(run, o) {
   return h.hp - before;
 }
 export const SIGILS = LAIRS.length; // how many must break before the Hollow Throne opens
-export const rankOf = (run, o) => BIOMES[biomeAt(run.world, o.x, o.y)].rank; // how much harder the land makes whoever stands here
+export const rankOf = (run, o) => (o.kind === 'rival' ? 0 : o.rank ?? BIOMES[biomeAt(run.world, o.x, o.y)].rank); // how much harder the land makes whoever stands here
 export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o.kind === 'citadel' ? 5 : o.tier);
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
@@ -506,5 +508,7 @@ export function loadRun(json) {
   }
   return run;
 }
-export const threatName = (o) => (o.tier >= 5 ? 'Deadly' : o.tier === 4 ? 'Warden' : ['', 'Low', 'Medium', 'High'][o.tier] || 'Deadly');
+// How dangerous a guard is, for the eye: its tier, pushed up by the rank of its land.
+export const dangerOf = (o) => guardTier(o) + (o.kind === 'rival' ? 0 : (o.rank || 0) / 2);
+export const threatName = (o) => { const d = dangerOf(o); return o.kind === 'citadel' ? 'Deadly' : o.kind === 'rival' ? 'Herald' : o.kind === 'lair' ? (d >= 5 ? 'Great Warden' : 'Warden') : d < 1.5 ? 'Low' : d < 3 ? 'Medium' : d < 4.2 ? 'High' : d < 4.7 ? 'Severe' : 'Deadly'; };
 export { idx, inside, DIRS };

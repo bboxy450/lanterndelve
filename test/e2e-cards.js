@@ -1,0 +1,36 @@
+// Lanternmarch — https://github.com/bboxy450/lanternmarch
+// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
+//
+// Runs inside the real page, in a test battle (see test/e2e.mjs). Plays every card in the game, plain
+// and upgraded, through the battle screen itself: the hand, the chooser, the event animations. The foes
+// are kept alive and the hero healthy so that the fight lasts; what each card does is checked by
+// test/sim.mjs. This checks that the screen can show all of it without throwing.
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, what, ms = 15000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timed out waiting for: ' + what); await sleep(15); } };
+  await until(() => G.battle && !G.battle.busy, 'the battle to be ready');
+  const b = G.battle, c = b.combat, { CARDS } = await import('./src/data.js');
+  const play = async (id, up) => {
+    if (c.over) throw new Error('the fight ended before ' + id);
+    if (c.hand.length > 5) { b.endTurn(); await until(() => !b.busy, 'the foes to act'); }
+    for (const f of c.living()) if (f.hp !== 1) { f.hp = f.maxHp = 9999; b.dispOf(f.who).hp = 9999; }
+    c.player.hp = c.player.maxHp = 999; c.energy = 9; b.energyShown = 9;
+    if (CARDS[id].corpse && !c.fallenFoe()) c.foes[0].corpse = true;
+    const card = { uid: 5000 + played * 2 + (up ? 1 : 0), id, up }; c.hand.push(card); c.cardCount++; b.addCard(card.uid);
+    b.playCard(card.uid, c.living()[0].who);
+    if (CARDS[id].choose) {
+      const opts = document.querySelectorAll('.chooser .opt:not(.stone)');
+      if (opts.length !== CARDS[id].choose.length) throw new Error(`${id}: the chooser shows ${opts.length} options`);
+      opts[played % opts.length].click(); chosen++;
+    }
+    await until(() => !b.busy, `${id}${up ? '+' : ''} to resolve`);
+    if (c.hand.includes(card)) throw new Error(`${id}${up ? '+' : ''} was not played`);
+    played++;
+  };
+  let played = 0, chosen = 0;
+  c.foes[0].hp = 1; await play('slash', false); // someone falls first, so the bones are there to spend
+  if (c.foes[0].alive || !b.units[0].bones) throw new Error('a slain foe left no bones on the field');
+  for (const id of Object.keys(CARDS)) if (!CARDS[id].unplayable) for (const up of [false, true]) if (!up || CARDS[id].up) await play(id, up);
+  b.endTurn(); await until(() => !b.busy, 'the last turn to pass');
+  return `ok: ${played} cards played on screen, ${chosen} through the chooser, ${Object.keys(c.player.pw).length} powers showing`;
+})()

@@ -139,6 +139,53 @@ The first game ran about 23 days and 33 fights. The operator beat it and asked f
 - **The Tidecaller** got 6 more health and 4 Block (was 2) from Storm Glass on a Water card. She is
   still the bot's weakest hero by a wide margin; the bot does not set up Wet before Storm.
 
+## Closing the gaps (stuns, poison, a fourth hero, and a study of three questions)
+
+**Read for this pass** (two of the three searches were useful; the third found nothing on its question):
+
+- Stuns. A designer's essay calls hard crowd control a forced "skip your turn" and argues players
+  hate it for the loss of control more than for its balance. World of Warcraft tracks diminishing
+  returns per creature, and Diablo III capped stuns on bosses and elites instead of showing
+  "Immune". Taken from this: the hero is never stunned (only staggered); every foe can be stunned,
+  wardens and the King included; and the limit is per foe and plain: nobody twice running, a warden
+  or the King not until it has acted twice.
+- Regions. Heroes 3 random-map templates give each zone its own treasure value range and give each
+  connection between zones its own guard value. Strength belongs to the place, not to the clock.
+  That is the rule the long journey already uses (region rank), so it stays.
+- Acts. The search found no per-act health table for Slay the Spire, only that its second act's
+  ordinary fights are much harder than the first's and that the game is three acts of 17 floors.
+  Nothing was changed on this evidence.
+
+**What changed, and why:**
+
+- **Frozen is a stun.** Before, a Frozen foe put its action off and did it next turn, and hitting it
+  (Shatter) freed it to act. Now its turn and its plan are both lost, and Shatter leaves it stunned.
+- **Earth stuns and poisons.** Stone Fist (9 and a stun for 2, Exhaust), Entomb (a stun that waits in
+  hand), Quake (10 to all and stun all for 3, Exhaust). Poison is damage every turn through Block
+  that never fades, so its numbers are small: Thornlash 5 and 2 Poison, Spore Cloud 2 to all,
+  Bramble Skin 1 to whoever hits you. Lore does not raise Poison, because it would never stop.
+- **No warden fights alone**, and the King has a Shade with him, so cards that spend the fallen
+  always have someone to spend. The King's health went from 360 to 330 to pay for the Shade.
+- **Heralds were snowballing** on the bigger map: three of them, 62 things to plunder, a level per
+  two plunders. One reached level 8 by day 15. They now gain a level per four plunders and do not
+  hunt you before the third week.
+- **Threat is told truly.** The label on a guard used only its tier, so a rank-2 land's foes read
+  "High" beside the vale's. It now adds the land's rank: Low, Medium, High, Severe, Deadly.
+  The test bot uses the same number, and stopped dying on day 10 in the Cinder Marches.
+- **A fourth hero**, the Duskblade: 68 health, Air cards deal 2 more, a Throwing Knife in hand at
+  the start of every fight, and a deck with two Quick Jabs and Palm Knives.
+
+**Measured after all of it (80 bot journeys):** won 44; a win takes about 59 days and 86 fights and
+uses a waygate 3.5 times. Ember Warden 11 of 20, Tidecaller 9, Rimeguard 12, Duskblade 12: within
+the noise of twenty journeys each. (Freeze as a stun pushed the Rimeguard to 17 of 20, so her
+health went from 78 to 72; the Tidecaller's went from 76 to 80.) Health lost per won fight: 1.1 in
+the vale, 2.9 in the mire and barrows, 9.1 in the far lands, 17 against a warden, 57 against the King,
+who still ends 17 of the 61 journeys that reach him.
+
+**Frame rate:** 60 frames a second at near, middle and far zoom on the 72 by 54 map with every tile
+revealed, worst frame 17 ms, on this machine (Apple GPU, headless Chrome, 1440 by 900). The old 40 by
+30 map measures the same, so the display's refresh is the limit here, not the map.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

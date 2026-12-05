@@ -5,8 +5,8 @@
 // A battle on screen: a small 3D arena, the hand of cards, and the playback of combat events.
 // The rules live in combat.js; this file only shows them and turns clicks into playCard/endTurn.
 
-import { THREE, gfx, shared, noFog, renderScene, litMaterial } from './gfx.js';
-import { Vox, vox, model } from './models.js';
+import { THREE, gfx, shared, noFog, renderScene, litMaterial, Motes } from './gfx.js';
+import { Vox, vox, model, FLOATS } from './models.js';
 import { Combat } from './combat.js';
 import { CARDS, HEROES, ELEMENTS, LOOKS, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
@@ -16,13 +16,13 @@ import { Rng, hash2, clamp } from './util.js';
 // Where a fight happens. A warden's lair and the throne have arenas of their own; every other fight
 // takes the look of the region it is fought in (LOOKS in data.js).
 const ARENAS = {
-  lair: { ground: [0x45424f, 0x514e5c, 0x3a3844], ring: [0x5f5c6c, 0x504e5c], props: ['pillar', 'dead', 'rock', 'pillar', 'mountain'], fire: 0x8dffb0 },
-  throne: { ground: [0x2c2638, 0x352e44, 0x241f2e], ring: [0x41385a, 0x4a4066], props: ['pillar', 'pillar', 'pillar', 'mountain_hollow', 'dead'], fire: 0xb264ff },
+  lair: { ground: [0x45424f, 0x514e5c, 0x3a3844], ring: [0x5f5c6c, 0x504e5c], props: ['pillar', 'dead', 'rock', 'pillar', 'mountain'], fire: 0x8dffb0, mote: [0x8dffb0, 'rise'] },
+  throne: { ground: [0x2c2638, 0x352e44, 0x241f2e], ring: [0x41385a, 0x4a4066], props: ['pillar', 'pillar', 'pillar', 'mountain_hollow', 'dead'], fire: 0xb264ff, mote: [0xb264ff, 'rise'] },
 };
 const arenaOf = (key) => { const L = LOOKS[key] || LOOKS.vale; return ARENAS[key] || { ground: L.ground[0], ring: L.ground[2].slice(0, 2), props: [...L.trees, ...L.trees, L.mountain, 'rock', ...L.small.filter((m) => typeof m === 'string' && m !== 'reed')], fire: L.fire, mote: L.mote }; };
 const SPOTS = { 1: [[3.9, 0.5]], 2: [[2.5, 1.2], [5.6, -0.6]], 3: [[1.3, 1.4], [3.9, -0.9], [6.3, 0.9]] };
 const SIZE = { 1: 1.7, 2: 1.85, 3: 2.05, 4: 2.4, 5: 2.6 };
-const ST_ICON = { deft: ['wind', '#e4ecff'], granite: ['stone', '#a8c070'], well: ['drop', '#4aa8ff'], echo: ['drop', '#9ad0ff'], caller: ['bolt', '#c9a0ff'], keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
+const ST_ICON = { stun: ['hour', '#ffe08a'], poison: ['skull', '#9be07a'], bramble: ['thorns', '#9be07a'], memory: ['deck', '#ff9a3a'], deft: ['wind', '#e4ecff'], granite: ['stone', '#a8c070'], well: ['drop', '#4aa8ff'], echo: ['drop', '#9ad0ff'], caller: ['bolt', '#c9a0ff'], keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
 const whiteMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
 const iceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.85, 1.05), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
 const iceGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -31,7 +31,7 @@ const hex = (c) => parseInt(c.slice(1), 16);
 const REACT = {
   explode: ['EXPLOSION', '#ffb040', 70, 'boom'], conduct: ['CONDUCT', '#c9a0ff', 40, 'zap'], freeze: ['FROZEN', '#9fe8ff', 40, 'freeze'], shatter: ['SHATTER', '#e8fbff', 50, 'shatter'],
   steam: ['STEAM', '#e0e4f0', 36, 'steam'], scald: ['SCALD', '#ffd0b0', 30, 'steam'], quench: ['QUENCHED', '#9fe8ff', 16, 'steam'], thaw: ['THAW', '#7fc8ff', 16, 'steam'],
-  stagger: ['STAGGERED', '#9fe8ff', 20, 'freeze'], immune: ['IMMUNE', '#9a93a8', 0, 'block'],
+  stagger: ['STAGGERED', '#9fe8ff', 20, 'freeze'], stun: ['STUNNED', '#ffe08a', 36, 'shatter'], immune: ['IMMUNE', '#9a93a8', 0, 'block'],
 };
 
 class Sparks {
@@ -129,6 +129,7 @@ export class Battle {
     this.lantern = new THREE.PointLight(0xffb060, 8, 9, 1.5); scene.add(this.lantern);
     this.flashLight = new THREE.PointLight(0xffffff, 0, 10, 1.4); scene.add(this.flashLight);
     this.sparks = new Sparks(scene);
+    this.motes = new Motes(scene, 130, 12, 6); this.weather = A; // the region's weather drifts over the fight too
     this.fireColor = A.fire;
 
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 80);
@@ -141,7 +142,7 @@ export class Battle {
       const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
       const ice = new THREE.Mesh(iceGeo, iceMat); ice.visible = false; scene.add(ice);
       ice.scale.set(Math.max(size.x, size.z) * 0.86 + 0.3, size.y + 0.25, Math.max(size.x, size.z) * 0.7 + 0.3); ice.position.set(x, 0.05 + ice.scale.y / 2, z);
-      return { who, g, ice, home: new THREE.Vector3(x, 0.05, z), scale, dir, height: box.max.y - 0.05, lunge: 0, hop: 0, shake: 0, flash: 0, dying: 0, gone: false, float: ['bat', 'wraith'].includes(name), ph: x * 1.3 };
+      return { who, g, ice, home: new THREE.Vector3(x, 0.05, z), scale, dir, height: box.max.y - 0.05, lunge: 0, hop: 0, shake: 0, flash: 0, dying: 0, gone: false, float: FLOATS.has(name), ph: x * 1.3 };
     };
     this.units = { player: mk('player', 'hero', -3.9, 0.6, 2.0, 1, hero.cls) };
     const spots = SPOTS[c.foes.length];
@@ -165,7 +166,7 @@ export class Battle {
 <div id="drawpile" class="panel pile">${icon('deck', '#9ad0ff', 3)}<span></span><small>draw</small></div>
 <div id="discardpile" class="panel pile"><small>discard</small><span></span>${icon('deck', '#c8a0a0', 3)}</div>
 <div id="exhaustpile" class="panel pile hidden"><small>exhausted</small><span></span></div>
-<button id="endturn" class="btn">End Turn</button>`;
+<button id="endturn" class="btn" title="Space">End Turn</button>`;
     document.body.appendChild(root);
     this.handEl = root.querySelector('#hand');
     root.querySelector('#endturn').onclick = () => this.endTurn();
@@ -184,7 +185,7 @@ export class Battle {
     }
     this.ring = el('div', 'target-ring hidden'); root.appendChild(this.ring);
     // start empty: the opening events will fill hp, block and hand
-    const blank = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0 });
+    const blank = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
     this.disp.player.block = 0; this.disp.player.st = blank(); this.disp.player.pw = {};
     for (const f of this.disp.foes) f.st = { ...blank(), str: this.combat.foes[f.who].st.str };
     this.energyShown = 0;
@@ -196,7 +197,7 @@ export class Battle {
 
   intentTip(i) {
     const f = this.combat.foes[i], v = this.combat.intentView(f), parts = [];
-    if (this.dispOf(i).st.frozen) parts.push('<b>Frozen:</b> it will lose this turn and do this on the next.');
+    if (this.dispOf(i).st.frozen || this.dispOf(i).st.stun) parts.push('<b>Stunned:</b> it will lose this turn, and this with it.');
     if (v.atk) parts.push(`Attacks for <b>${v.atk}</b>${v.times > 1 ? ` x ${v.times}` : ''}${v.el ? ' with ' + ELEMENTS[v.el].name : ''}.`);
     if (v.block) parts.push(`Gains <b>${v.block}</b> Block.`);
     if (v.buff) parts.push('Strengthens or heals.');
@@ -226,7 +227,7 @@ export class Battle {
         const [ic, col] = ST_ICON[key] || ['star', '#ffffff'], s = el('div', 'st', icon(ic, col, 2) + `<span style="color:${col}">${n}</span>`);
         tipOn(s, () => `<h4>${info[0]}</h4>${info[1].replace('{n}', `<b>${n}</b>`)}`); sts.appendChild(s);
       };
-      for (const key of ['str', 'weak', 'vuln', 'burn', 'wet', 'oil', 'chill', 'frozen']) add(key, d.st[key], STATUS[key]);
+      for (const key of ['str', 'weak', 'vuln', 'burn', 'poison', 'wet', 'oil', 'chill', 'frozen', 'stun']) add(key, d.st[key], STATUS[key]);
       const def = u.who === 'player' ? null : c.foes[u.who].def;
       for (const [aff, sign, word] of [['weak', '+', 'takes 50% more'], ['resist', '-', 'takes half and shrugs off the mark of']]) if (def && def[aff]) {
         const E = ELEMENTS[def[aff]], chip = el('div', 'st aff', icon(E.icon, E.color, 2) + `<small style="color:${E.color}">${sign === '+' ? 'x1.5' : 'x0.5'}</small>`);
@@ -239,7 +240,7 @@ export class Battle {
         if (d.alive && c.foes[u.who].alive) {
           const v = c.intentView(c.foes[u.who]);
           let h = '';
-          if (d.st.frozen) h += icon('flake', '#ffffff', 3);
+          if (d.st.frozen) h += icon('flake', '#ffffff', 3); else if (d.st.stun) h += icon('hour', '#ffe08a', 3);
           if (v.atk) h += icon(v.el ? ELEMENTS[v.el].icon : 'sword', v.el ? ELEMENTS[v.el].color : '#ff8a70', 3) + `<span>${v.atk}${v.times > 1 ? 'x' + v.times : ''}</span>`;
           if (v.block) h += icon('shield', '#9ad0ff', 3);
           if (v.buff) h += icon('up', '#9be07a', 3);
@@ -368,7 +369,7 @@ export class Battle {
   key(e) {
     if (this.busy || document.querySelector('#modal')) return;
     if (e.key === 'Escape') this.deselect();
-    else if (e.key === 'e' || e.key === 'E') this.endTurn();
+    else if (e.key === ' ' || e.key === 'e' || e.key === 'E') { e.preventDefault(); this.endTurn(); } // Space ends the turn here, as it ends the day on the map
     else if (/^[0-9]$/.test(e.key)) {
       const uid = this.hand[(+e.key + 9) % 10];
       if (uid == null) return;
@@ -404,7 +405,7 @@ export class Battle {
   }
 
   // --- event playback ------------------------------------------------------------------------------
-  wait(ms) { return new Promise((res) => this.waits.push({ t: ms / 1000, res })); }
+  wait(ms) { return new Promise((res) => this.waits.push({ t: ms / 1000 / gfx.speed, res })); }
 
   async play(events) {
     this.busy = true; this.refresh();
@@ -445,7 +446,7 @@ export class Battle {
         d.hp = e.hp; d.block = e.block;
         if (e.soaked) { floatText(e.n ? `${e.soaked}` : 'Blocked', p.x - 30, p.y - 10, '#9ad0ff', true); this.sparks.burst(pos, 8, { color: 0x7fc4ff, speed: 3 }); if (!e.n) sfx.block(); }
         if (e.n) {
-          const burn = e.kind === 'burn' || e.kind === 'blast' || e.kind === 'fire', tint = ELEMENTS[e.kind]?.color || (e.kind === 'steam' ? '#e0e4f0' : null);
+          const burn = e.kind === 'burn' || e.kind === 'blast' || e.kind === 'fire', tint = ELEMENTS[e.kind]?.color || (e.kind === 'steam' ? '#e0e4f0' : e.kind === 'poison' ? '#9be07a' : null);
           floatText(`${e.n}`, p.x + (Math.random() - 0.5) * 30, p.y, burn ? '#ffb040' : tint || (e.who === 'player' ? '#ff5a4a' : '#fff'));
           u.shake = 1; u.flash = 0.1;
           this.sparks.burst(pos, Math.min(40, 8 + e.n * 2), { color: burn ? 0xff8a2a : tint ? hex(tint) : e.who === 'player' ? 0xff4a3a : 0xffd9a0, speed: 4.5, up: 3 });
@@ -457,7 +458,7 @@ export class Battle {
       case 'block': { const d = D(e.who), p = at(e.who, 0.5); d.block = e.now; floatText(`+${e.n}`, p.x - 40, p.y, '#9ad0ff', true); this.sparks.burst(this.unitPos(U(e.who), 0.5), 10, { color: 0x7fc4ff, speed: 1.5, up: 2.5, gravity: 3 }); sfx.block(); this.refresh(); await this.wait(110); break; }
       case 'status': {
         const d = D(e.who); d.st[e.key] = e.now;
-        if (e.n > 0) { const p = at(e.who, 1.0), [, col] = ST_ICON[e.key]; floatText(e.key === 'frozen' ? 'Frozen' : `+${e.n} ${STATUS[e.key][0]}`, p.x, p.y - 20, col, true); (e.key === 'str' ? sfx.buff : e.key === 'burn' ? sfx.burn : e.key === 'wet' ? sfx.splash : sfx.debuff)(); if (e.key === 'burn') this.sparks.burst(this.unitPos(U(e.who), 0.3), 10, { color: 0xff8a2a, speed: 1, up: 3.5, gravity: 1, life: 0.8 }); }
+        if (e.n > 0) { const p = at(e.who, 1.0), [, col] = ST_ICON[e.key]; floatText(e.key === 'frozen' ? 'Frozen' : e.key === 'stun' ? 'Stunned' : `+${e.n} ${STATUS[e.key][0]}`, p.x, p.y - 20, col, true); (e.key === 'str' ? sfx.buff : e.key === 'burn' ? sfx.burn : e.key === 'wet' ? sfx.splash : sfx.debuff)(); if (e.key === 'burn') this.sparks.burst(this.unitPos(U(e.who), 0.3), 10, { color: 0xff8a2a, speed: 1, up: 3.5, gravity: 1, life: 0.8 }); }
         this.refresh(); if (e.n > 0) await this.wait(90); break;
       }
       case 'react': {
@@ -507,6 +508,7 @@ export class Battle {
     gfx.flash = Math.max(0, gfx.flash - dt * 1.2);
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 160);
     this.placeCamera();
+    this.motes.update(dt, t, this.focus, this.weather);
 
     for (const k in this.units) {
       const u = this.units[k];

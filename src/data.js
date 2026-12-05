@@ -59,7 +59,7 @@ export const CARDS = Object.fromEntries([
   C('downpour', 'Downpour', 'skill', 1, 'uncommon', 'cloud', [['wetAll', 2]], { fx: [['wetAll', 3], ['block', 4]] }, { el: 'water' }),
   C('riptide', 'Riptide', 'attack', 2, 'uncommon', 'wave', [['dmgAll', 7], ['wetAll', 1]], { fx: [['dmgAll', 10], ['wetAll', 2]] }, { el: 'water' }),
   C('jolt', 'Jolt', 'attack', 1, 'common', 'bolt', [['dmg', 6]], { fx: [['dmg', 9]] }, { ...E, el: 'storm' }),
-  C('chain', 'Chain Lightning', 'attack', 2, 'uncommon', 'bolt', [['chain', 9, 3]], { fx: [['chain', 12, 3]] }, { ...E, el: 'storm' }),
+  C('chain', 'Chain Lightning', 'attack', 2, 'uncommon', 'chain', [['chain', 9, 3]], { fx: [['chain', 12, 3]] }, { ...E, el: 'storm' }),
   C('thunderhead', 'Thunderhead', 'power', 2, 'rare', 'cloud', [['power', 4, 'storm']], { fx: [['power', 6, 'storm']] }, { el: 'storm' }),
   C('nip', 'Frost Nip', 'attack', 1, 'common', 'flake', [['dmg', 4], ['chill', 2]], { fx: [['dmg', 6], ['chill', 3]] }, { ...E, el: 'frost' }),
   C('icewall', 'Ice Wall', 'skill', 2, 'common', 'tower', [['block', 11], ['chillAll', 1]], { fx: [['block', 14], ['chillAll', 2]] }, { el: 'frost' }),
@@ -81,49 +81,56 @@ export const CARDS = Object.fromEntries([
   C('charge', 'Static Charge', 'skill', 1, 'common', 'bolt', [['empowerHand', 3]], { fx: [['empowerHand', 4]] }, { el: 'storm' }),
   C('overload', 'Overload', 'skill', 0, 'uncommon', 'bolt', [['power', 1, 'surge']], { fx: [['power', 1, 'surge'], ['draw', 1]] }, { el: 'storm', exhaust: true }),
   C('field', 'Static Field', 'attack', 2, 'rare', 'burst', [['shave', 20]], { fx: [['shave', 30]] }, { el: 'storm', exhaust: true }),
-  C('meteor', 'Meteor', 'attack', 2, 'rare', 'star', [['delay', [['dmgAll', 22], ['burnAll', 3]]]], { fx: [['delay', [['dmgAll', 30], ['burnAll', 4]]]] }, { el: 'fire' }),
+  C('meteor', 'Meteor', 'attack', 2, 'rare', 'meteor', [['delay', [['dmgAll', 22], ['burnAll', 3]]]], { fx: [['delay', [['dmgAll', 30], ['burnAll', 4]]]] }, { el: 'fire' }),
   C('pyre', 'Funeral Pyre', 'power', 1, 'rare', 'skull', [['power', 25, 'pyre']], { fx: [['power', 40, 'pyre']] }, { el: 'fire' }),
   C('resonance', 'Resonance', 'power', 1, 'uncommon', 'ray', [['power', 1, 'resonance']], { cost: 0 }),
   // air is the swift hand: cheap blades, a count of the cards played this turn, and knives that fly when tossed
   C('knife', 'Throwing Knife', 'attack', 0, 'token', 'knife', [['dmg', 4]], null, { ...E, el: 'air', exhaust: true, onDiscard: [['dmgRandom', 4]], plural: 'Throwing Knives', blurb: 'Each costs 0 and deals 4 damage, played or tossed.' }),
   C('palm', 'Palm Knives', 'skill', 1, 'common', 'knife', [['make', 2, 'knife']], { fx: [['make', 3, 'knife']] }, { el: 'air' }),
   C('jab', 'Quick Jab', 'attack', 0, 'common', 'daggers', [['dmg', 5]], { fx: [['dmg', 8]] }, { ...E, el: 'air' }),
-  C('sidestep', 'Sidestep', 'skill', 1, 'common', 'feather', [['block', 5], ['discount', 1]], { fx: [['block', 8], ['discount', 1]] }, { el: 'air' }),
-  C('dark', 'Knife in the Dark', 'attack', 1, 'uncommon', 'knife', [['dmgUnaware', 9]], { fx: [['dmgUnaware', 12]] }, { ...E, el: 'air' }),
-  C('flourish', 'Killing Flourish', 'attack', 1, 'uncommon', 'daggers', [['dmgPerPlayed', 3]], { fx: [['dmgPerPlayed', 4]] }, { ...E, el: 'air' }),
+  C('sidestep', 'Sidestep', 'skill', 1, 'common', 'boot', [['block', 5], ['discount', 1]], { fx: [['block', 8], ['discount', 1]] }, { el: 'air' }),
+  C('dark', 'Knife in the Dark', 'attack', 1, 'uncommon', 'hood', [['dmgUnaware', 9]], { fx: [['dmgUnaware', 12]] }, { ...E, el: 'air' }),
+  C('flourish', 'Killing Flourish', 'attack', 1, 'uncommon', 'fan', [['dmgPerPlayed', 3]], { fx: [['dmgPerPlayed', 4]] }, { ...E, el: 'air' }),
   C('mercy', 'Mercy Stroke', 'attack', 2, 'rare', 'scythe', [['dmgLow', 11]], { fx: [['dmgLow', 14]] }, { ...E, el: 'air' }),
   C('deft', 'Deft Hands', 'power', 1, 'uncommon', 'feather', [['power', 1, 'deft']], { cost: 0 }, { el: 'air' }),
   // earth is the wall: Block that grows while held, pays for holding, and falls on the foe
-  C('rampart', 'Rampart', 'skill', 2, 'uncommon', 'tower', [['block', 10]], { fx: [['block', 13]], grow: 5 }, { el: 'earth', retain: true, grow: 4 }),
+  C('rampart', 'Rampart', 'skill', 2, 'uncommon', 'wall', [['block', 10]], { fx: [['block', 13]], grow: 5 }, { el: 'earth', retain: true, grow: 4 }),
   C('granite', 'Granite Skin', 'power', 1, 'uncommon', 'stone', [['power', 2, 'granite']], { fx: [['power', 3, 'granite']] }, { el: 'earth' }),
   C('landslide', 'Landslide', 'attack', 2, 'rare', 'stone', [['dmgAllBlock', 1]], { cost: 1 }, { el: 'earth' }),
+  // earth also stuns (a foe loses its turn) and poisons (damage every turn that never fades)
+  C('stonefist', 'Stone Fist', 'attack', 2, 'uncommon', 'fist', [['dmg', 9], ['stun', 1]], { fx: [['dmg', 13], ['stun', 1]] }, { ...E, el: 'earth', exhaust: true }),
+  C('entomb', 'Entomb', 'skill', 2, 'uncommon', 'tomb', [['stun', 1], ['block', 4]], { cost: 1 }, { ...E, el: 'earth', retain: true, exhaust: true }),
+  C('quake', 'Quake', 'attack', 3, 'rare', 'crack', [['dmgAll', 10], ['stunAll', 1]], { cost: 2 }, { el: 'earth', exhaust: true }),
+  C('thornlash', 'Thornlash', 'attack', 1, 'common', 'vine', [['dmg', 5], ['poison', 2]], { fx: [['dmg', 7], ['poison', 3]] }, { ...E, el: 'earth' }),
+  C('spores', 'Spore Cloud', 'skill', 1, 'uncommon', 'fog', [['poisonAll', 2]], { fx: [['poisonAll', 3]] }, { el: 'earth' }),
+  C('bramble', 'Bramble Skin', 'power', 1, 'uncommon', 'thorn', [['power', 1, 'bramble']], { fx: [['power', 2, 'bramble']] }, { el: 'earth' }),
   // water is the spellbook: Energy, mending, and a card cast twice
   C('wellspring', 'Wellspring', 'power', 1, 'uncommon', 'drop', [['power', 1, 'well']], { cost: 0 }, { el: 'water' }),
-  C('ripple', 'Ripple', 'skill', 1, 'rare', 'wave', [['power', 1, 'echo']], { cost: 0 }, { el: 'water', exhaust: true }),
+  C('ripple', 'Ripple', 'skill', 1, 'rare', 'rings', [['power', 1, 'echo']], { cost: 0 }, { el: 'water', exhaust: true }),
   C('rain', 'Soothing Rain', 'skill', 1, 'uncommon', 'cloud', [['heal', 4], ['wetAll', 2]], { fx: [['heal', 6], ['wetAll', 2]] }, { el: 'water', exhaust: true }),
   // storm is raw damage: lightning that leaps, scatters, and answers every Storm card
-  C('ball', 'Ball Lightning', 'attack', 2, 'uncommon', 'bolt', [['dmgRandom', 5, 3]], { fx: [['dmgRandom', 7, 3]] }, { el: 'storm' }),
-  C('caller', 'Stormcaller', 'power', 2, 'rare', 'cloud', [['power', 3, 'caller']], { fx: [['power', 5, 'caller']] }, { el: 'storm' }),
+  C('ball', 'Ball Lightning', 'attack', 2, 'uncommon', 'orb', [['dmgRandom', 5, 3]], { fx: [['dmgRandom', 7, 3]] }, { el: 'storm' }),
+  C('caller', 'Stormcaller', 'power', 2, 'rare', 'totem', [['power', 3, 'caller']], { fx: [['power', 5, 'caller']] }, { el: 'storm' }),
   // the fallen: a slain foe leaves its bones, and these cards spend them (`corpse: true`)
   C('boneburst', 'Bone Burst', 'attack', 1, 'uncommon', 'bones', [['dmgAllFallen', 50]], { fx: [['dmgAllFallen', 75]] }, { corpse: true }),
   C('rites', 'Last Rites', 'skill', 0, 'uncommon', 'bones', [['energy', 1], ['draw', 2]], { fx: [['energy', 2], ['draw', 2]] }, { corpse: true }),
   // cards that do not add up in a straight line: they count, choose, grow, gamble or feed on what happened before
-  C('maelstrom', 'Maelstrom', 'attack', 0, 'rare', 'cloud', [['dmgAll', 6]], { fx: [['dmgAll', 8]] }, { el: 'storm', x: true }),
-  C('fork', 'Fork in the Road', 'skill', 1, 'common', 'eye', [], { choose: [['Guard', [['block', 11]]], ['Scout', [['draw', 3]]]] }, { choose: [['Guard', [['block', 8]]], ['Scout', [['draw', 2]]]] }),
+  C('maelstrom', 'Maelstrom', 'attack', 0, 'rare', 'vortex', [['dmgAll', 6]], { fx: [['dmgAll', 8]] }, { el: 'storm', x: true }),
+  C('fork', 'Fork in the Road', 'skill', 1, 'common', 'sign', [], { choose: [['Guard', [['block', 11]]], ['Scout', [['draw', 3]]]] }, { choose: [['Guard', [['block', 8]]], ['Scout', [['draw', 2]]]] }),
   C('twofaced', 'Two-Faced Coin', 'attack', 1, 'uncommon', 'coin', [], { choose: [['Heads', [['dmg', 15]]], ['Tails', [['vuln', 3], ['weak', 3]]]] }, { ...E, choose: [['Heads', [['dmg', 11]]], ['Tails', [['vuln', 2], ['weak', 2]]]] }),
-  C('prismflask', 'Prism Flask', 'skill', 1, 'uncommon', 'flask', [], { cost: 0 }, { ...E, choose: [['Fire', [['burn', 4]]], ['Water', [['wet', 3]]], ['Frost', [['chill', 3]]], ['Oil', [['oil', 3]]]] }),
-  C('whet', 'Whetted Edge', 'attack', 1, 'common', 'sword', [['dmg', 6]], { fx: [['dmg', 8]], ramp: 4 }, { ...E, ramp: 3 }),
+  C('prismflask', 'Prism Flask', 'skill', 1, 'uncommon', 'prism', [], { cost: 0 }, { ...E, choose: [['Fire', [['burn', 4]]], ['Water', [['wet', 3]]], ['Frost', [['chill', 3]]], ['Oil', [['oil', 3]]]] }),
+  C('whet', 'Whetted Edge', 'attack', 1, 'common', 'whetstone', [['dmg', 6]], { fx: [['dmg', 8]], ramp: 4 }, { ...E, ramp: 3 }),
   C('drill', 'Shield Drill', 'skill', 1, 'common', 'shield', [['block', 5]], { fx: [['block', 7]], ramp: 3 }, { ramp: 2 }),
-  C('tally', 'Ash Tally', 'attack', 1, 'uncommon', 'skull', [['dmgPer', 3, 'exhaust']], { fx: [['dmgPer', 4, 'exhaust']] }, E),
-  C('encore', 'Encore', 'skill', 0, 'uncommon', 'horn', [['recall', 1]], { fx: [['recall', 1], ['draw', 1]] }, { exhaust: true }),
-  C('wildsurge', 'Wild Surge', 'skill', 1, 'uncommon', 'star', [['playTop', 1]], { cost: 0 }),
+  C('tally', 'Ash Tally', 'attack', 1, 'uncommon', 'bones', [['dmgPer', 3, 'exhaust']], { fx: [['dmgPer', 4, 'exhaust']] }, E),
+  C('encore', 'Encore', 'skill', 0, 'uncommon', 'bell', [['recall', 1]], { fx: [['recall', 1], ['draw', 1]] }, { exhaust: true }),
+  C('wildsurge', 'Wild Surge', 'skill', 1, 'uncommon', 'dice', [['playTop', 1]], { cost: 0 }),
   C('reaper', "Reaper's Due", 'attack', 1, 'uncommon', 'scythe', [['dmgKill', 9, [['energy', 1], ['draw', 1]]]], { fx: [['dmgKill', 12, [['energy', 1], ['draw', 1]]]] }, E),
   C('trophy', 'Trophy Hunter', 'attack', 2, 'rare', 'crown', [['dmgKill', 16, [['bounty', 15]]]], { fx: [['dmgKill', 20, [['bounty', 25]]]] }, E),
   C('riposte', 'Riposte', 'attack', 1, 'uncommon', 'parry', [['dmgIntent', 1]], { cost: 0 }, E),
-  C('crescendo', 'Crescendo', 'attack', 3, 'uncommon', 'horn', [['dmg', 20]], { fx: [['dmg', 26]] }, { ...E, cheaper: true }),
+  C('crescendo', 'Crescendo', 'attack', 3, 'uncommon', 'drum', [['dmg', 20]], { fx: [['dmg', 26]] }, { ...E, cheaper: true }),
   C('laststand', 'Last Stand', 'skill', 1, 'rare', 'tower', [['blockMissing', 50]], { fx: [['blockMissing', 75]] }, { exhaust: true }),
   C('catalyst', 'Catalyst', 'skill', 1, 'rare', 'flask', [['doubleMarks', 1]], { cost: 0 }, { ...E, exhaust: true }),
-  C('bloodprice', 'Blood Price', 'skill', 0, 'uncommon', 'heart', [['selfDmg', 4], ['energy', 2]], { fx: [['selfDmg', 4], ['energy', 2], ['draw', 1]] }),
+  C('bloodprice', 'Blood Price', 'skill', 0, 'uncommon', 'blood', [['selfDmg', 4], ['energy', 2]], { fx: [['selfDmg', 4], ['energy', 2], ['draw', 1]] }),
   C('bide', 'Bide', 'skill', 1, 'common', 'candle', [['block', 6], ['delay', [['energy', 1], ['draw', 2]]]], { fx: [['block', 9], ['delay', [['energy', 1], ['draw', 2]]]] }),
   C('memory', 'Ashen Ledger', 'power', 1, 'uncommon', 'paint', [['power', 1, 'memory']], { cost: 0 }),
   // junk that foes shuffle into your deck
@@ -144,8 +151,10 @@ export const ELEMENTS = {
 export const REACTIONS = [
   ['fire', 'oil', 'Explosion', 'Fire or Storm on an Oiled foe: 4 damage per Oil to it, half to the others. Oil thrown on a Burning foe does the same.'],
   ['storm', 'water', 'Conduct', 'Storm damage on a Wet foe is doubled, half of it arcs to every other foe, and the Wet is spent.'],
-  ['frost', 'water', 'Freeze', 'Frost on a Wet foe, or Water on a Chilled one: it skips its next action. Wardens only stagger, and nothing freezes twice in a row.'],
-  ['frost', null, 'Shatter', 'The next attack on a Frozen foe deals double and breaks the ice.'],
+  ['frost', 'water', 'Freeze', 'Frost on a Wet foe, or Water on a Chilled one: it is Frozen. A Frozen foe is stunned: it loses its turn and what it meant to do.'],
+  ['earth', null, 'Stun', 'Earth can stun without ice. Nobody is stunned twice running: a foe must act once first, a warden or the King twice.'],
+  ['earth', null, 'Poison', 'Earth also poisons: damage at the start of every turn, through Block, that never fades.'],
+  ['frost', null, 'Shatter', 'The next attack on a Frozen foe deals double and breaks the ice. It stays stunned.'],
   ['fire', 'water', 'Steam', 'Fire on a Wet foe: both are spent and ALL foes are Weakened.'],
   ['water', 'fire', 'Scald', 'Water on a Burning foe: 2 damage per Burn, and it is left Wet.'],
   ['frost', 'fire', 'Quench', 'Frost puts out Burn. Fire melts Chill, and thaws a Frozen foe into a Wet one.'],
@@ -161,10 +170,12 @@ export const REACTIONS = [
 export const HEROES = {
   ember: { name: 'Ember Warden', growth: { atk: 4, def: 3, lore: 3 }, hp: 80, relic: 'lantern', els: ['fire', 'oil', 'air'], blurb: 'Soaks foes in oil and sets them alight.',
     deck: ['slash', 'slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'flare', 'oil'] },
-  tide: { name: 'Tidecaller', growth: { atk: 3, def: 3, lore: 4 }, hp: 76, relic: 'stormglass', els: ['water', 'storm', 'air'], blurb: 'Drenches the field, then calls the lightning.',
+  tide: { name: 'Tidecaller', growth: { atk: 3, def: 3, lore: 4 }, hp: 80, relic: 'stormglass', els: ['water', 'storm', 'air'], blurb: 'Drenches the field, then calls the lightning.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'splash', 'jolt', 'jolt'] },
-  rime: { name: 'Rimeguard', growth: { atk: 3, def: 4, lore: 3 }, hp: 78, relic: 'aegis', els: ['frost', 'water', 'earth'], blurb: 'Stands behind a wall of ice and freezes what comes.',
+  rime: { name: 'Rimeguard', growth: { atk: 3, def: 4, lore: 3 }, hp: 72, relic: 'aegis', els: ['frost', 'water', 'earth'], blurb: 'Stands behind a wall of ice and freezes what comes.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'ward', 'nip', 'splash'] },
+  dusk: { name: 'Duskblade', growth: { atk: 5, def: 2, lore: 3 }, hp: 68, relic: 'sheath', els: ['air', 'oil', 'storm'], blurb: 'Strikes fast and often, and is gone before the answer comes.',
+    deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'jab', 'jab', 'palm'] },
 };
 export const STARTER_DECK = HEROES.ember.deck;
 
@@ -184,6 +195,7 @@ export const POWERS = {
   well: ['Wellspring', 'The first Water card you play each turn gives {n} Energy.'],
   echo: ['Ripple', 'Your next card takes effect twice.'],
   caller: ['Stormcaller', 'Whenever you play a Storm card, a random foe takes {n} Storm damage.'],
+  bramble: ['Bramble Skin', 'When a foe hits you, it gains {n} Poison.'],
   memory: ['Ashen Ledger', 'Whenever a card is Exhausted during your turn, draw {n} card.'],
   resonance: ['Resonance', 'Whenever one of your cards sets off a reaction, draw {n} card.'],
   fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
@@ -199,7 +211,9 @@ export const STATUS = {
   wet: ['Wet', 'For {n} turn(s): Storm conducts (double, arcing to the others), Frost freezes it, Fire turns it to steam.'],
   oil: ['Oiled', 'Fire or Storm makes it explode: 4 damage per Oil ({n}) here, half to the others.'],
   chill: ['Chill', 'Its attacks deal {n} less. Water freezes it, Fire melts it. Drops by 1 each turn.'],
-  frozen: ['Frozen', 'Skips its next action. The next attack on it deals double and breaks the ice.'],
+  frozen: ['Frozen', 'Stunned in ice: it loses its turn and what it meant to do. The next attack on it deals double and breaks the ice, but not the stun.'],
+  stun: ['Stunned', 'Loses its turn, and what it meant to do is forgotten.'],
+  poison: ['Poison', 'Takes {n} damage at the start of its turn. Poison does not fade.'],
 };
 
 // The view of a card with its upgrade applied.
@@ -235,6 +249,10 @@ export function cardText(card, calc) {
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
     else if (op === 'freeze') out.push('Freeze the target.');
+    else if (op === 'stun') out.push('Stun the target.');
+    else if (op === 'stunAll') out.push('Stun ALL foes.');
+    else if (op === 'poison') out.push(`Apply <b>${n}</b> Poison.`);
+    else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes.`);
     else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'chain') out.push(`Deal ${hi(n, d(n))} damage. It leaps to every other foe, losing <b>${x}</b> each leap.`);
     else if (op === 'dmgUnaware') out.push(`Deal ${hi(n, d(n))} damage. Double if the foe is not about to attack.`);
@@ -249,7 +267,7 @@ export function cardText(card, calc) {
     else if (op === 'recall') out.push('Return the last card in your discard pile to your hand.');
     else if (op === 'playTop') out.push('Draw a card and play it for free.');
     else if (op === 'blockMissing') out.push(`Gain Block equal to <b>${n}%</b> of your missing health.`);
-    else if (op === 'doubleMarks') out.push("Double the target's Burn, Wet, Oil and Chill.");
+    else if (op === 'doubleMarks') out.push("Double the target's Burn, Wet, Oil, Chill and Poison.");
     else if (op === 'make') out.push(`Add <b>${n}</b> ${n > 1 ? CARDS[x].plural : CARDS[x].name} to your hand. ${CARDS[x].blurb}`);
     else if (op === 'dmgAllPerHand') out.push(`Deal <b>${n}</b> damage to ALL foes for each other card in your hand.`);
     else if (op === 'shave') out.push(`ALL foes lose <b>${n}%</b> of their health (at most 30 each).`);
@@ -312,12 +330,12 @@ export const FOES = Object.fromEntries([
   F('shade', 'Shade', [42, 46], 'shade', 3, [{ n: 'Drain', atk: 9, heal: 9 }, { n: 'Dread', weak: 2, vuln: 1 }, { n: 'Soul Rend', atk: 14 }], [1, 0, 2], { weak: 'fire' }),
   // sigil wardens
   F('rimewyrm', 'The Rime Wyrm', [150, 150], 'rimewyrm', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Frost Breath', atk: 17, chill: 2, el: 'frost' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Hail', daze: 2, atk: 6, el: 'frost' }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire', resist: 'frost' }),
-  F('tempest', 'The Tempest Seer', [124, 124], 'tempest', 4, [{ n: 'Gather Storm', str: 2, block: 12 }, { n: 'Chain Bolt', atk: 6, times: 3, el: 'storm' }, { n: 'Static Veil', block: 14, weak: 2 }, { n: 'Thunderclap', atk: 20, vuln: 1, el: 'storm' }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'frost', resist: 'storm', size: 1.9 }),
+  F('tempest', 'The Tempest Seer', [124, 124], 'tempest', 4, [{ n: 'Gather Storm', str: 2, block: 12 }, { n: 'Chain Bolt', atk: 6, times: 3, el: 'storm' }, { n: 'Static Veil', block: 14, weak: 2 }, { n: 'Thunderclap', atk: 20, vuln: 1, el: 'storm' }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'frost', resist: 'storm', size: 2.1 }),
   F('colossus', 'The Bone Colossus', [140, 140], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 5, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true, weak: 'frost' }),
   F('broodmother', 'Mother of Webs', [128, 128], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 15, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire' }),
   F('ashdrake', 'The Ashen Drake', [152, 152], 'ashdrake', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Inferno', atk: 19, burn: 3, el: 'fire' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'water', resist: 'fire' }),
   // the end
-  F('king', 'The Gloom King', [360, 360], 'king', 5, [
+  F('king', 'The Gloom King', [330, 330], 'king', 5, [
     { n: 'Decree', str: 1, block: 16 }, { n: 'Royal Cleave', atk: 18 }, { n: 'Thousand Cuts', atk: 5, times: 4 },
     { n: 'Snuff the Light', daze: 2, vuln: 2 }, { n: 'Eclipse', atk: 26 }], [0, 1, 2, 3, 1, 4], { fixedStart: true, boss: true, enrage: { at: 0.5, str: 3 } }),
 ].map((f) => [f.key, f]));
@@ -423,10 +441,10 @@ export const GROUPS = {
   3: [['troll'], ['drakeling', 'bat'], ['mage', 'rattler'], ['golem', 'cultist'], ['troll', 'spore'], ['mage', 'wraith'], ['drakeling', 'spiderling'], ['knight', 'wraith']],
   colossus: [['colossus', 'rattler']],
   broodmother: [['spiderling', 'broodmother', 'spiderling']],
-  ashdrake: [['ashdrake']],
-  rimewyrm: [['rimewyrm']],
+  ashdrake: [['cinderimp', 'ashdrake']],
+  rimewyrm: [['frosthound', 'rimewyrm']],
   tempest: [['stormcrow', 'tempest', 'stormcrow']],
-  king: [['king']],
+  king: [['shade', 'king']], // no warden and no king fights alone: there is always someone to fall first
 };
 // Regions of the map. Each has foes of its own, a look of its own (worldview.js, battle.js) and, away
 // from the two ends, a sigil warden. `tier` sets what a fight there pays and how rich its finds are;
@@ -499,6 +517,7 @@ export const RELICS = Object.fromEntries([
   // signature relics: one per hero, never found on the road. `mods` change cards by element or type.
   R('sig', 'lantern', "Wardens' Lantern", 'Your Fire cards deal 2 more damage and apply 1 more Burn.', 'lantern', { hero: true, mods: [{ el: 'fire', dmg: 2, burn: 1 }] }),
   R('sig', 'stormglass', 'Storm Glass', 'Your Storm cards deal 3 more damage. Playing a Water card grants 4 Block.', 'bolt', { hero: true, mods: [{ el: 'storm', dmg: 3 }, { el: 'water', blockOnPlay: 4 }] }),
+  R('sig', 'sheath', 'Nightjar Sheath', 'Your Air cards deal 2 more damage. Start each battle with a Throwing Knife in hand.', 'knife', { hero: true, mods: [{ el: 'air', dmg: 2 }] }),
   R('sig', 'aegis', 'Rime Aegis', 'Your Skills grant 1 more Block. Your Frost cards apply 1 more Chill.', 'shield', { hero: true, mods: [{ type: 'skill', block: 1 }, { el: 'frost', chill: 1 }] }),
 ].map((r) => [r.id, r]));
 

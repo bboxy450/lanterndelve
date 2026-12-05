@@ -9,8 +9,9 @@
 // showed how well a low-resolution, dithered, tilt-shifted diorama reads. The code here is our own.
 
 import * as THREE from '../vendor/three.module.min.js';
+import { hash2 } from './util.js';
 
-export const gfx = { renderer: null, iw: 2, ih: 2, dw: 2, dh: 2, rt: {}, mats: {}, time: 0, fade: 1, flash: 0 };
+export const gfx = { renderer: null, iw: 2, ih: 2, dw: 2, dh: 2, rt: {}, mats: {}, time: 0, fade: 1, flash: 0, speed: 1 }; // speed: how fast waits, walks and fades run (?fast, for tests)
 
 // Uniforms every lit material shares: time, and the fog-of-war texture of the adventure map.
 const white = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
@@ -228,7 +229,8 @@ export function renderScene(scene, cam, { focus, blur = 1, exposure = 1, range =
 
 // Render a small model to a pixel-art picture (card art, relic icons). Returns a data URL.
 let iconKit = null;
-export function renderIcon(object, w = 72, h = 54, { bg = 0x1a1626, zoom = 1 } = {}) {
+// `bg: null` leaves the backdrop clear, `spin` turns the object, `canvas` returns the canvas instead of a data URL.
+export function renderIcon(object, w = 72, h = 54, { bg = 0x1a1626, zoom = 1, spin = 0, canvas = false } = {}) {
   if (!iconKit) {
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x2a1c18, 1.3));
@@ -242,14 +244,15 @@ export function renderIcon(object, w = 72, h = 54, { bg = 0x1a1626, zoom = 1 } =
   const { scene, cam, holder } = iconKit;
   const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType });
   rt.texture.colorSpace = THREE.SRGBColorSpace;
-  holder.clear(); holder.add(object);
+  holder.clear(); holder.add(object); object.rotation.y = spin; object.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(object), c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
   object.position.sub(c);
   const half = Math.max(sz.x, sz.y, sz.z) * 0.62 / zoom, aspect = w / h;
   cam.left = -half * aspect; cam.right = half * aspect; cam.top = half; cam.bottom = -half; cam.updateProjectionMatrix();
   const r = gfx.renderer, prevFog = shared.uFog.value;
   shared.uFog.value = white;
-  scene.background = new THREE.Color(bg);
+  scene.background = bg === null ? null : new THREE.Color(bg);
+  const alpha = r.getClearAlpha(); if (bg === null) r.setClearAlpha(0);
   // glow colours are HDR for the bloom; an 8-bit picture needs them pulled back into range
   const glow = object.userData.glow?.material, keep = glow && glow.color.clone();
   if (glow) glow.color.setScalar(0.25);
@@ -257,7 +260,7 @@ export function renderIcon(object, w = 72, h = 54, { bg = 0x1a1626, zoom = 1 } =
   if (glow) glow.color.copy(keep);
   const buf = new Uint8Array(w * h * 4);
   r.readRenderTargetPixels(rt, 0, 0, w, h, buf);
-  r.setRenderTarget(null); rt.dispose(); shared.uFog.value = prevFog;
+  r.setRenderTarget(null); rt.dispose(); shared.uFog.value = prevFog; r.setClearAlpha(alpha);
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
   const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -265,10 +268,36 @@ export function renderIcon(object, w = 72, h = 54, { bg = 0x1a1626, zoom = 1 } =
     const s = ((h - 1 - y) * w + x) * 4, d = (y * w + x) * 4, t = (B4[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
     // a vertical glow behind the object keeps the art from sitting on a flat backdrop
     for (let k = 0; k < 3; k++) img.data[d + k] = Math.min(255, Math.floor((buf[s + k] / 255) * 14 + t) / 14 * 255);
-    img.data[d + 3] = 255;
+    img.data[d + 3] = bg === null ? (buf[s + 3] > 100 ? 255 : 0) : 255;
   }
   ctx.putImageData(img, 0, 0);
-  return cv.toDataURL();
+  return canvas ? cv : cv.toDataURL();
 }
 
 export { THREE };
+
+// What drifts in a region's air: fireflies, spores, embers, snow, rain. One pool of specks follows the camera.
+const MOTES = { drift: [0.25, 0.15, 0, 0.05], rise: [0.2, 0.2, 0.7, 0.05], fall: [0.5, 0.2, -0.9, 0.055], rain: [0.1, 0.05, -9, 0.03] }; // [sway, wander, lift, size]
+export class Motes {
+  constructor(scene, n = 150, box = 9, top = 5) {
+    this.box = box; this.top = top;
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
+    this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.p = Array.from({ length: n }, (_, i) => ({ x: (hash2(i, 1, 7) * 2 - 1) * box, y: hash2(i, 2, 7) * top, z: (hash2(i, 3, 7) * 2 - 1) * box, ph: i * 2.4 }));
+    this.m = new THREE.Matrix4(); this.c = new THREE.Color(); this.now = new THREE.Color(0);
+    scene.add(this.mesh);
+  }
+  update(dt, t, target, look) {
+    const [hex, how] = look.mote, [sway, wander, lift, size] = MOTES[how], rain = how === 'rain';
+    this.now.lerp(this.c.set(hex), 1 - Math.exp(-dt * 2));
+    this.mesh.material.color.copy(this.now).multiplyScalar(how === 'fall' ? 1.1 : 2.2);
+    this.p.forEach((p, i) => {
+      p.y += lift * dt; p.x += Math.sin(t * 0.7 + p.ph) * sway * dt + (rain ? -2.2 * dt : 0); p.z += Math.cos(t * 0.5 + p.ph * 1.3) * wander * dt;
+      if (p.y > this.top) p.y -= this.top; if (p.y < 0) p.y += this.top; if (p.x < -this.box) p.x += 2 * this.box; if (p.x > this.box) p.x -= 2 * this.box;
+      const tw = how === 'drift' ? 0.4 + 0.6 * Math.max(0, Math.sin(t * 1.7 + p.ph)) : 1;
+      this.m.makeScale(size * tw, size * (rain ? 9 : 1) * tw, size * tw).setPosition(target.x + p.x, p.y + 0.2, target.z + p.z);
+      this.mesh.setMatrixAt(i, this.m);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

@@ -152,21 +152,36 @@ ok('Conduct: Storm on a Wet foe is doubled, half arcs to the others, and the Wet
   c.playCard(0, 0); c.playCard(0, 0);
   assert.equal(a.hp, ha - 5 - 12); assert.equal(b.hp, hb - 6); assert.equal(a.st.wet, 0);
 });
-ok('Freeze: Frost on Wet (or Water on Chill) stops a foe for a turn; Shatter doubles the next attack', () => {
+ok('Freeze: Frost on Wet (or Water on Chill) stuns a foe and cancels its turn; Shatter doubles the next attack and leaves it stunned', () => {
   const c = one(['splash', 'nip', 'slash'], ['wolf'], ['splash', 'nip']);
-  const f = c.foes[0]; f.intent = { n: 'Bite', atk: 7 };
+  const f = c.foes[0]; f.intent = { n: 'Lunge', atk: 7 };
   c.playCard(0, 0); c.playCard(0, 0);
   assert.equal(f.st.frozen, 1); assert.equal(f.st.wet, 0, 'the water became ice');
-  c.endTurn(); assert.equal(c.player.hp, 72, 'the frozen wolf did not bite'); assert.equal(f.st.frozen, 0); assert.equal(f.intent.n, 'Bite', 'its intent waits');
+  c.endTurn(); assert.equal(c.player.hp, 72, 'the frozen wolf did not bite'); assert.equal(f.st.frozen, 0); assert.notEqual(f.intent.n, 'Lunge', 'what it meant to do is lost, not put off');
   const d = one(['nip', 'splash', 'slash'], ['troll'], ['nip', 'splash', 'slash']);
   const t = d.foes[0]; d.playCard(0, 0); d.playCard(0, 0); assert.equal(t.st.frozen, 1);
-  const hp = t.hp; d.playCard(0, 0); assert.equal(t.hp, hp - 14); assert.equal(t.st.frozen, 0);
-  d.freeze(t); assert.equal(t.st.frozen, 0, 'fresh from the ice it cannot be frozen again'); assert.equal(t.st.weak, 1);
+  t.intent = { n: 'Club', atk: 14 };
+  const hp = t.hp; d.playCard(0, 0); assert.equal(t.hp, hp - 14); assert.equal(t.st.frozen, 0); assert.equal(t.st.stun, 1, 'the ice broke, the daze did not');
+  d.endTurn(); assert.equal(d.player.hp, 72, 'shattered, and its turn was still lost'); assert.equal(t.st.stun, 0);
+  d.freeze(t); assert.equal(t.st.frozen, 0, 'fresh from a stun it cannot be stunned again'); assert.equal(t.st.weak, 1);
   d.endTurn(); d.freeze(t); assert.equal(t.st.frozen, 1, 'but after it has acted it can');
 });
-ok('Wardens and the King cannot be frozen, only staggered', () => {
-  const c = one(['hoarfrost'], ['king'], ['hoarfrost']);
-  c.playCard(0, 0); assert.equal(c.foes[0].st.frozen, 0); assert.equal(c.foes[0].st.weak, 2);
+ok('Wardens and the King can be stunned too, but shake off the next two; the hero only staggers', () => {
+  const c = one(['hoarfrost'], ['king'], ['hoarfrost']), k = c.foes[0];
+  c.playCard(0, 0); assert.equal(k.st.frozen, 1); const hp = c.player.hp; c.endTurn(); assert.equal(c.player.hp, hp, 'the King lost his turn');
+  c.stun(k); assert.equal(k.st.stun, 0); c.endTurn(); c.stun(k); assert.equal(k.st.stun, 0, 'not after one turn'); c.endTurn(); c.stun(k); assert.equal(k.st.stun, 1, 'after two');
+  c.stun(c.player); assert.equal(c.player.st.stun, 0); assert.equal(c.player.st.weak, 2);
+});
+ok('Earth stuns and poisons: Stone Fist, Entomb, Quake, Thornlash, Spore Cloud, Bramble Skin', () => {
+  const c = one(['stonefist', 'thornlash', 'thornlash'], ['wolf'], ['stonefist', 'thornlash', 'thornlash'], { relics: ['sunshard'] }), f = c.foes[0]; f.hp = f.maxHp = 60; f.intent = { n: 'Bite', atk: 7 };
+  c.playCard(0, 0); assert.equal(f.st.stun, 1); assert.equal(f.hp, 51); assert.equal(c.exhaust.length, 1); c.playCard(0, 0); c.playCard(0, 0); assert.equal(f.st.poison, 4); assert.equal(f.hp, 41);
+  f.block = 20; const hp = c.player.hp; c.endTurn(); assert.equal(c.player.hp, hp, 'stunned: no bite'); assert.equal(f.hp, 37, 'poison goes through Block'); assert.equal(f.st.poison, 4, 'and does not fade');
+  c.endTurn(); assert.equal(f.hp, 33); assert.ok(c.player.hp < hp, 'then it acts again');
+  const q = one(['quake', 'entomb', 'spores'], ['bat', 'wolf', 'golem'], ['quake', 'entomb', 'spores']); q.energy = 6;
+  q.playCard(q.hand.findIndex((x) => x.id === 'spores')); assert.ok(q.foes.every((x) => x.st.poison === 2));
+  q.playCard(q.hand.findIndex((x) => x.id === 'quake')); assert.ok(q.living().every((x) => x.st.stun === 1));
+  assert.ok(cardView({ id: 'entomb' }).retain && cardText(cardView({ id: 'entomb' })).includes('Stun'));
+  const b = one(['bramble'], ['wolf'], ['bramble']), w = b.foes[0]; w.intent = { n: 'Maul', atk: 5, times: 2 }; b.playCard(0); b.endTurn(); assert.equal(w.st.poison, 2, 'one for each hit');
 });
 ok('Steam: Fire on Wet spends both and Weakens all foes; Scald: Water on Burn deals 2 per Burn; Frost quenches; Fire melts Chill', () => {
   const c = one(['splash', 'flare'], ['troll', 'troll'], ['splash', 'flare']);
@@ -395,7 +410,7 @@ ok('a herald fights like a hero: health and Might by level, relics, moves drawn 
   const seen = new Set();
   for (let i = 0; i < 5 && !c.over; i++) { seen.add(f.intent.n); c.endTurn(); invariants(c); }
   assert.equal(seen.size, 5, 'five turns show all five moves, once each');
-  c.freeze(f); assert.equal(f.st.frozen, 0, 'heralds only stagger');
+  c.freeze(f); assert.equal(f.st.frozen, 1, 'a herald can be frozen'); c.endTurn(); c.freeze(f); assert.equal(f.st.frozen, 0, 'but not twice running');
 });
 
 console.log('combat invariants under random play');
@@ -624,14 +639,16 @@ ok('the Keep can be built up: buildings cost gold once, Stables add movement', (
 const tally = process.argv.includes('--runs') ? {} : null;
 function journey(seed, log, cls = 'ember') {
   const run = World.newRun(seed, cls), h = run.hero, rng = new Rng(seed + 99), START = HEROES[cls].deck;
+  let killer = '';
   const power = () => Math.max(0, h.deck.length - 10) + h.deck.filter((c) => c.up).length * 1.5 + (h.relics.length - 1) * 2.5;
-  const ready = (tier, slack) => h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier];
+  // dare a guard when healthy enough and strong enough for its tier and for the rank of its land
+  const ready = (o, slack) => { const tier = World.guardTier(o), rank = World.rankOf(run, o); return h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier] + rank * 8; };
   const fight = (o) => {
     const c = new Combat({ hero: h, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week, rank: World.rankOf(run, o) });
     while (!c.over) botTurn(c);
     run.stats.fights++;
     if (tally) { const t = (tally[World.guardTier(o)] ||= { n: 0, lost: 0, died: 0, week: 0 }); t.n++; t.week += run.week; if (c.over === 'lose') t.died++; else t.lost += h.hp - c.player.hp; }
-    if (c.over === 'lose') { h.hp = 0; return false; }
+    if (c.over === 'lose') { h.hp = 0; killer = `${o.kind}${o.kind === 'rival' ? ' L' + o.level : ''} in ${World.biomeAt(run.world, o.x, o.y)}`; return false; }
     h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o);
     World.gainXp(run, World.xpFor(o));
     while (h.pending > 0) { const k = World.skillChoices(run)[0]; if (k) World.applySkill(run, k); h.pending--; }
@@ -648,6 +665,7 @@ function journey(seed, log, cls = 'ember') {
   const upgrade = () => { const c = h.deck.find((x) => !x.up && CARDS[x.id].up && !STARTER_DECK.includes(x.id)) || h.deck.find((x) => !x.up && CARDS[x.id].up); if (c) c.up = true; };
   const gain = (id) => { if (id) World.gainRelic(run, id); };
   const visit = (o) => { // mirrors main.js interact(), without the dialogs
+    jumped = false;
     if (o.group && !fight(o)) return;
     const k = o.kind;
     if (k === 'stack') World.removeObject(run, o);
@@ -670,7 +688,7 @@ function journey(seed, log, cls = 'ember') {
   const wants = (o, slack) => {
     const k = o.kind;
     if (o.gone || o.used || !run.seen[idx(o.x, o.y)] || k === 'merchant') return false;
-    if (o.group && !ready(World.guardTier(o), slack)) return false;
+    if (o.group && !ready(o, slack)) return false;
     if (k === 'citadel') return h.sigils.length === World.SIGILS;
     if (k === 'gate') return false; // the bot walks
     if (k === 'spring') return o.at !== run.week && h.hp < h.maxHp * 0.8;
@@ -681,7 +699,7 @@ function journey(seed, log, cls = 'ember') {
     return true;
   };
   const dawn = () => { World.endDay(run); const t = World.rivalsTurn(run); if (t.ambush && h.hp > 0) visit(t.ambush); };
-  let slack = 0, idle = 0;
+  let slack = 0, idle = 0, gated = 0, jumped = false;
   for (let step = 0; step < 9000 && h.hp > 0 && !run.won && run.day < 400; step++) {
     const cm = World.costMap(run);
     let best = null, bc = Infinity;
@@ -690,16 +708,26 @@ function journey(seed, log, cls = 'ember') {
       const p = World.pathTo(run, cm, o.x, o.y);
       if (!p) continue;
       const end = p.steps[p.steps.length - 1], warden = World.zocOwner(run, end.x, end.y);
-      if (warden && warden !== o && !ready(World.guardTier(warden), slack)) continue; // do not blunder into a fight
+      if (warden && warden !== o && !ready(warden, slack)) continue; // do not blunder into a fight
       const c = end.cost + (o.group ? World.guardTier(o) * 6 : 0);
       if (c < bc) { bc = c; best = p; best.goal = o; }
+    }
+    if (best && bc > 30 && !jumped) { // a long ride: is there a waygate near here that opens on one near there?
+      const gates = run.world.objects.filter((g) => g.kind === 'gate' && !g.gone && run.seen[idx(g.x, g.y)]), goal = best.goal;
+      for (const g1 of gates) for (const g2 of gates) {
+        if (g1 === g2 || !World.gateExit(run, g2)) continue;
+        const p = World.pathTo(run, cm, g1.x, g1.y);
+        if (!p) continue;
+        const end = p.steps[p.steps.length - 1], w = World.zocOwner(run, end.x, end.y), c = end.cost + Math.hypot(g2.x - goal.x, g2.y - goal.y) * 1.3 + 4;
+        if (!w && c < bc * 0.7) { bc = c / 0.7; best = p; best.tele = g2; }
+      }
     }
     if (!best) { // nothing wanted in reach: explore the nearest edge of the fog
       for (let i = 0; i < W * H; i++) {
         if (cm.dist[i] === Infinity || cm.dist[i] >= bc || cm.dist[i] === 0) continue;
         const x = i % W, y = (i / W) | 0;
         const w = World.zocOwner(run, x, y);
-        if (w && !ready(World.guardTier(w), slack)) continue;
+        if (w && !ready(w, slack)) continue;
         if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => World.inside(x + dx, y + dy) && !run.seen[idx(x + dx, y + dy)])) { bc = cm.dist[i]; best = World.pathTo(run, cm, x, y); }
       }
     }
@@ -717,13 +745,14 @@ function journey(seed, log, cls = 'ember') {
       if (stopped) break;
     }
     const here = World.objectAt(run, h.x, h.y);
-    if (stopped) { if (ready(World.guardTier(stopped), slack + 1)) visit(stopped); else { visit(stopped); } }
+    if (stopped) { if (ready(stopped, slack + 1)) visit(stopped); else { visit(stopped); } }
     else if (here && here.kind === 'chest') visit(here);
+    else if (steps.length === best.steps.length && best.tele) { const out = World.gateExit(run, best.tele); h.x = out.x; h.y = out.y; World.reveal(run); gated++; jumped = true; } // and no second gate until something has been visited
     else if (steps.length === best.steps.length && best.target) visit(best.target);
     if (h.gold >= 140 && h.deck.length < 18) { h.gold -= 70; h.deck.push(rollCards(run.rng, 1, { rareBoost: 10 })[0]); } // stand-in for shopping
   }
-  if (log) console.log(`  ${cls} seed ${seed}: ${run.won ? 'WON ' : h.hp <= 0 ? 'died' : 'lost'} day ${run.day} fights ${run.stats.fights} sigils ${h.sigils.length} deck ${h.deck.length} relics ${h.relics.length} power ${power().toFixed(0)} level ${h.level} stats ${h.stats.atk}/${h.stats.def}/${h.stats.lore} hp ${h.maxHp} up ${h.deck.filter((c) => c.up).length}`);
-  return { cls, won: !!run.won, dead: h.hp <= 0, day: run.day, fights: run.stats.fights, sigils: h.sigils.length };
+  if (log) console.log(`  ${cls} seed ${seed}: ${run.won ? 'WON ' : h.hp <= 0 ? 'died' : 'lost'} day ${run.day} fights ${run.stats.fights} sigils ${h.sigils.length} deck ${h.deck.length} relics ${h.relics.length} power ${power().toFixed(0)} ${killer ? 'by ' + killer + ' ' : ''}gates ${gated} level ${h.level} stats ${h.stats.atk}/${h.stats.def}/${h.stats.lore} hp ${h.maxHp} up ${h.deck.filter((c) => c.up).length}`);
+  return { cls, won: !!run.won, dead: h.hp <= 0, day: run.day, fights: run.stats.fights, sigils: h.sigils.length, gated };
 }
 
 console.log('journeys');
@@ -735,7 +764,7 @@ ok(`${nRuns} simulated journeys finish, and the game can be both won and lost`, 
   const won = res.filter((r) => r.won), avg = (a, f) => (a.length ? (a.reduce((t, r) => t + f(r), 0) / a.length).toFixed(1) : '-');
   if (tally) for (const t in tally) console.log(`      tier ${t}: ${tally[t].n} fights, ${(tally[t].lost / Math.max(1, tally[t].n - tally[t].died)).toFixed(1)} hp lost per win, ${tally[t].died} deaths, mean week ${(tally[t].week / tally[t].n).toFixed(1)}`);
   console.log('      ' + classes.map((c) => `${c} ${won.filter((r) => r.cls === c).length}/${res.filter((r) => r.cls === c).length}`).join(', '));
-  console.log(`      won ${won.length}/${res.length}, died ${res.filter((r) => r.dead).length}; winners took ${avg(won, (r) => r.day)} days and ${avg(won, (r) => r.fights)} fights; average sigils ${avg(res, (r) => r.sigils)}`);
+  console.log(`      won ${won.length}/${res.length}, died ${res.filter((r) => r.dead).length}; winners took ${avg(won, (r) => r.day)} days and ${avg(won, (r) => r.fights)} fights; average sigils ${avg(res, (r) => r.sigils)}; waygates used ${avg(res, (r) => r.gated)} times a journey`);
   assert.ok(res.every((r) => r.won || r.dead || r.day >= 400), 'every journey ends');
   assert.ok(won.length >= 1, 'a plain bot can win at least once');
   assert.ok(won.length < res.length, 'and it does not always win');

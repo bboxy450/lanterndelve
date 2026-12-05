@@ -14,7 +14,7 @@ import { CARDS, FOES, RELICS, cardView } from './data.js';
 
 // What makes foes harder: [health per region rank, Might per region rank, health per week gone by].
 export const HARD = [0.25, 1.5, 0.06];
-const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0 });
+const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
 const MARK_EL = { burn: 'fire', wet: 'water', oil: 'oil', chill: 'frost' };
 
 export function attackDamage(base, src, dst) {
@@ -68,7 +68,8 @@ export class Combat {
     if (skills.armorer) this.player.block += 3 * skills.armorer;
     this.firstDraw = (this.has('map') ? 2 : 0) + (skills.tactics || 0);
     this.startTurn();
-    if (this.has('bandolier')) this.run(CARDS.palm, [['make', 2, 'knife']], null);
+    const knives = (this.has('bandolier') ? 2 : 0) + (this.has('sheath') ? 1 : 0);
+    if (knives) this.run(CARDS.palm, [['make', knives, 'knife']], null);
   }
 
   has(relic) { return this.relics.includes(relic); }
@@ -96,7 +97,6 @@ export class Combat {
   clear(unit, key) {
     if (!unit.st[key]) return;
     unit.st[key] = 0;
-    if (key === 'frozen') unit.thawing = true; // fresh from the ice, it cannot be frozen again until it has acted
     this.emit({ t: 'status', who: unit.who, key, n: 0, now: 0 });
   }
 
@@ -170,14 +170,18 @@ export class Combat {
     for (const f of others) this.hurt(f, Math.floor(2 * n * k), { kind: 'blast' });
   }
 
-  // Ice stops a common foe for a turn. Wardens, the King and the hero only stagger.
-  freeze(u) {
+  // A stun takes a foe's whole turn: it does nothing, and what it meant to do is lost. Ice is a stun
+  // you can also shatter. Nobody is stunned twice running: a foe shakes off stuns until it has acted
+  // again, wardens, heralds and the King until they have acted twice. The hero only staggers.
+  stun(u, ice = false) {
     const def = u.def || null;
-    if (!this.up(u)) return;
-    if (!def || def.elite || def.boss || u.thawing) { this.react(u, 'stagger'); this.addStatus(u, 'weak', def && u.thawing ? 1 : 2); return; }
-    this.react(u, 'freeze');
-    if (!u.st.frozen) this.addStatus(u, 'frozen', 1);
+    if (!this.up(u) || u.st.frozen || u.st.stun) return;
+    if (!def || u.steady > 0) { this.react(u, 'stagger'); this.addStatus(u, 'weak', def ? 1 : 2); return; }
+    u.steady = def.elite || def.boss ? 3 : 2; // counted down each time its turn comes round, stunned or not
+    this.react(u, ice ? 'freeze' : 'stun');
+    this.addStatus(u, ice ? 'frozen' : 'stun', 1);
   }
+  freeze(u) { this.stun(u, true); }
 
   // Leave an element's mark (Burn, Wet, Oil, Chill) on a unit, reacting with what is already there.
   addMark(u, key, n) {
@@ -214,7 +218,7 @@ export class Combat {
     if (el) this.touch(dst, el);
     if (this.over || !this.up(dst)) return 0;
     const dmg = src === p && v ? this.previewDamage(v, base, dst, mult) : attackDamage(base, src, dst);
-    if (frozen && src === p) { this.clear(dst, 'frozen'); this.react(dst, 'shatter'); }
+    if (frozen && src === p) { this.clear(dst, 'frozen'); this.react(dst, 'shatter'); if (this.up(dst)) this.addStatus(dst, 'stun', 1); } // the ice breaks, the daze stays: its turn is still lost
     const lost = this.hurt(dst, dmg, { src: src.who, kind: el || 'hit' });
     if (el === 'storm' && wet && src === p && !this.over) {
       this.react(dst, 'conduct');
@@ -222,6 +226,7 @@ export class Combat {
       for (const f of this.living()) if (f !== dst) this.hurt(f, Math.floor(dmg * (this.has('rod') ? 1 : 0.5)), { kind: 'storm' });
     }
     if (dst === p && p.pw.thorns && !this.over) this.hurt(src, p.pw.thorns, { src: 'player', kind: 'thorns' });
+    if (dst === p && p.pw.bramble && !this.over && this.up(src)) this.addStatus(src, 'poison', p.pw.bramble);
     if (src === p && p.pw.kindle && this.up(dst)) this.addMark(dst, 'burn', p.pw.kindle);
     return lost;
   }
@@ -283,7 +288,7 @@ export class Combat {
   // The fallen foe a card would spend: the largest one whose bones still lie on the field.
   fallenFoe() { return this.foes.filter((f) => f.corpse).sort((a, b) => b.maxHp - a.maxHp)[0]; }
   // A foe with no attack coming (or frozen solid) does not see the knife.
-  unaware(foe) { return !foe.intent.atk || foe.st.frozen > 0; }
+  unaware(foe) { return !foe.intent.atk || foe.st.frozen > 0 || foe.st.stun > 0; }
 
   // A card leaves the hand by an effect (Air), not by the turn ending: its "when discarded" fires.
   toss(card) {
@@ -365,6 +370,10 @@ export class Combat {
       else if (op === 'chill') this.addMark(foe, 'chill', n + this.mod('chill', v));
       else if (op === 'chillAll') for (const f of this.living()) this.addMark(f, 'chill', n + this.mod('chill', v));
       else if (op === 'freeze') this.freeze(foe);
+      else if (op === 'stun') this.stun(foe);
+      else if (op === 'stunAll') for (const f of this.living()) this.stun(f);
+      else if (op === 'poison') this.addStatus(foe, 'poison', n);
+      else if (op === 'poisonAll') for (const f of this.living()) this.addStatus(f, 'poison', n);
       else if (op === 'vuln') this.addStatus(foe, 'vuln', n);
       else if (op === 'weak') this.addStatus(foe, 'weak', n);
       else if (op === 'weakAll') for (const f of this.living()) this.addStatus(f, 'weak', n);
@@ -390,7 +399,7 @@ export class Combat {
         if (this.hand.length > before && !cv.unplayable && (!cv.corpse || this.fallenFoe()) && this.living().length) this.cast(c, this.rng.pick(this.living()).who, this.rng.int((cv.choose || [0]).length), true);
       }
       else if (op === 'blockMissing') this.addBlock(p, Math.floor((p.maxHp - p.hp) * n / 100));
-      else if (op === 'doubleMarks') { for (const k of ['burn', 'wet', 'oil', 'chill']) if (foe.st[k]) this.addStatus(foe, k, foe.st[k]); }
+      else if (op === 'doubleMarks') { for (const k of ['burn', 'wet', 'oil', 'chill', 'poison']) if (foe.st[k]) this.addStatus(foe, k, foe.st[k]); }
       else if (op === 'make') for (let i = 0; i < n && this.hand.length < 10; i++) { const c = { uid: this.nextUid++, id: x, up: false }; this.hand.push(c); this.cardCount++; this.emit({ t: 'draw', uid: c.uid }); }
       else if (op === 'dmgAllPerHand') for (const f of this.living()) this.strike(p, f, n * this.hand.length, v);
       else if (op === 'shave') for (const f of this.living()) this.hurt(f, Math.min(30, Math.floor(f.hp * n / 100)), { pierce: true, kind: 'storm' });
@@ -412,7 +421,8 @@ export class Combat {
   }
 
   tickBurn(unit) {
-    if (unit.st.burn <= 0) return;
+    if (unit.st.poison > 0) this.hurt(unit, unit.st.poison, { pierce: true, kind: 'poison' }); // poison does not fade
+    if (unit.st.burn <= 0 || !this.up(unit)) return;
     this.hurt(unit, unit.st.burn, { pierce: true, kind: 'burn' });
     unit.st.burn--;
     this.emit({ t: 'status', who: unit.who, key: 'burn', n: -1, now: unit.st.burn });
@@ -445,9 +455,11 @@ export class Combat {
       foe.block = 0;
       this.tickBurn(foe);
       if (!foe.alive || this.over) continue;
-      if (foe.st.frozen) { // the ice holds: the turn is lost and the same intent waits
-        this.emit({ t: 'foeMove', who: foe.who, name: 'Frozen', atk: false });
-        this.clear(foe, 'frozen'); this.fade(foe);
+      if (foe.steady) foe.steady--;
+      if (foe.st.frozen || foe.st.stun) { // stunned: the turn is lost, and so is what it meant to do
+        this.emit({ t: 'foeMove', who: foe.who, name: foe.st.frozen ? 'Frozen' : 'Stunned', atk: false });
+        this.clear(foe, 'frozen'); this.clear(foe, 'stun'); this.fade(foe);
+        foe.step++; foe.intent = this.moveOf(foe);
         continue;
       }
       const m = foe.intent;
@@ -467,7 +479,7 @@ export class Combat {
         this.discard.push(junk); this.cardCount++;
         this.emit({ t: 'junk', uid: junk.uid });
       }
-      if (foe.alive) { this.fade(foe); foe.step++; foe.intent = this.moveOf(foe); foe.thawing = false; }
+      if (foe.alive) { this.fade(foe); foe.step++; foe.intent = this.moveOf(foe); }
     }
     this.ending = false;
     if (!this.over) this.startTurn();
@@ -478,7 +490,7 @@ export class Combat {
   intentView(foe) {
     const m = foe.intent;
     return {
-      name: m.n, atk: m.atk ? attackDamage(m.atk, foe, this.player) : 0, times: m.times || 1, el: m.el || null, frozen: foe.st.frozen > 0,
+      name: m.n, atk: m.atk ? attackDamage(m.atk, foe, this.player) : 0, times: m.times || 1, el: m.el || null, frozen: foe.st.frozen > 0 || foe.st.stun > 0,
       block: m.block || 0, buff: !!(m.str || m.strAll || m.heal), debuff: !!(m.weak || m.vuln || m.daze || m.burn || m.chill),
     };
   }
@@ -515,9 +527,13 @@ export function botTurn(c) {
           else if (op === 'dmgAll' || op === 'leechAll') s += c.living().reduce((t, f) => t + c.previewDamage(v, n, f) + ((v.el === 'fire' || v.el === 'storm') ? f.st.oil * 5 : 0), 0);
           else if (op === 'oil') s += n * (foe.st.burn ? 5 : 2.2);
           else if (op === 'oilAll') s += n * 2.2 * c.living().length;
-          else if (op === 'wet' || op === 'chill') s += n * 1.5 + ((op === 'wet' ? foe.st.chill : foe.st.wet) && !foe.st.frozen ? 10 : 0);
+          else if (op === 'wet' || op === 'chill') s += n * 1.5 + ((op === 'wet' ? foe.st.chill : foe.st.wet) && !foe.st.frozen ? 10 : 0)
+            + (op === 'wet' && !foe.st.wet && c.hand.some((o) => o !== card && CARDS[o.id].el === 'storm' && CARDS[o.id].type === 'attack' && c.costOf(o) + c.costOf(card) <= c.energy) ? 9 : 0); // wet first, then the lightning
           else if (op === 'wetAll' || op === 'chillAll') s += n * 1.5 * c.living().length;
-          else if (op === 'freeze') s += foe.st.frozen ? 0 : 10;
+          else if (op === 'freeze' || op === 'stun') { const it = c.intentView(foe); s += foe.st.frozen || foe.st.stun || foe.steady ? 0 : 6 + it.atk * it.times; }
+          else if (op === 'stunAll') s += c.living().reduce((t, f) => { const it = c.intentView(f); return t + (f.st.frozen || f.st.stun || f.steady ? 0 : 4 + it.atk * it.times); }, 0);
+          else if (op === 'poison') s += n * 4;
+          else if (op === 'poisonAll') s += n * 4 * c.living().length;
           else if (op === 'dmgBlock') s += c.player.block;
           else if (op === 'dmgPerBurn') s += foe.st.burn * n;
           else if (op === 'block') s += Math.min(n + c.mod('block', v), Math.max(0, incoming - c.player.block)) * 1.4;

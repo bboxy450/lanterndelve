@@ -117,9 +117,9 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 .codex { display: grid; grid-template-columns: auto auto 1fr; gap: 12px 14px; text-align: left; align-items: center; max-width: 760px; margin: 10px auto; }
 .codex b { font: 700 15px 'Silk'; text-transform: uppercase; color: var(--gold); } .codex .pair { white-space: nowrap; }
 .heroes { align-items: stretch; }
-.heropick { width: 270px; padding: 16px 14px; cursor: pointer; text-align: center; }
+.heropick { width: 228px; padding: 14px 10px; cursor: pointer; text-align: center; }
 .heropick:hover { border-color: var(--gold); transform: translateY(-6px); }
-.heropick img { width: 180px; height: 225px; image-rendering: pixelated; box-shadow: 0 0 0 3px var(--ink); }
+.heropick img { width: 152px; height: 190px; image-rendering: pixelated; box-shadow: 0 0 0 3px var(--ink); }
 .heropick h3 { margin: 12px 0 6px; font: 700 19px 'Silk'; color: var(--gold); text-transform: uppercase; }
 .heropick p { margin: 8px 0 10px !important; color: var(--text); font-size: 16px; }
 .heropick .els i { font: 700 13px 'Silk'; font-style: normal; text-transform: uppercase; margin-right: 6px; }
@@ -199,3 +199,9 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 /* a "Choose one" card asks which, over the field */
 .chooser { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); z-index: 40; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; min-width: 340px; max-width: 480px; }
 .chooser h4 { margin: 0 0 2px; font: 700 16px 'Silk'; color: var(--gold); text-transform: uppercase; text-align: center; }
+/* prettier cards: a sheen crosses a rare card's picture, an uncommon one has a silver line, an upgraded one a green one */
+.card .art { position: relative; overflow: hidden; }
+.card.rare .art::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 40%, rgba(255, 243, 207, 0.42) 50%, transparent 60%); background-size: 300% 100%; animation: sheen 3.6s steps(18) infinite; pointer-events: none; }
+@keyframes sheen { from { background-position: 120% 0; } to { background-position: -60% 0; } }
+.card.uncommon:not(.rare) { box-shadow: 0 0 0 calc(var(--w) * 0.02) var(--ink), inset 0 0 0 calc(var(--w) * 0.012) #9aa3b5, inset 0 0 0 calc(var(--w) * 0.03) #15121d, calc(var(--w) * 0.03) calc(var(--w) * 0.04) 0 calc(var(--w) * 0.02) rgba(0, 0, 0, 0.5); }
+.card.up .art { box-shadow: 0 0 0 calc(var(--w) * 0.014) var(--ink), 0 0 0 calc(var(--w) * 0.028) var(--green); }

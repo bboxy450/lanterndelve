@@ -4,8 +4,8 @@
 
 // Draws a run's world (world.js) as a lantern-lit diorama and answers "which tile is under the mouse".
 
-import { THREE, gfx, shared, renderScene, litMaterial } from './gfx.js';
-import { Vox, vox, model, mats } from './models.js';
+import { THREE, gfx, shared, renderScene, litMaterial, Motes } from './gfx.js';
+import { Vox, vox, model, mats, FLOATS } from './models.js';
 import { T, W, H, KINDS, idx, inside, footprint, biomeAt } from './world.js';
 import { FOES, HERALDS, LOOKS } from './data.js';
 import { hash2, fbm, clamp, lerp } from './util.js';
@@ -13,31 +13,6 @@ import { hash2, fbm, clamp, lerp } from './util.js';
 const S = 4; // terrain cells per tile edge
 export const SIGIL = { broodmother: 0xc070ff, colossus: 0x8dffb0, ashdrake: 0xff6a2a, rimewyrm: 0x9fe8ff, tempest: 0xffe08a };
 export const STONE = { atk: 0xff8a5a, def: 0x7fc4ff, lore: 0xc08aff };
-// What drifts in a region's air: fireflies, spores, embers, snow, rain. One pool of specks follows the camera.
-const MOTES = { drift: [0.25, 0.15, 0, 0.05], rise: [0.2, 0.2, 0.7, 0.05], fall: [0.5, 0.2, -0.9, 0.055], rain: [0.1, 0.05, -9, 0.03] }; // [sway, wander, lift, size]
-class Motes {
-  constructor(scene, n = 150) {
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
-    this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.p = Array.from({ length: n }, (_, i) => ({ x: hash2(i, 1, 7) * 18 - 9, y: hash2(i, 2, 7) * 5, z: hash2(i, 3, 7) * 18 - 9, ph: i * 2.4 }));
-    this.m = new THREE.Matrix4(); this.c = new THREE.Color(); this.now = new THREE.Color(0);
-    scene.add(this.mesh);
-  }
-  update(dt, t, target, look) {
-    const [hex, how] = look.mote, [sway, wander, lift, size] = MOTES[how], rain = how === 'rain';
-    this.now.lerp(this.c.set(hex), 1 - Math.exp(-dt * 2));
-    this.mesh.material.color.copy(this.now).multiplyScalar(how === 'fall' ? 1.1 : 2.2);
-    this.p.forEach((p, i) => {
-      p.y += lift * dt; p.x += Math.sin(t * 0.7 + p.ph) * sway * dt + (rain ? -2.2 * dt : 0); p.z += Math.cos(t * 0.5 + p.ph * 1.3) * wander * dt;
-      if (p.y > 5) p.y -= 5; if (p.y < 0) p.y += 5; if (p.x < -9) p.x += 18; if (p.x > 9) p.x -= 18;
-      const tw = how === 'drift' ? 0.4 + 0.6 * Math.max(0, Math.sin(t * 1.7 + p.ph)) : 1;
-      this.m.makeScale(size * tw, size * (rain ? 9 : 1) * tw, size * tw).setPosition(target.x + p.x, p.y + 0.2, target.z + p.z);
-      this.mesh.setMatrixAt(i, this.m);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
-  }
-}
-
 export class WorldView {
   constructor(run) {
     this.run = run;
@@ -234,7 +209,7 @@ export class WorldView {
       if (elite) { g.add(model('dais', SIGIL[o.key])); lamp(0, 1, -0.2, SIGIL[o.key], 5); }
       const m = foeModel(key, elite ? 0.85 : 0.72); m.position.y = elite ? 0.11 : 0; g.add(m); entry.parts.foe = m;
       if (!elite) { const ring = model('ring', [0, 0x7dff8a, 0xffd24a, 0xff6a3a][o.tier]); ring.position.y = 0.05; ring.scale.setScalar(0.9); g.add(ring); entry.parts.ring = ring; }
-      entry.float = ['bat', 'wraith'].includes(FOES[key].model);
+      entry.float = FLOATS.has(FOES[key].model);
       // show the rest of the pack as smaller figures
       o.group.filter((_, i) => i !== o.group.indexOf(key)).slice(0, 2).forEach((k, i) => { const s = foeModel(k, 0.46); s.position.set(i ? 0.38 : -0.38, 0, 0.28 - i * 0.1); g.add(s); });
     } else {
@@ -355,7 +330,7 @@ export class WorldView {
     // hero walking
     const w = this.walk;
     if (w) {
-      w.t += dt * 7.5;
+      w.t += dt * 7.5 * gfx.speed;
       while (w.t >= 1 && this.walk === w) {
         w.t -= 1; w.i++;
         const s = w.steps[w.i];

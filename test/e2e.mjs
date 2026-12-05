@@ -29,16 +29,23 @@ if (!url) {
 const page = (f) => readFileSync(join(root, 'test', f), 'utf8');
 const sep = url.includes('?') ? '&' : '?';
 // spawn, not spawnSync: this process is also the web server and must keep answering
-const child = spawn(process.execPath, [join(root, 'tools/shot.mjs'), `${url}${sep}seed=3`, '1280x800',
-  'until:window.ready', 'eval:localStorage.removeItem("lanternmarch-save"),location.reload(),1', 'wait:800', 'until:window.ready',
-  'eval:' + page('e2e-page.js'), 'eval:location.reload(),1', 'wait:800', 'until:window.ready', 'eval:' + page('e2e-resume.js')]);
-let out = '';
-const show = (d) => { out += d; process.stdout.write(String(d).split('\n').filter((l) => !l.includes('favicon')).join('\n')); };
-child.stdout.on('data', show); child.stderr.on('data', show);
-const timer = setTimeout(() => { console.error('e2e timed out'); child.kill(); }, 240000);
-const status = await new Promise((r) => child.on('close', r));
-clearTimeout(timer);
+const stage = (name, target, ops, need, ms = 240000) => new Promise((done) => {
+  const child = spawn(process.execPath, [join(root, 'tools/shot.mjs'), target, '1280x800', ...ops]);
+  let out = '';
+  const show = (d) => { out += d; process.stdout.write(String(d).split('\n').filter((l) => !l.includes('favicon')).join('\n')); };
+  child.stdout.on('data', show); child.stderr.on('data', show);
+  const timer = setTimeout(() => { console.error(`${name} timed out`); child.kill(); }, ms);
+  child.on('close', (status) => { clearTimeout(timer); const oks = (out.match(/eval> "ok:/g) || []).length; if (status !== 0 || oks !== need) console.error(`${name} FAILED (exit ${status}, ${oks}/${need} parts ok)`); done(status === 0 && oks === need); });
+});
+const fresh = ['until:window.ready', 'eval:localStorage.removeItem("lanternmarch-save"),location.reload(),1', 'wait:800', 'until:window.ready'];
+// 1. the opening of a journey with real input, then reload and resume
+// 2. every card in the game played on the battle screen
+// 3. two weeks of a journey ridden by a plain player: every scene, picker, fight and a waygate
+const results = [
+  await stage('opening', `${url}${sep}seed=3`, [...fresh, 'eval:' + page('e2e-page.js'), 'eval:location.reload(),1', 'wait:800', 'until:window.ready', 'eval:' + page('e2e-resume.js')], 2),
+  await stage('cards', `${url}${sep}battle=golem,golem,golem&fast`, ['until:window.ready', 'eval:' + page('e2e-cards.js')], 1),
+  await stage('soak', `${url}${sep}play&seed=11&hero=dusk&fast`, [...fresh, 'eval:' + page('e2e-soak.js')], 1),
+];
 server?.close();
-const oks = (out.match(/eval> "ok:/g) || []).length;
-if (status !== 0 || oks !== 2) { console.error(`e2e FAILED (exit ${status}, ${oks}/2 stages ok)`); process.exit(1); }
+if (!results.every(Boolean)) { console.error('e2e FAILED'); process.exit(1); }
 console.log('e2e passed');

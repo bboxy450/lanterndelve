@@ -98,6 +98,7 @@ export const hasModel = (name) => !!M[name];
 const HERO_LOOK = {
   ember: { tunic: P.tunic, dark: P.tunicD, cloak: P.cloak, hood: P.hood, light: P.flameY, flag: P.blue },
   tide: { tunic: 0x1f8f8a, dark: 0x176b68, cloak: 0x145a66, hood: 0x23a09a, light: 0x7fe8ff, flag: 0x23a09a },
+  dusk: { tunic: 0x3a3048, dark: 0x26203a, cloak: 0x1a1626, hood: 0x2f2840, light: 0xc9ffb0, flag: 0x6a5a9a },
   rime: { tunic: 0xb8c8dc, dark: 0x8498b4, cloak: 0x35558a, hood: 0xdde8f4, light: 0xbff2ff, flag: 0xdde8f4 },
   // the heralds of the Gloom wear the same gear, turned dark
   ash: { gear: 'ember', tunic: 0x5a1f1a, dark: 0x3a1512, cloak: 0x1c1418, hood: 0x2a1c20, light: 0xff5a2a, flag: 0x8a2a20, skin: 0x9aa0a8, horse: 0x2a2630 },
@@ -114,6 +115,10 @@ def('hero', (v, kind = 'ember') => {
   if (kind === 'tide') { // wide hat, orb staff, a book
     v.b(0, 12.6, 0, 10, 1, 10, c.dark).b(0, 13.6, 0, 6, 2.4, 6, c.hood).b(0, 16, -0.4, 3.6, 2.2, 3.6, c.hood).b(0, 18.2, -1, 1.8, 1.8, 1.8, c.dark);
     v.b(-5.4, 0, 0.6, 1, 17, 1, P.woodD).b(-5.4, 17, 0.6, 3, 3, 3, c.light, 5).b(-5.4, 16.2, 0.6, 3.6, 0.8, 3.6, P.iron).b(5.2, 3.6, 1.8, 1.4, 3.4, 2.6, 0x7a4a9a).b(5.9, 4.4, 1.8, 0.3, 1.8, 1.6, P.gold);
+  } else if (kind === 'dusk') { // deep hood, a scarf over the mouth, a blade in each hand and knives on the belt
+    v.b(0, 12, -0.3, 7.4, 2.6, 6.8, c.hood).b(0, 8, -2.7, 7.4, 5.4, 1.2, c.hood).sym(3.3, 8.6, -0.6, 1, 4.8, 5.2, c.hood).b(0, 14.4, -1.4, 3, 1.6, 3, c.hood).b(0, 8, 2.55, 6.2, 1.8, 0.5, c.dark);
+    v.sym(5.2, 2.2, 2.6, 0.9, 1, 5.6, P.steel).sym(5.2, 2, 0.4, 1.6, 1.6, 0.8, P.gold).sym(5.2, 2.4, 5.6, 0.7, 0.7, 1, c.light, 3);
+    for (const x of [-2, 0, 2]) v.b(x, 3.2, 2.3, 0.8, 2.4, 0.4, P.steel);
   } else if (kind === 'rime') { // crested helm, tower shield, ice spear
     v.b(0, 12, 0, 7, 2.6, 6.6, c.hood).b(0, 8, -2.7, 7, 5, 1.2, c.hood).sym(3.2, 8.6, -0.6, 1, 4.6, 5, c.hood).b(0, 14.6, -0.6, 1.4, 2.6, 5, c.cloak).sym(4.2, 8, 0, 3, 2, 3.4, c.hood);
     v.b(-5.4, 0, 0.6, 1, 19, 1, P.woodD).b(-5.4, 19, 0.6, 1.6, 4, 1.6, c.light, 4).b(5.8, 1, 0.8, 1.2, 10, 7, 0x8fb0d4).b(6.5, 5, 0.8, 0.4, 3, 2, c.light, 3).b(5.8, 0.4, 0.8, 1.4, 0.8, 7.4, P.steel).b(5.8, 11, 0.8, 1.4, 0.8, 7.4, P.steel);
@@ -348,16 +353,45 @@ const mix = (hex, to, k, gain) => {
   const ch = (c, t) => Math.max(0, Math.min(255, Math.round(c * (1 - k) + t * l * k)));
   return ch(r, to >> 16 & 255) << 16 | ch(g, to >> 8 & 255) << 8 | ch(b, to & 255);
 };
-const tinted = (name, base, to, k, glow = null, gain = 1) => def(name, (v, arg) => {
+const tinted = (name, base, to, k, glow = null, gain = 1, extra = null) => def(name, (v, arg) => {
   const pv = Object.create(v);
   pv.b = (x, y, z, w, h, d, hex, g = 0) => { v.b(x, y, z, w, h, d, g ? glow ?? hex : mix(hex, to, k, gain), g); return pv; };
   M[base](pv, arg);
+  if (extra) extra(v); // what the land added: spikes, cracks, horns, in their own colours
 });
-tinted('tarslime', 'slime', 0x3a3040, 0.9, 0xd9a92c); tinted('boghag', 'mage', 0x5a8a3a, 0.65, 0x9dff7a); tinted('graveknight', 'knight', 0xc9c0a0, 0.65, 0x8dffb0);
-tinted('cinderimp', 'bat', 0xd8481e, 0.75, 0xffd060); tinted('magmagolem', 'golem', 0x4a2a22, 0.8, 0xff8a2a); tinted('frosthound', 'wolf', 0xe4eefa, 0.8, 0x9fe8ff, 1.4);
-tinted('rimeknight', 'knight', 0xa8d4ee, 0.7, 0x9fe8ff); tinted('stormcrow', 'bat', 0x4a6ab0, 0.75, 0xffe08a); tinted('thundergolem', 'golem', 0x6a58a0, 0.75, 0xc9a0ff);
-tinted('gloomknight', 'knight', 0x4a3670, 0.8, 0xb264ff); tinted('shade', 'wraith', 0x30224a, 0.85, 0xff4a6a);
-tinted('rimewyrm', 'ashdrake', 0xa8d8f0, 0.85, 0x9fe8ff, 2.6); tinted('tempest', 'mage', 0x5a48a0, 0.7, 0xffe08a);
+const ICE = 0x9fe8ff, LAVA = 0xff8a2a, SPARK = 0xffe08a, VIOLET = 0xc9a0ff, GLOOM = 0xb264ff;
+tinted('tarslime', 'slime', 0x3a3040, 0.9, 0xd9a92c, 1, (v) => v.b(0, 0, 0, 15, 0.6, 14, 0x1a1620).b(-3, 8.6, 1, 2.4, 1.6, 2.4, 0xd9a92c, 1.3).b(3.4, 6.6, -2, 1.6, 1.2, 1.6, 0xd9a92c, 1.3).b(5.4, 0.6, 5, 2, 0.8, 2, 0x2a2430));
+tinted('boghag', 'mage', 0x5a8a3a, 0.65, 0x9dff7a, 1, (v) => v.b(-6, 0, 3, 4.4, 3.4, 4.4, 0x24222c).b(-6, 3.4, 3, 5, 0.8, 5, 0x35323e).b(-6, 3.6, 3, 3.4, 0.6, 3.4, 0x9dff7a, 2.2).b(-6.6, 5, 2.4, 0.8, 0.8, 0.8, 0x9dff7a, 2).b(-5.2, 6.4, 3.6, 0.6, 0.6, 0.6, 0x9dff7a, 2));
+tinted('graveknight', 'knight', 0xc9c0a0, 0.65, 0x8dffb0, 1, (v) => v.b(0, 8.4, -3.6, 5.4, 8, 1, 0x8b8a96).b(0, 16.4, -3.6, 3.6, 1.4, 1, 0xa9a8b2).b(0, 11.4, -4.15, 0.8, 4, 0.2, 0x8dffb0, 2).b(0, 13, -4.15, 2.6, 0.8, 0.2, 0x8dffb0, 2));
+tinted('cinderimp', 'bat', 0xd8481e, 0.75, 0xffd060, 1, (v) => v.sym(1.6, 15.2, 0.4, 0.8, 2.2, 0.8, 0xffd060, 2).b(0, 7.4, -3, 1, 1, 3.4, LAVA, 2).b(0, 8, -5, 1.6, 1.6, 1.6, 0xffc040, 3));
+tinted('magmagolem', 'golem', 0x4a2a22, 0.8, LAVA, 1, (v) => v.b(0, 9.4, 4.25, 1.4, 4.6, 0.3, LAVA, 3).b(-3, 11, 4.25, 3.4, 0.9, 0.3, LAVA, 3).b(3, 12.4, 4.25, 2.4, 0.8, 0.3, LAVA, 3).sym(9.4, 13.9, 0.6, 2.4, 0.5, 3, 0xffc040, 2.4).b(0, 15, 0, 6, 1.2, 5, 0xff6a1a, 2));
+tinted('frosthound', 'wolf', 0xe4eefa, 0.8, ICE, 1.4, (v) => v.b(0, 9.2, -2, 1.2, 3, 1.2, ICE, 1.6).b(0, 9.2, 1, 1, 2.2, 1, ICE, 1.6).b(0, 9.2, -4.4, 1, 1.8, 1, ICE, 1.6).b(0, 4.6, -6.4, 1.6, 1.6, 2.4, 0xf4fbff));
+tinted('rimeknight', 'knight', 0xa8d4ee, 0.7, ICE, 1, (v) => v.sym(5.6, 12.4, 0, 1.6, 3.6, 1.6, ICE, 1.5).sym(5.6, 12.4, -1.8, 1.2, 2.4, 1.2, ICE, 1.3).b(0, 19.4, 0, 1.4, 3, 1.4, ICE, 1.6).b(6.2, 2.6, 12.4, 1.4, 1.6, 2, ICE, 2));
+tinted('stormcrow', 'bat', 0x4a6ab0, 0.75, SPARK, 1, (v) => v.b(0, 13.4, -0.8, 1, 2.8, 2.8, SPARK, 2).sym(10.6, 12, 0, 1, 0.8, 1.8, SPARK, 2.6).b(0, 7.6, -3.2, 2.4, 0.8, 3, 0x2a3a6a));
+tinted('thundergolem', 'golem', 0x6a58a0, 0.75, VIOLET, 1, (v) => v.sym(8.6, 16.4, 0, 2, 4.4, 2, VIOLET, 2).sym(10.4, 16.4, 1.6, 1.2, 2.6, 1.2, VIOLET, 1.6).b(0, 15, -2, 2.4, 5, 2.4, VIOLET, 2).b(0, 10.4, 4.25, 3, 3, 0.3, SPARK, 3));
+tinted('gloomknight', 'knight', 0x4a3670, 0.8, GLOOM, 1, (v) => v.sym(3, 17.4, 0, 1.2, 2.2, 1.2, 0x1c1826).sym(4, 19.2, 0, 1.2, 2.4, 1.2, 0x1c1826).sym(4.6, 21.4, 0, 0.8, 1.4, 0.8, GLOOM, 3).b(0, 1, -3, 9, 12, 1, 0x2a1840).b(0, 0, -3.6, 10, 4, 1, 0x2a1840));
+tinted('shade', 'wraith', 0x30224a, 0.85, 0xff4a6a, 1, (v) => { for (let i = 0; i < 5; i++) v.b(Math.cos(i * 1.257) * 3.4, 20.8 + (i % 2) * 0.8, -0.8 + Math.sin(i * 1.257) * 3.4, 0.9, 2.2, 0.9, 0xff4a6a, 2.4); v.sym(7.6, 6, 3, 1.2, 1.2, 1.2, 0xff4a6a, 2).b(0, 0.6, 0, 6, 0.4, 5, 0x120c1e); });
+// The Rime Wyrm: no wings and no legs, a coil of ice with its neck reared and the sigil frozen in its brow.
+def('rimewyrm', (v) => {
+  const ice = 0xbfe4f4, iceD = 0x7fb0d0, deep = 0x4a7aa8, white = 0xf4fbff;
+  v.b(0, 0, -2, 16, 4, 6, deep).b(-6.5, 0, 1.5, 5, 4, 9, iceD).b(6.5, 0, 0.5, 5, 4.4, 8, iceD).b(0, 0, 5, 12, 3.6, 5, ice).b(8.5, 0, -6, 3, 2.6, 5, deep).b(10, 0, -9.5, 2, 1.8, 3.4, iceD);
+  v.b(0, 3.6, 1, 6.4, 6, 5.6, iceD).b(0, 9, 2.4, 5.6, 5.4, 5, ice).b(0, 14, 4, 5, 4.6, 4.6, iceD).b(0, 4.4, 3.95, 4.4, 9.4, 0.6, white).b(0, 13.6, 6.35, 3.6, 4, 0.5, white);
+  v.b(0, 17.6, 5.6, 6.4, 4, 7.4, ice).b(0, 17.2, 10.2, 4.6, 2.4, 2.4, white).b(0, 15.6, 8.4, 4.2, 1.4, 5, deep).sym(2.6, 19.4, 8.4, 1.3, 1.2, 1.6, ICE, 5).b(0, 21.6, 7.4, 1.6, 1.6, 1.4, ICE, 4);
+  v.sym(2.6, 21.6, 3.4, 1.2, 4.4, 1.2, white).sym(2.6, 25.6, 2.4, 0.8, 2.2, 0.8, ICE, 2).sym(1.4, 13.4, 9.6, 0.8, 2.2, 0.8, ICE, 1.4).sym(1.6, 15.6, 11, 0.7, 1.2, 0.7, white);
+  v.b(0, 9.6, -1.4, 1.4, 3.4, 1.4, ICE, 1.6).b(0, 14.4, 0.2, 1.4, 3.2, 1.4, ICE, 1.6).b(0, 19, 2.4, 1.2, 4, 1.2, ICE, 1.6).b(0, 4, -4.4, 1.6, 3.4, 1.6, ICE, 1.6).sym(6.5, 4.2, 1, 1.4, 2.6, 1.4, ICE, 1.6).b(8.5, 2.6, -6, 1.2, 2, 1.2, ICE, 1.6);
+});
+// The Tempest Seer: she hangs in the air with her arms wide, a halo of sparks behind her and stones lifted by the charge.
+def('tempest', (v) => {
+  const r = 0x3a3470, rd = 0x26204e, skin = 0xb8b4d0;
+  v.b(0, 3, 0, 3, 2.4, 3, rd).b(0, 5.4, 0, 5.4, 3, 4.6, rd).b(0, 8.4, 0, 7.4, 4, 5.6, r).b(0, 12.4, 0, 6.4, 4, 5, r).sym(2.4, 1.4, 0.6, 1, 2, 1, rd).b(0, 0.6, -0.8, 1, 2.6, 1, rd).b(0, 9, 2.9, 1.4, 7, 0.4, SPARK);
+  v.sym(5.6, 13.4, 0, 5, 2, 2.6, r).sym(8.4, 10.4, 0, 2.2, 3.4, 2.8, rd).sym(8.6, 15.4, 0.4, 1.4, 1.4, 1.4, skin).sym(8.6, 17.6, 0.4, 2.2, 2.2, 2.2, VIOLET, 3);
+  v.b(0, 16.4, 0, 5, 4.6, 5, skin).b(0, 16.4, -1, 6, 5.4, 4.4, rd).b(0, 21, -0.4, 6, 1.2, 5.4, rd).sym(1.2, 18.4, 2.55, 1, 1, 0.3, SPARK, 5).b(0, 17, 2.55, 1.6, 0.5, 0.3, 0x16141c);
+  v.sym(2.2, 22.2, 0, 0.8, 3.4, 0.8, SPARK, 1.4).b(0, 22.2, 0, 0.8, 4.8, 0.8, SPARK, 1.4);
+  for (let i = 0; i < 10; i++) { const a = i * 0.628; v.b(Math.cos(a) * 7.6, 18 + Math.sin(a) * 7.6, -3.4, 1.1, 1.1, 0.7, i % 2 ? SPARK : VIOLET, 2.2); }
+  v.b(-6, 2, 5, 2.6, 2.2, 2.6, P.rockD).b(6.4, 4.4, -4.6, 2.2, 2, 2.2, P.rock).b(4, 1, 5.6, 1.6, 1.4, 1.6, P.rockD).b(-5, 5.6, -5, 1.8, 1.6, 1.8, P.rock);
+});
+// Foes that hang in the air: the battle and the map bob them instead of standing them on the ground.
+export const FLOATS = new Set(['bat', 'wraith', 'cinderimp', 'stormcrow', 'shade', 'tempest']);
 tinted('pine_snow', 'pine', 0xf0f6ff, 0.85, null, 1.7); tinted('oak_mire', 'oak', 0x2f6650, 0.6); tinted('pine_mire', 'pine', 0x2a5a4a, 0.5); tinted('dead_ash', 'dead', 0x241a1a, 0.8);
 tinted('mountain_snow', 'mountain', 0xdfe8f4, 0.7, null, 1.4); tinted('mountain_ash', 'mountain', 0x3a2424, 0.8); tinted('mountain_storm', 'mountain', 0x5a5088, 0.6); tinted('mountain_hollow', 'mountain', 0x342a50, 0.8); tinted('mountain_mire', 'mountain', 0x4a5a48, 0.5);
 tinted('rock_snow', 'rock', 0xdfe8f4, 0.6); tinted('rock_ash', 'rock', 0x2c2020, 0.8); tinted('bush_mire', 'bush', 0x2f6650, 0.6); tinted('tuft_dry', 'tuft', 0x9a8450, 0.7); tinted('tuft_snow', 'tuft', 0xcfe0ee, 0.7);
@@ -413,6 +447,25 @@ def('i:helm', (v) => { v.b(0, 0, 0, 9, 7, 8, P.steelD).b(0, 7, 0, 7, 2.4, 6.4, P
 def('i:boot', (v) => { v.b(0, 0, 1.6, 5, 3, 9, P.boot).b(0, 3, -1.4, 4.6, 7, 4.4, 0x5a4030).b(0, 9.4, -1.4, 5.4, 1.4, 5, P.gold).b(0, -0.6, 1.6, 5.4, 0.8, 9.4, P.dark); });
 def('i:hourglass', (v) => { v.b(0, 0, 0, 7, 1.4, 7, P.gold).b(0, 10.6, 0, 7, 1.4, 7, P.gold).b(0, 1.4, 0, 5, 3, 5, 0xbfe8ff).b(0, 4.4, 0, 2, 3.2, 2, 0xbfe8ff).b(0, 7.6, 0, 5, 3, 5, 0xbfe8ff).b(0, 1.4, 0, 4, 2, 4, P.flameY, 1.5).sym(3, 1.4, 3, 0.8, 9.2, 0.8, P.woodD).sym(3, 1.4, -3, 0.8, 9.2, 0.8, P.woodD); });
 def('i:bell', (v) => { v.b(0, 0, 0, 1.6, 1.6, 1.6, P.goldD).b(0, 1.6, 0, 8, 2, 8, P.goldD).b(0, 3.6, 0, 6.4, 5, 6.4, P.gold).b(0, 8.6, 0, 4, 2, 4, P.gold).b(0, 10.6, 0, 1.4, 2, 1.4, P.woodD).b(1.2, 4.6, 3.3, 1.2, 3, 0.3, P.flameY, 1.4); });
+// more card art, so that fewer cards share a picture
+def('i:wall', (v) => { v.b(0, 0, 0, 13, 7, 4, P.stone).b(0, 7, 0, 13, 1, 4.6, P.stoneL).b(0, 0, 2.1, 3, 4.4, 0.3, P.woodD); for (const x of [-5.2, -1.7, 1.7, 5.2]) v.b(x, 8, 0, 2.2, 2.4, 4.6, P.stoneL); });
+def('i:tomb', (v) => { v.b(0, 0, 0, 12, 2, 7, P.stoneD).b(0, 2, 0, 10, 4, 5.6, P.stone).b(0, 6, 0, 10.6, 1.2, 6.2, P.stoneL).b(0, 3, 2.85, 0.6, 2.6, 0.2, 0xa8c070, 3).b(-2, 7.2, 0, 2.4, 0.3, 1.2, 0xa8c070, 2.4); });
+def('i:fist', (v) => { v.b(0, 0, 0, 5, 5, 5, P.stoneD).b(0, 5, 0, 8, 6, 7, P.stone).b(0, 11, 1, 8, 2, 5, P.stoneL).b(4.6, 6, 1, 1.6, 3.4, 3, P.stoneD).b(0, 7, 3.55, 0.5, 3, 0.2, 0xc8dc9a, 2.4); for (const x of [-3, -1, 1, 3]) v.b(x, 9, 3.6, 1.6, 3, 1.2, P.stoneL); });
+def('i:crack', (v) => { v.b(-4, 0, 0, 6, 3, 10, 0x6a705a).b(4.4, 0, 0, 6, 3.6, 10, 0x8a9070).b(0.2, 0, 0, 1.6, 1, 10, 0xffc040, 3).b(-5, 3, 2, 2, 2.4, 2, 0x8a9070).b(5, 3.6, -2, 2.4, 3, 2.4, 0xa8c070); });
+def('i:vortex', (v) => { for (let i = 0; i < 14; i++) { const a = i * 0.9, r = 6 - i * 0.36; v.b(Math.cos(a) * r, i * 0.8, Math.sin(a) * r, 2.2, 0.8, 2.2, i % 2 ? 0x7a6ab0 : 0xc9a0ff, i > 8 ? 2 : 0); } });
+def('i:totem', (v) => { v.b(0, 0, 0, 5, 1.4, 5, P.stoneD).b(0, 1.4, 0, 2.4, 9, 2.4, P.wood).b(0, 4, 1.25, 1.6, 1.6, 0.3, 0xffe08a, 3).b(0, 7, 1.25, 1.6, 1, 0.3, 0xc9a0ff, 3).b(0, 10.4, 0, 4.4, 1, 4.4, P.iron).b(0, 11.4, 0, 2.6, 2.6, 2.6, 0xc9a0ff, 4); });
+def('i:chain', (v) => { v.b(-5, 1, 0, 2.6, 2.6, 2.6, 0xc9a0ff, 3).b(0, 7, 0, 2.6, 2.6, 2.6, 0xffe08a, 4).b(5, 2, 0, 2.6, 2.6, 2.6, 0xc9a0ff, 3).b(-3.4, 3.6, 0, 1, 1, 1, 0xffe08a, 3).b(-2, 5.2, 0, 1, 1, 1, 0xffe08a, 3).b(2, 6, 0, 1, 1, 1, 0xffe08a, 3).b(3.4, 4.4, 0, 1, 1, 1, 0xffe08a, 3); });
+def('i:orb', (v) => { v.b(0, 2, 0, 6, 6, 6, 0xc9a0ff, 2.4).b(0, 3, 0, 4, 4, 4.4, 0xffffff, 3).sym(4.6, 4.4, 0, 1.6, 1, 1, 0xffe08a, 3).b(0, 9, 0, 1, 1.6, 1, 0xffe08a, 3).b(0, 0, 0, 1, 1.4, 1, 0xffe08a, 3).b(0, 4.4, 4, 1, 1, 1.4, 0xffe08a, 3); });
+def('i:fan', (v) => { for (const i of [-1, 0, 1]) { const y = i ? 0 : 1.6; v.b(i * 3.4, y, 0, 1.2, 2, 1.2, P.woodD).b(i * 3.4, y + 2, 0, 3, 1, 1.6, P.gold).b(i * 3.4, y + 3, 0, 1.6, 8, 0.8, P.steel).b(i * 3.4, y + 11, 0, 0.8, 1.4, 0.8, P.snow); } });
+def('i:dice', (v) => { v.b(-2.6, 0, 0, 5, 5, 5, P.bone).b(3, 0, -1, 4, 4, 4, 0xd8d0b8).b(-2.6, 2, 2.55, 1, 1, 0.2, P.dark).b(-4, 3.4, 2.55, 0.8, 0.8, 0.2, P.dark).b(-1.2, 0.8, 2.55, 0.8, 0.8, 0.2, P.dark).b(3, 1.6, 1.05, 0.9, 0.9, 0.2, P.red).b(-2.6, 5, 0, 1, 0.2, 1, P.dark); });
+def('i:meteor', (v) => { v.b(2, 0, 0, 6, 6, 6, 0x3a2a26).b(2, 1, 0, 4, 4, 6.2, 0x5a3a30).b(2.4, 0.4, 3.05, 2, 1, 0.2, 0xff7a20, 3).b(-2, 5, 0, 4, 3, 4, 0xff8a2a, 2).b(-5, 8, 0, 3, 2.4, 3, 0xffc040, 2.4).b(-7, 10.4, 0, 1.6, 1.6, 1.6, 0xffe08a, 3); });
+def('i:rings', (v) => { [[2, 0xdff4ff, 2.4], [4.4, 0x7fd0ff, 2], [6.8, 0x3a7ab8, 1.2]].forEach(([r, c, g]) => v.b(0, 0, r, 2 * r + 1, 0.8, 1, c, g).b(0, 0, -r, 2 * r + 1, 0.8, 1, c, g).sym(r, 0, 0, 1, 0.8, 2 * r - 1, c, g)); v.b(0, 3, 0, 1.6, 2.4, 1.6, 0x7fd0ff, 2).b(0, 5.4, 0, 0.8, 1.2, 0.8, 0xdff4ff, 2); });
+def('i:vine', (v) => { v.b(0, 0, 0, 1.6, 4, 1.6, 0x4a7a3a).b(1.2, 4, 0, 1.6, 3.4, 1.6, 0x4a7a3a).b(0, 7.4, 0, 1.6, 3, 1.6, 0x5a8a3a).b(-1.4, 10.4, 0, 1.6, 2.4, 1.6, 0x5a8a3a).b(1.8, 2, 0, 1.4, 0.8, 0.8, P.bone).b(-0.6, 5.6, 0, 1.4, 0.8, 0.8, P.bone).b(1.6, 8.4, 0, 1.4, 0.8, 0.8, P.bone).b(-1.4, 12.8, 0, 1.4, 1.4, 1.4, 0x9be07a, 3); });
+def('i:blood', (v) => { v.b(0, 0, 0, 5, 4, 5, 0xb01c24).b(0, 4, 0, 3.6, 2.6, 3.6, 0xd02a30).b(0, 6.6, 0, 2, 2, 2, 0xd02a30).b(0, 8.6, 0, 1, 1.4, 1, 0xff5a4a).b(-1.2, 2.4, 2.55, 1, 1.4, 0.2, 0xff9a8a); });
+def('i:sign', (v) => { v.b(0, 0, 0, 1.6, 12, 1.6, P.woodD).b(2.6, 8.4, 0, 6, 2.4, 1, P.woodL).b(-2.6, 5, 0, 6, 2.4, 1, P.wood).b(5.8, 8.9, 0, 1, 1.4, 1, P.woodL).b(-5.8, 5.5, 0, 1, 1.4, 1, P.wood).b(0, 0, 0, 5, 0.8, 4, 0x4a7d44); });
+def('i:prism', (v) => { v.b(0, 0, 0, 6, 2, 6, P.iron).b(0, 2, 0, 5, 3, 5, 0xdff4ff, 1.2).b(0, 5, 0, 3.4, 3, 3.4, 0xdff4ff, 1.6).b(0, 8, 0, 1.6, 2.4, 1.6, 0xffffff, 2.4).b(5, 3, 0, 3, 0.8, 0.8, 0xff8a3a, 3).b(5, 5, 1.6, 3, 0.8, 0.8, 0x4aa8ff, 3).b(5, 7, -1.6, 3, 0.8, 0.8, 0x9fe8ff, 3).b(-5, 5, 0, 3, 0.8, 0.8, 0xd9a92c, 3); });
+def('i:whetstone', (v) => { v.b(0, 0, 0, 10, 2.4, 5, P.stoneD).b(0, 2.4, 0, 9, 1, 4, P.stoneL).b(0, 3.4, 0, 12, 0.8, 1.6, P.steel).b(-6.4, 3.2, 0, 2, 1.2, 2.4, P.gold).b(-8.2, 3.2, 0, 2, 1.2, 1.4, P.woodD).b(3, 4.2, 0.4, 1, 0.6, 0.6, 0xffe08a, 4); });
+def('i:drum', (v) => { v.b(0, 0, 0, 8, 6, 8, 0x8a2a20).b(0, 6, 0, 8.6, 1, 8.6, P.bone).b(0, 0, 0, 8.6, 1, 8.6, P.goldD).b(0, 3, 4.05, 1, 3, 0.2, P.gold).b(-3, 7, 1, 1, 5, 1, P.woodL).b(3, 7, -1, 1, 4, 1, P.woodL); });
 def('i:stone', (v) => { v.b(0, 0, 0, 11, 4, 8, 0x6a705a).b(-1, 4, 0, 8, 3.4, 7, 0x8a9070).b(0.6, 7.4, -0.4, 5, 2.6, 5, 0xa8c070).b(-3.4, 4, 3.6, 2, 1.4, 0.5, 0x4a5040).b(2.6, 1.4, 4.1, 3, 1, 0.5, 0x4a5040).b(1.6, 10, -0.4, 2, 1.2, 2, 0xc8dc9a); });
 def('i:wind', (v) => { const c = 0xe4ecff, d = 0xa8b8e0; v.b(-1, 9, 0, 9, 1.4, 1.4, c, 2.6).b(4, 10.4, 0, 1.4, 2.6, 1.4, c, 2.6).b(2.4, 12.4, 0, 2.6, 1.2, 1.4, c, 2.6).b(0, 5.6, 0, 12, 1.4, 1.4, d, 2.2).b(6.4, 4, 0, 1.4, 2.8, 1.4, d, 2.2).b(4.6, 2.6, 0, 2.6, 1.2, 1.4, d, 2.2).b(-3, 2.2, 0, 6, 1.4, 1.4, c, 2.6).b(-6.6, 7.4, 0, 2, 1.2, 1.2, d, 2); });
 

@@ -18,7 +18,9 @@ Gloom King. A journey is about sixty days and ninety fights.
 
 ![A card that asks which](media/choose.png)
 
-![Three heroes](media/heroes.png)
+![Four heroes](media/heroes.png)
+
+![Cards, each with its own picture](media/cards.png)
 
 ![The hero screen](media/hero.png)
 
@@ -33,7 +35,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   but not past. A minimap shows what you have seen; click it to look there.
 - **Seven lands.** The Lantern Vale around your Keep, the Drowned Mire, the Bone Barrows, the Cinder
   Marches with their lava, the Rimewaste under snow, the Thunder Steps, and the Hollow around the
-  throne. Each has its own ground, trees, weather, battlefield and foes, and the far ones make their
+  throne. Each has its own ground, trees, weather (on the map and over a fight), battlefield and foes, and the far ones make their
   foes stronger. Five of them hold a sigil warden; take them in any order.
 - **Time matters.** Days do not heal you: victories restore a little, campfires and the Keep more.
   Every week foes grow hardier and the Keep offers a new muster, and from the fifteenth week the
@@ -45,12 +47,17 @@ Gloom King. A journey is about sixty days and ninety fights.
   day back, once a week. Waygates, one by the Keep and one near every warden, carry you between any
   two you have found. The best places are guarded, and what is guarded is worth more.
 - **Every place is a scene.** A visit opens a small diorama of the place in its own land, with whoever
-  guards it standing in front, and the choices listed with what each one costs and gives.
+  guards it standing in front, and the choices listed with what each one costs and gives. Foes on the
+  road are met the same way: who they are, what hurts them, and a choice to fight or fall back to
+  where you rode in from. `Enter` takes the first choice, `Esc` the way out.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened and Exposed. 105 cards, nearly all with an upgrade, and 29 relics.
+  Block, Might, Weakened and Exposed. 111 cards, nearly all with an upgrade, and 29 relics. Every card has its own picture: a backdrop
+  painted for its element, its subject turned its own way, and a sheen across the rare ones.
 - **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
   touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
-  lightning: Conduct. Chill what is Wet: Frozen, and then Shatter it. Fire on water makes Steam,
+  lightning: Conduct. Chill what is Wet: Frozen, which stuns it (its turn is lost, and so is what it
+  meant to do), and then Shatter it for double; it stays stunned. Earth stuns without ice, and
+  poisons: damage every turn, through Block, that never fades. Nobody is stunned twice running. Fire on water makes Steam,
   water on fire Scalds. Foes are weak to some elements and shrug off others, and the elements you
   wield wash over you too. The book in the top bar lists every reaction.
 - **Elements that shape your hand.** Earth holds cards between turns, and a held Boulder grows. Air
@@ -90,8 +97,8 @@ Gloom King. A journey is about sixty days and ninety fights.
 - **Strange houses.** Eleven small places with a short scene and a choice inside, each option with a
   stated price or risk: health for an upgrade, a wager at even odds, a relic that makes the heralds
   stronger. No house repeats until you have met them all.
-- **Three heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm) and the
-  Rimeguard (Frost and Water). Each has a deck of their own, finds cards of their elements more
+- **Four heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm), the
+  Rimeguard (Frost and Water) and the Duskblade (Air: quick blades and thrown knives). Each has a deck of their own, finds cards of their elements more
   often, and carries a signature relic that changes those cards.
 - **25 kinds of foe**, five sigil wardens and the Gloom King.
 - **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
@@ -111,7 +118,7 @@ Gloom King. A journey is about sixty days and ninety fights.
 | Drag a card onto a foe | Play an attack. Drag other cards up onto the field. |
 | Click a card, then a foe | The same, without dragging |
 | `1` to `0` | Pick a card by its place in your hand |
-| `E` | End your turn |
+| `Space` or `E` | End your turn |
 | `Esc` | Put the card back |
 
 Add `?seed=1234` to the address to play a particular map.
@@ -158,7 +165,7 @@ Everything is plain JavaScript modules and one stylesheet. Read it, change it, r
 | `src/ui.js` | Icons, cards, dialogs, tooltips |
 | `src/audio.js` | Synthesised sound and music |
 | `src/main.js` | The loop and what the player can do on the map |
-| `test/` | `sim.mjs` (rules), `e2e.mjs` and its two page scripts (browser) |
+| `test/` | `sim.mjs` (rules), `e2e.mjs` and its page scripts (browser): the opening and a resume, every card played on the battle screen, and two weeks of a journey ridden through the real page |
 | `tools/shot.mjs` | Drives headless Chrome: screenshots, clicks, scripts |
 | `vendor/` | three.js r170 and two pixel fonts, with their licenses |
 

@@ -21,11 +21,11 @@
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
   document.querySelector('#newgame').click();
-  await until(() => document.querySelectorAll('#modal .heropick').length === 3, 'three heroes to choose from');
+  await until(() => document.querySelectorAll('#modal .heropick').length === 4, 'four heroes to choose from');
   document.querySelectorAll('#modal .heropick')[1].click(); // the Tidecaller
   await until(() => G.mode === 'map' && !G.lock, 'the journey to start');
   const h = G.run.hero, objs = G.run.world.objects;
-  check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 76 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
+  check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 80 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
   check(document.querySelector('#hp').textContent.includes(`${h.hp}/${h.maxHp}`), 'HUD shows health');
 
   // end the day with the keyboard
@@ -48,7 +48,9 @@
   if (G.mode === 'map') {
     const foe = objs.filter((o) => o.kind === 'stack' && !o.gone && o.tier === 1 && near(o) < Infinity).sort((a, b) => near(a) - near(b))[0];
     check(foe, 'a reachable tier-1 foe');
-    for (let i = 0; i < 12 && G.mode === 'map'; i++) { await clickTile(foe.x, foe.y); await sleep(250); await until(() => !G.view.walk, 'the walk to end'); await sleep(700); if (G.mode === 'map' && !G.lock) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
+    let seenFoeScene = false;
+    for (let i = 0; i < 12 && G.mode === 'map'; i++) { await clickTile(foe.x, foe.y); await sleep(250); await until(() => !G.view.walk, 'the walk to end'); await sleep(700); const fightIt = document.querySelector('#modal .encounter .opt.red'); if (fightIt) { seenFoeScene = true; fightIt.click(); await sleep(300); } if (G.mode === 'map' && !G.lock) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
+    check(seenFoeScene, 'the foes are met in a scene before the fight');
   }
   await until(() => G.mode === 'battle' && G.battle && !G.battle.busy, 'the battle to be ready');
   const b = G.battle, c = b.combat;
@@ -63,6 +65,12 @@
   ptr(window, 'pointerup', aim.x, aim.y);
   await until(() => !b.busy, 'the card to resolve');
   check(c.energy < e0 && foe0.hp + foe0.block < hp0, 'the dragged card cost energy and hurt the foe');
+
+  // Space ends the turn in a fight, as it ends the day on the map
+  const turn0 = c.turn, day0 = G.run.day;
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+  await until(() => (c.turn === turn0 + 1 && !b.busy) || c.over, 'Space to end the turn');
+  check(G.run.day === day0, 'and the day did not end with it');
 
   // finish the fight, take a card
   const result = await G.autoBattle();

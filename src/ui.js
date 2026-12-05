@@ -67,11 +67,58 @@ export function art(name, type = 'relic') {
   return artCache.get(key);
 }
 
+// --- card art: a painted backdrop in the card's element, and its model set on top ---------------------
+// Each card gets its own picture: the backdrop is seeded by the card, the model is turned a little
+// differently for each, and a card that strikes more than once shows more than one.
+const PAINT = { // [deep, mid, bright]
+  fire: [0x2a0c08, 0x8a2a10, 0xffb040], water: [0x081830, 0x1c4a80, 0x7fd0ff], frost: [0x0c1c30, 0x3a6a98, 0xdff4ff], storm: [0x140c2a, 0x3a2a70, 0xffe08a], earth: [0x141a0c, 0x4a5a2c, 0xc8dc9a],
+  air: [0x101828, 0x4a5a80, 0xe4ecff], oil: [0x120c04, 0x4a3410, 0xd9a92c], attack: [0x200a10, 0x6a1c24, 0xff8a70], skill: [0x08141f, 0x1c3a5a, 0x9ad0ff], power: [0x140a22, 0x40246a, 0xc08aff], status: [0x121216, 0x2a2a32, 0x8a8a98],
+};
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function backdrop(ctx, w, h, key, seed) {
+  const [deep, mid, bright] = PAINT[key], rnd = (i) => hash2(i, seed, 91), css = (hex, a = 1) => `rgba(${hex >> 16 & 255},${hex >> 8 & 255},${hex & 255},${a})`;
+  const dot = (x, y, hex, a = 1, s = 1) => { ctx.fillStyle = css(hex, a); ctx.fillRect(Math.round(x), Math.round(y), s, s); };
+  // a banded, dithered sky: deep at the top, the element's colour low down, a glow behind the subject
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = Math.min(1, (y / h) * 0.75 + Math.max(0, 0.5 - Math.hypot((x - w / 2) / w, (y - h * 0.55) / h) * 1.6) * 0.9), q = Math.min(4, Math.floor(t * 4 + (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16)) / 4;
+    const ch = (s) => Math.round((deep >> s & 255) * (1 - q) + (mid >> s & 255) * q);
+    ctx.fillStyle = `rgb(${ch(16)},${ch(8)},${ch(0)})`; ctx.fillRect(x, y, 1, 1);
+  }
+  if (key === 'fire') { for (let x = 0; x < w; x++) { const f = 5 + (Math.sin(x * 0.31 + seed) + Math.sin(x * 0.13 + seed * 2)) * 4 + rnd(x) * 5; for (let y = 0; y < f; y++) dot(x, h - 1 - y, y > f * 0.6 ? bright : 0xff6a1a, 0.55); } for (let i = 0; i < 16; i++) dot(rnd(i) * w, rnd(i + 50) * h * 0.8, bright, 0.5 + rnd(i + 9) * 0.5); }
+  else if (key === 'water') { for (let k = 0; k < 5; k++) for (let x = 0; x < w; x++) dot(x, h * (0.45 + k * 0.12) + Math.sin(x * 0.2 + k * 2 + seed) * 2, bright, 0.16 + k * 0.06); for (let i = 0; i < 8; i++) dot(rnd(i) * w, rnd(i + 30) * h, bright, 0.5, 1 + (i & 1)); }
+  else if (key === 'frost') { for (let x = 0; x < w; x++) { const f = 8 + Math.abs(Math.sin(x * 0.11 + seed)) * 12; for (let y = 0; y < f; y++) dot(x, h - 1 - y, bright, y > f - 2 ? 0.8 : 0.28); } for (let i = 0; i < 22; i++) dot(rnd(i) * w, rnd(i + 70) * h * 0.7, 0xffffff, 0.4 + rnd(i + 3) * 0.6); }
+  else if (key === 'storm') { for (let i = 0; i < 9; i++) { ctx.fillStyle = css(0x0c081c, 0.55); ctx.fillRect(Math.round(rnd(i) * w - 12), Math.round(rnd(i + 20) * 10 - 3), 26, 9); } for (let b = 0; b < 2; b++) { let x = (0.15 + rnd(b + 5) * 0.7) * w; for (let y = 6; y < h; y++) { if (y % 7 === 0) x += (rnd(b * 40 + y) - 0.5) * 16; dot(x + (y % 7) * (rnd(b + y) - 0.5) * 0.8, y, bright, b ? 0.45 : 0.9, b ? 1 : 2); } } }
+  else if (key === 'earth') { [[0x2f3a1c, 20, 0.07], [0x4a3a22, 13, 0.12], [0x6a5a36, 7, 0.19]].forEach(([hex, base, f], k) => { for (let x = 0; x < w; x++) { const top = base + Math.sin(x * f + seed + k * 2) * 4; for (let y = 0; y < top; y++) dot(x, h - 1 - y, hex, 0.9); } }); for (let i = 0; i < 12; i++) dot(rnd(i) * w, h - 2 - rnd(i + 40) * 16, bright, 0.6); }
+  else if (key === 'air') { for (let k = 0; k < 7; k++) { const y0 = rnd(k) * h, len = 30 + rnd(k + 7) * 50, x0 = rnd(k + 14) * (w - 20); for (let x = 0; x < len; x++) dot(x0 + x, y0 + Math.sin(x * 0.12 + k) * 3, bright, 0.5 * Math.sin(x / len * Math.PI)); } }
+  else if (key === 'oil') { for (let i = 0; i < 9; i++) { const x = rnd(i) * w, len = 8 + rnd(i + 11) * 30; for (let y = 0; y < len; y++) dot(x, y, 0x0a0602, 0.8, 2); dot(x, len, bright, 0.9, 2); } for (let x = 0; x < w; x++) dot(x, h - 3 + Math.sin(x * 0.2 + seed), bright, 0.35, 1); }
+  else if (key === 'attack') { for (let k = 0; k < 4; k++) { const x0 = rnd(k) * w, y0 = rnd(k + 5) * h * 0.5; for (let i = 0; i < 46; i++) dot(x0 + i - 23, y0 + i * 0.7, bright, 0.3 * Math.sin(i / 46 * Math.PI)); } }
+  else if (key === 'skill') { for (let r = 10; r < 60; r += 12) for (let a = 0; a < 200; a++) { const t = a / 200 * 4, s = Math.floor(t), f = t - s, p = [[0, -1], [1, 0], [0, 1], [-1, 0], [0, -1]]; dot(w / 2 + (p[s][0] * (1 - f) + p[s + 1][0] * f) * r * 1.5, h * 0.55 + (p[s][1] * (1 - f) + p[s + 1][1] * f) * r * 0.8, bright, 0.16); } }
+  else if (key === 'power') { for (let k = 0; k < 12; k++) { const a = k * 0.5236 + seed; for (let i = 8; i < 70; i++) dot(w / 2 + Math.cos(a) * i, h * 0.55 + Math.sin(a) * i * 0.6, bright, 0.22 * (1 - i / 70)); } for (let i = 0; i < 10; i++) dot(rnd(i) * w, rnd(i + 60) * h, bright, 0.7); }
+  else for (let i = 0; i < 14; i++) { ctx.fillStyle = css(bright, 0.08); ctx.fillRect(Math.round(rnd(i) * w - 10), Math.round(rnd(i + 20) * h), 24, 5); }
+}
+const cardArts = new Map();
+export function cardArt(v) {
+  const key = v.id + (v.upgraded ? '+' : '');
+  if (cardArts.has(key)) return cardArts.get(key);
+  const w = 120, h = 64, cv = document.createElement('canvas'), ctx = cv.getContext('2d'), seed = [...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 9973;
+  cv.width = w; cv.height = h;
+  backdrop(ctx, w, h, v.el && PAINT[v.el] ? v.el : PAINT[v.type] ? v.type : 'status', seed);
+  // a card that strikes or makes several shows several, fanned
+  const many = Math.min(3, Math.max(1, ...v.fx.map(([op, , x]) => ((op === 'dmg' || op === 'dmgRandom') && x > 1 ? x : op === 'make' ? 2 : 1))));
+  const pic = renderIcon(model('i:' + v.art), 80, 64, { bg: null, zoom: many > 1 ? 0.9 : 1.08, spin: (hash2(seed, 3, 5) - 0.5) * 0.9, canvas: true });
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < many; i++) { const off = (i - (many - 1) / 2) * 22; ctx.globalAlpha = i === Math.floor(many / 2) || many === 2 ? 1 : 0.85; ctx.drawImage(pic, 20 + off, many > 1 && i !== Math.floor((many - 1) / 2) ? 3 : 0); }
+  ctx.globalAlpha = 1;
+  if (v.rarity === 'rare') for (let i = 0; i < 7; i++) { const x = Math.round(4 + hash2(i, seed, 2) * (w - 8)), y = Math.round(3 + hash2(i, seed, 4) * (h - 6)); ctx.fillStyle = '#fff3cf'; ctx.fillRect(x - 1, y, 3, 1); ctx.fillRect(x, y - 1, 1, 3); }
+  cardArts.set(key, cv.toDataURL());
+  return cardArts.get(key);
+}
+
 export function cardEl(inst, calc) {
   const v = cardView(inst);
   const e = el('div', `card ${v.type} ${v.rarity}${v.upgraded ? ' up' : ''}`);
   e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.x ? 'X' : v.cost}</span></div><div class="name">${v.name}</div>
-<div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${['starter', 'status', 'token'].includes(v.rarity) ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
+<div class="art"><img src="${cardArt(v)}" alt="" draggable="false"></div><div class="type">${['starter', 'status', 'token'].includes(v.rarity) ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
   if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
   e.dataset.id = inst.id;
@@ -174,8 +221,13 @@ export function encounter({ art: picture, where = '', title, text = '', note = '
       const box = s.querySelector('.opts');
       for (const o of options) {
         const b = el('button', 'opt ' + (o.cls || ''), `<span class="ic">${icon(o.icon || 'gem', o.disabled ? '#5a5468' : o.color || '#f2c14a', 4)}</span><span class="tx"><b>${o.label}</b>${o.detail ? `<small>${o.detail}</small>` : ''}</span>`);
-        b.disabled = !!o.disabled; b.onclick = () => close(o.value); box.appendChild(b);
+        b.disabled = !!o.disabled; b.onclick = () => done(o.value); box.appendChild(b);
       }
+      // Enter takes the first choice that is open, Escape the last (which is the way out)
+      const open = options.filter((o) => !o.disabled);
+      const onKey = (e) => { if (e.key === 'Enter') done(open[0].value); else if (e.key === 'Escape') done(open[open.length - 1].value); };
+      const done = (v) => { removeEventListener('keydown', onKey); close(v); };
+      if (open.length) addEventListener('keydown', onKey);
       p.appendChild(s);
     },
   });
