@@ -425,12 +425,12 @@ export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 4, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
+  return JSON.stringify({ v: 5, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
     seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, kind, x, y, gone, group, used, owned, seized, shop, level, relics, loot }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, seized: !!seized, shop: shop ?? null, ...(kind === 'rival' ? { x, y, level, relics, loot } : {}) })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
-  if (d.v !== 4) throw new Error('unknown save version');
+  if (d.v !== 5) throw new Error('unknown save version');
   const run = newRun(d.seed, d.hero.cls);
   run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.studied = d.studied; run.built = d.built; run.seenEvents = d.seenEvents; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;
