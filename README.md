@@ -1,6 +1,7 @@
 # Lanternmarch
 
-An adventure map with deck-building battles, in 3D pixel art, in your browser.
+An adventure map with deck-building battles, in 3D pixel art, in your browser. You build the deck;
+by default it fights for itself, the same way every time, and you can take the cards back whenever you like.
 
 The Gloom has swallowed the vale. You ride out from the Wardens' Keep with a lantern and ten cards.
 Cross seven lands, claim mines, forge and prune your deck, break the five sigils, and put out the
@@ -137,7 +138,7 @@ Gloom King. A journey is about sixty days and ninety fights.
 | `1` to `0` | Pick a card by its place in your hand |
 | `Space` or `E` | End your turn |
 | `A`, or the Auto button | Let the built-in player take your turns in a fight; press again to take over |
-| Auto fights, on the map | The same switch, kept between fights: every battle then plays itself and you choose the rewards |
+| Auto fights, on the map | On by default: every battle plays itself with the built-in player and you choose the rewards. Switch it off, or press `A` in a fight, to play the cards yourself |
 | `Esc` | Put the card back |
 
 Add `?seed=1234` to the address to play a particular map.

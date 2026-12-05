@@ -579,7 +579,7 @@ for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) $('#minim
 $('#minimap').onclick = (e) => { const c = $('#minimap canvas').getBoundingClientRect(); G.view.follow = false; G.view.centerOn(clamp(Math.floor((e.clientX - c.left) / c.width * W), 0, W - 1), clamp(Math.floor((e.clientY - c.top) / c.height * H), 0, H - 1)); };
 // Auto fights: the same switch as the Auto button inside a battle, kept between visits.
 function setAutoFights(on) { G.auto = on; try { localStorage.setItem('lanternmarch-auto', on ? '1' : '0'); } catch { /* play on */ } const b = $('#autofights'); b.textContent = `Auto fights: ${on ? 'on' : 'off'}`; b.classList.toggle('on', on); }
-try { setAutoFights(localStorage.getItem('lanternmarch-auto') === '1'); } catch { setAutoFights(false); }
+try { setAutoFights(localStorage.getItem('lanternmarch-auto') !== '0'); } catch { setAutoFights(true); } // on unless you have switched it off: the game is a deck you build and then watch fight
 $('#autofights').onclick = () => { sfx.click(); setAutoFights(!G.auto); };
 // A way to hand a journey to someone else: the whole state as one string (see the README).
 G.dump = () => JSON.stringify({ version: 1, url: location.href, save: saveRun(G.run), auto: G.auto });

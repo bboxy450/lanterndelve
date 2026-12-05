@@ -13,8 +13,7 @@
   const seen = { scenes: new Set(), kinds: new Set(), fights: 0, days: 0, gates: 0, picks: 0 };
   // answer whatever the game is asking until the map is idle again
   let asked = '', again = 0, watched = null;
-  document.querySelector('#autofights').click();
-  if (!G.auto || localStorage.getItem('lanternmarch-auto') !== '1') throw new Error('the Auto fights switch did not turn on');
+  if (!G.auto) throw new Error('Auto fights should be on for a new player');
   const settle = async () => {
     for (let n = 0; n < 3000; n++) {
       if (h.hp <= 0 || G.won) return;

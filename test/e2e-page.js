@@ -18,6 +18,11 @@
   const press = (label) => { const b = [...document.querySelectorAll('#modal .btn')].find((e) => e.textContent.includes(label)); check(b, `a "${label}" button`); b.click(); };
   const W = 72, near = (o) => { let d = Infinity; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) d = Math.min(d, G.cm.dist[(o.y + dy) * W + o.x + dx] ?? Infinity); return d; };
 
+  // Auto fights is on for a new player; this part plays by hand, so switch it off first
+  check(G.auto && document.querySelector('#autofights').textContent.includes('on'), 'Auto fights starts on');
+  document.querySelector('#autofights').click();
+  check(!G.auto && localStorage.getItem('lanternmarch-auto') === '0', 'and the switch turns it off and remembers');
+
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
   document.querySelector('#newgame').click();
