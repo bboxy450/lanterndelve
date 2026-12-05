@@ -1,0 +1,78 @@
+// Lanternmarch — https://github.com/bboxy450/lanternmarch
+// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
+//
+// Runs inside the real page (see test/e2e.mjs). Plays the opening of a journey through the same
+// pointer and keyboard events a player sends, and throws on the first thing that is not as it should be.
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const until = async (fn, what, ms = 20000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timed out waiting for: ' + what); await sleep(40); } };
+  const check = (cond, what) => { if (!cond) throw new Error('check failed: ' + what); console.log('ok ' + what); };
+  const gl = document.querySelector('#gl');
+  const ptr = (target, type, x, y) => target.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, bubbles: true, isPrimary: true }));
+  const clickTile = async (x, y) => {
+    G.view.follow = false; G.view.centerOn(x, y, true); await sleep(150);
+    const p = G.view.tileScreen(x, y);
+    ptr(gl, 'pointermove', p.x, p.y); ptr(gl, 'pointerdown', p.x, p.y); ptr(gl, 'pointerup', p.x, p.y);
+  };
+  const idle = () => until(() => G.mode === 'map' && !G.lock && !document.querySelector('#modal'), 'the map to be idle');
+  const press = (label) => { const b = [...document.querySelectorAll('#modal .btn')].find((e) => e.textContent.includes(label)); check(b, `a "${label}" button`); b.click(); };
+  const W = 40, near = (o) => { let d = Infinity; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) d = Math.min(d, G.cm.dist[(o.y + dy) * W + o.x + dx] ?? Infinity); return d; };
+
+  // title -> a new journey
+  check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
+  document.querySelector('#newgame').click();
+  await until(() => G.mode === 'map' && !G.lock, 'the journey to start');
+  const h = G.run.hero, objs = G.run.world.objects;
+  check(h.deck.length === 10 && h.hp === h.maxHp, 'a fresh hero');
+  check(document.querySelector('#hp').textContent.includes(`${h.hp}/${h.maxHp}`), 'HUD shows health');
+
+  // end the day with the keyboard
+  G.run.seen.fill(1); G.view.syncVisibility(); // the test may see the whole map
+  h.mp = 3;
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+  await until(() => G.run.day === 2, 'day 2');
+  check(h.mp > 10, 'movement refilled');
+
+  // walk to the nearest pile of gold, over as many days as it takes
+  const pile = objs.filter((o) => o.kind === 'gold' && !o.gone && G.cm.dist[o.y * W + o.x] < Infinity).sort((a, b) => G.cm.dist[a.y * W + a.x] - G.cm.dist[b.y * W + b.x])[0];
+  check(pile, 'a reachable pile of gold');
+  const gold0 = h.gold, start = `${h.x},${h.y}`;
+  for (let i = 0; i < 8 && !pile.gone; i++) { await clickTile(pile.x, pile.y); await sleep(200); await until(() => !G.view.walk, 'the walk to end'); if (G.mode !== 'map') break; await idle(); if (!pile.gone) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
+  check(G.mode === 'map' ? pile.gone && h.gold > gold0 : true, 'gold picked up by walking over it');
+  check(`${h.x},${h.y}` !== start, 'the hero moved');
+
+  // pick a fight with the nearest weak foes
+  if (G.mode === 'map') {
+    const foe = objs.filter((o) => o.kind === 'stack' && !o.gone && o.tier === 1 && near(o) < Infinity).sort((a, b) => near(a) - near(b))[0];
+    check(foe, 'a reachable tier-1 foe');
+    for (let i = 0; i < 12 && G.mode === 'map'; i++) { await clickTile(foe.x, foe.y); await sleep(250); await until(() => !G.view.walk, 'the walk to end'); await sleep(700); if (G.mode === 'map' && !G.lock) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
+  }
+  await until(() => G.mode === 'battle' && G.battle && !G.battle.busy, 'the battle to be ready');
+  const b = G.battle, c = b.combat;
+  check(document.querySelectorAll('#hand .card').length === c.hand.length && c.hand.length >= 5, 'the hand is on screen');
+  check(document.querySelectorAll('.intent:not(.hidden)').length === c.living().length, 'every foe shows its intent');
+
+  // play one attack by dragging the card onto a foe
+  const atk = c.hand.find((x) => x.id === 'strike' || x.id === 'bash'), el = b.cards.get(atk.uid), r = el.getBoundingClientRect();
+  const foe0 = c.living()[0], aim = b.screen(b.unitPos(b.units[foe0.who], 0.5)), hp0 = foe0.hp + foe0.block, e0 = c.energy;
+  ptr(el, 'pointerdown', r.left + r.width / 2, r.top + 30); ptr(window, 'pointermove', aim.x, aim.y); await sleep(60);
+  check(b.targetFoe === foe0.who, 'dragging over a foe targets it');
+  ptr(window, 'pointerup', aim.x, aim.y);
+  await until(() => !b.busy, 'the card to resolve');
+  check(c.energy < e0 && foe0.hp + foe0.block < hp0, 'the dragged card cost energy and hurt the foe');
+
+  // finish the fight, take a card
+  const result = await G.autoBattle();
+  check(result === 'win', 'the opening fight is winnable (got ' + result + ')');
+  await until(() => document.querySelector('#modal .cards .pick'), 'the reward');
+  document.querySelector('#modal .cards .pick').click();
+  await idle();
+  check(h.deck.length === 11, 'the reward card joined the deck');
+  check(G.run.stats.fights === 1 && h.hp > 0, 'the fight was counted');
+
+  // the journey is saved
+  const save = JSON.parse(localStorage.getItem('lanternmarch-save'));
+  check(save && save.day === G.run.day && save.hero.deck.length === 11, 'autosave is current');
+  sessionStorage.setItem('e2e', JSON.stringify({ day: G.run.day, gold: h.gold, hp: h.hp, x: h.x, y: h.y, gone: objs.filter((o) => o.gone).length }));
+  return `ok: day ${G.run.day}, ${h.hp}/${h.maxHp} hp, ${h.gold} gold, ${h.deck.length} cards`;
+})()

@@ -1,0 +1,171 @@
+// Lanternmarch — https://github.com/bboxy450/lanternmarch
+// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
+// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanternmarch.
+
+// Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
+
+import { cardView, cardText, RELICS, CARDS } from './data.js';
+import { renderIcon } from './gfx.js';
+import { model } from './models.js';
+
+export const $ = (sel) => document.querySelector(sel);
+export function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
+
+// 8x8 pixel icons, drawn as SVG so they stay crisp at any size.
+const BITS = {
+  sword: '.......#......##.....##.#...##..##.##....###.....###....#..##...',
+  shield: '################################.######..######...####.....##...',
+  heart: '.##..##.########################.######...####.....##...........',
+  coin: '..####...######.###..######.#######.#######..###.######...####..',
+  flame: '...#......##......###.#..####.#..######.#######.#######..#####..',
+  up: '...##.....####...######.########..####....####....####....####..',
+  down: '..####....####....####....####..########.######...####.....##...',
+  skull: '.######.#########..##..##..##..#########.##..##..######..#.##.#.',
+  bolt: '....###....###....###....######....###....###....###.....#......',
+  boot: '..###.....###.....###.....###.....####....######.#######.#######',
+  sun: '#..##..#.#....#...####..#.####.##.####.#..####...#....#.#..##..#',
+  deck: '..######..#....#.######..#....#.######.##....#.##....#########..',
+  gem: '...##.....####...######.################.######...####.....##...',
+  str: '...##.....####...##..##.##....##...##.....####...##..##.##....##',
+  weak: '##....##.##..##...####.....##...##....##.##..##...####.....##...',
+  vuln: '###..######.######.########.####.###.##..##.###...#.##.....##...',
+  hour: '########.#....#..######...####.....##.....#..#...#.##.#.########',
+  sound: '...#..#...##...#####.#.#####.#.#####.#.#####.#.#..##...#...#..#.',
+  mute: '...#......##....####.#.#####..#.####..#.####.#.#..##.......#....',
+  thorns: '#..##..#.#.##.#...####..################..####...#.##.#.#..##..#',
+  star: '...##......##...########.######...####...######..##..##.##....##',
+  eye: '..........####...######.##.##.####.##.##.######...####..........',
+  x: '##....##.##..##...####.....##.....####...##..##.##....##........',
+};
+export function icon(name, color = '#fff', px = 2) {
+  const bits = BITS[name] || BITS.gem;
+  let d = '';
+  for (let i = 0; i < 64; i++) if (bits[i] === '#') d += `M${i % 8} ${i >> 3}h1v1h-1z`;
+  return `<svg class="px" width="${8 * px}" height="${8 * px}" viewBox="0 0 8 8" shape-rendering="crispEdges"><path d="${d}" fill="${color}"/></svg>`;
+}
+
+// --- card and relic art: tiny 3D models rendered once to pixel pictures -----------------------------
+const artCache = new Map();
+const ART_BG = { attack: 0x2c151b, skill: 0x12202f, power: 0x241634, status: 0x1c1c22, relic: 0x1d1a14 };
+export function art(name, type = 'relic') {
+  const key = name + type;
+  if (!artCache.has(key)) artCache.set(key, renderIcon(model('i:' + name), 96, 64, { bg: ART_BG[type] }));
+  return artCache.get(key);
+}
+
+export function cardEl(inst, calc) {
+  const v = cardView(inst);
+  const e = el('div', `card ${v.type} ${v.rarity}${v.upgraded ? ' up' : ''}`);
+  e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.cost}</span></div><div class="name">${v.name}</div>
+<div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${v.rarity === 'starter' || v.rarity === 'status' ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
+  if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
+  e.dataset.id = inst.id;
+  return e;
+}
+
+export function relicEl(id) {
+  const r = RELICS[id], e = el('div', 'panel relic');
+  e.innerHTML = `<img src="${art(r.art)}" alt="">`;
+  tipOn(e, () => `<h4>${r.name}</h4>${r.text}`);
+  return e;
+}
+
+// --- tooltip ------------------------------------------------------------------------------------
+let tipEl = null;
+export function showTip(html, x, y) {
+  tipEl ||= document.body.appendChild(el('div', 'panel hidden')); tipEl.id = 'tip';
+  if (!html) { tipEl.classList.add('hidden'); return; }
+  tipEl.innerHTML = html; tipEl.classList.remove('hidden');
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+  tipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 18)) + 'px';
+  tipEl.style.top = Math.max(8, Math.min(innerHeight - h - 8, y + 18)) + 'px';
+}
+export function tipOn(e, fn) {
+  e.addEventListener('pointermove', (ev) => showTip(fn(), ev.clientX, ev.clientY));
+  e.addEventListener('pointerleave', () => showTip(null));
+}
+
+// --- toasts and floating numbers --------------------------------------------------------------------
+export function toast(html) {
+  const box = $('#toasts'), t = el('div', 'panel toast', html);
+  box.appendChild(t);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => t.remove(), 2700);
+}
+export function floatText(text, x, y, color = '#fff', small = false) {
+  const f = el('div', 'float' + (small ? ' small' : ''), text);
+  f.style.left = x + 'px'; f.style.top = y + 'px'; f.style.color = color;
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 1000);
+}
+export function banner(text, color) {
+  $('#banner')?.remove();
+  const b = el('div', '', text); b.id = 'banner'; if (color) b.style.color = color;
+  document.body.appendChild(b);
+  setTimeout(() => b.remove(), 1150);
+}
+
+// --- modal ------------------------------------------------------------------------------------------
+// modal({title, text, build(panel, close), buttons:[{label, cls, value}]}) resolves with the chosen value.
+export function modal({ title, text, build, buttons = [] }) {
+  return new Promise((resolve) => {
+    showTip(null);
+    $('#modal')?.remove();
+    const wrap = el('div'); wrap.id = 'modal';
+    const p = el('div', 'panel');
+    if (title) p.appendChild(el('h2', '', title));
+    if (text) p.appendChild(el('p', '', text));
+    const close = (v) => { wrap.remove(); showTip(null); resolve(v); };
+    if (build) build(p, close);
+    if (buttons.length) {
+      const row = el('div', 'row');
+      for (const b of buttons) { const btn = el('button', 'btn ' + (b.cls || ''), b.label); btn.onclick = () => close(b.value); if (b.disabled) btn.disabled = true; row.appendChild(btn); }
+      p.appendChild(row);
+    }
+    wrap.appendChild(p);
+    document.body.appendChild(wrap);
+  });
+}
+
+// Pick one card out of a list. Returns its index, or -1 for "skip".
+export function pickCard({ title, text, cards, skip = 'Skip', grid = false }) {
+  return modal({
+    title, text,
+    build(p, close) {
+      const row = el('div', 'cards' + (grid ? ' grid' : ''));
+      cards.forEach((c, i) => { const w = el('div', 'pick'); w.appendChild(cardEl(c)); w.onclick = () => close(i); row.appendChild(w); });
+      p.appendChild(row);
+    },
+    buttons: skip ? [{ label: skip, cls: 'stone', value: -1 }] : [],
+  });
+}
+
+export function pickRelic({ title, text, relics, skip = null }) {
+  return modal({
+    title, text,
+    build(p, close) {
+      const row = el('div', 'row');
+      for (const id of relics) {
+        const r = RELICS[id], w = el('div', 'panel relicpick');
+        w.innerHTML = `<img src="${art(r.art)}" alt=""><h4>${r.name}</h4><div>${r.text}</div>`;
+        w.onclick = () => close(id); row.appendChild(w);
+      }
+      p.appendChild(row);
+    },
+    buttons: skip ? [{ label: skip, cls: 'stone', value: null }] : [],
+  });
+}
+
+export function showDeck(title, cards) {
+  const sorted = [...cards].sort((a, b) => CARDS[a.id].type.localeCompare(CARDS[b.id].type) || a.id.localeCompare(b.id));
+  return modal({
+    title: `${title} (${cards.length})`,
+    build(p) { const row = el('div', 'cards grid'); for (const c of sorted) row.appendChild(cardEl(c)); p.appendChild(row); if (!cards.length) p.appendChild(el('p', '', 'Nothing here.')); },
+    buttons: [{ label: 'Close', cls: 'stone' }],
+  });
+}

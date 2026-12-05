@@ -1,0 +1,111 @@
+# Lanternmarch
+
+An adventure map with deck-building battles, in 3D pixel art, in your browser.
+
+The Gloom has swallowed the vale. You ride out from the Wardens' Keep with a lantern and ten cards.
+Explore the dark, claim mines, forge and prune your deck, break the three sigils, and put out the
+Gloom King.
+
+**[Play it](https://bboxy450.github.io/lanternmarch/)**
+
+![A battle in the forest](media/battle.png)
+
+![The adventure map](media/map.png)
+
+## What is in it
+
+- **An adventure map.** A 40 by 30 tile vale, different for every seed. You have movement for each
+  day, roads are faster, and the fog lifts as you ride. Foes hold the tiles around them: you can step
+  in, but not past. Every week the Gloom deepens and foes grow stronger.
+- **Places.** Gold and chests, campfires, rune forges (upgrade a card), still pools (remove a card),
+  mines (gold every day), relic altars, watchtowers, wandering merchants, and your Keep for rest and
+  trade. The best ones are guarded.
+- **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
+  Block, Strength, Weak, Vulnerable, and Burn, which eats through Block. 36 cards, each with an
+  upgrade, and 14 relics.
+- **18 foes**, three sigil wardens and the Gloom King.
+- **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
+  colour levels with an ordered dither. Every model is a handful of coloured boxes written in code,
+  and the card art is those models photographed. No image or sound files: sound is synthesised too.
+- **Your journey is saved** in the browser after every move. Reload and press Continue.
+
+## How to play
+
+| Input | Action |
+| --- | --- |
+| Click a tile or a thing on the map | Travel there. The dotted path is gold as far as today's movement reaches. |
+| Drag, or `W` `A` `S` `D` | Look around |
+| Mouse wheel, `+` `-` | Zoom |
+| `Space` or `Enter` | End the day |
+| `C` | Find the hero |
+| Drag a card onto a foe | Play an attack. Drag other cards up onto the field. |
+| Click a card, then a foe | The same, without dragging |
+| `1` to `0` | Pick a card by its place in your hand |
+| `E` | End your turn |
+| `Esc` | Put the card back |
+
+Add `?seed=1234` to the address to play a particular map.
+
+## Run it
+
+There is no build step. Serve the folder and open it:
+
+```bash
+npm run serve        # python3 -m http.server 8377
+open http://127.0.0.1:8377/
+```
+
+It must be served over http, because browsers do not load JavaScript modules from `file://`.
+
+## Check it
+
+```bash
+npm test             # rules, then the real page in headless Chrome
+node test/sim.mjs --runs 60    # also prints a balance table from 60 simulated journeys
+node test/e2e.mjs https://bboxy450.github.io/lanternmarch/   # the same browser test against the deployed game
+```
+
+`test/sim.mjs` needs only Node 22 or newer. It checks the content tables, the card rules one by one,
+the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
+checks can fail), 300 generated maps, movement, days, saving, and whole journeys played by a simple
+bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
+`/Applications`.
+
+## Layout
+
+Everything is plain JavaScript modules and one stylesheet. Read it, change it, reload.
+
+| Path | Contents |
+| --- | --- |
+| `index.html`, `style.css` | The page and all its styling |
+| `src/data.js` | Every card, foe, foe group and relic, as data |
+| `src/combat.js` | The battle rules. No DOM: state in, events out |
+| `src/world.js` | The adventure map: generation, movement, days, rewards, saving. No DOM |
+| `src/gfx.js` | The renderer and the pixel-art post-processing |
+| `src/models.js` | Every model, as lists of boxes |
+| `src/worldview.js` | Draws the map |
+| `src/battle.js` | Draws a battle and plays back combat events |
+| `src/ui.js` | Icons, cards, dialogs, tooltips |
+| `src/audio.js` | Synthesised sound and music |
+| `src/main.js` | The loop and what the player can do on the map |
+| `test/` | `sim.mjs` (rules), `e2e.mjs` and its two page scripts (browser) |
+| `tools/shot.mjs` | Drives headless Chrome: screenshots, clicks, scripts |
+| `vendor/` | three.js r170 and two pixel fonts, with their licenses |
+
+To add a card, add a line to `CARDS` in `src/data.js`. If it needs a new effect, add the op to
+`playCard` in `src/combat.js` and its sentence to `cardText`. To add a foe, add a line to `FOES`, a
+model in `src/models.js`, and put it in a group in `GROUPS`.
+
+## Limits
+
+- Tested in desktop Chrome. Touch input uses the same pointer events but has not been tried on a
+  phone, and small screens are only roughly laid out.
+- Balance was tuned with a simple bot and a few sessions. Expect rough edges.
+- No formal (TLA+) model of the battle state machine yet; the invariants are checked by random play
+  in `test/sim.mjs`.
+
+## Credits and license
+
+MIT. See [ATTRIBUTION.md](ATTRIBUTION.md) for what this project owes others, most of all
+[Cinderwatch](https://github.com/kevintngo/cinderwatch) by Kevin Ngo for the look, and for how to
+credit Lanternmarch if you reuse any of it.
