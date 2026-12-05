@@ -204,12 +204,22 @@ some numbers. Only the kinds were taken; every name, number and the element ench
 - **Guards against loops:** healing cards cannot be made Lasting; a card that already grows cannot be
   Mounting; once-a-battle effects are tied to the card, not the play; a Mirrored copy is plain.
 - **What it cost:** the bot went from winning 44 of 80 to 62 of 80 with about fifteen enchanted
-  cards a journey, so far lands were made tougher to pay for it: health per region rank 25% to 32%,
+  cards a journey, so far lands were made tougher to pay for it: health per region rank 25% to 32% (38% after the many-hits pass below),
   per week 6% to 7%.
 - **Measured (80 bot journeys):** won 53. Ember Warden 13 of 20, Tidecaller 12, Rimeguard 17,
   Duskblade 11. The Rimeguard is the bot's strongest again: a freeze is now a stun, and the bot
   stuns well. Lowering her health from 72 to 68 did not move it, so it was put back; the fix, if one
   is wanted, is in the stun rule, not her health.
+
+## Many hits (after the operator pointed out that multi-hit cards multiply on-hit powers)
+
+- Only Kindling answered a hit. There are now five mark powers (Burn, Poison, Chill, Oil, Wet) at 1 a
+  hit, and Bladework at 1 Block a hit. The hero's Attack stat already adds to every hit, which is why
+  small-hit cards are priced low: Hundred Cuts is 8 hits of 1.
+- Venom Coat is rare and costs 2, because Poison never fades and four hits a card stacks it fast.
+- **Measured (80 bot journeys):** the first numbers (1-cost Venom Coat, Bladework upgrading to 2)
+  won 64 of 80, the Duskblade 17 of 20. After the repricing and another step of far-land health
+  (32% to 38% a rank): won 54. Ember Warden 13, Tidecaller 12, Rimeguard 17, Duskblade 12 of 20.
 
 ## Not done yet
 

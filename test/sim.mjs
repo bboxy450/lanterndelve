@@ -421,6 +421,20 @@ ok('enchantments in battle: numbers, cost, elements, and the ones that play them
   assert.deepEqual([...seen].sort(), [0, 1, 2]);
 });
 
+ok('many hits multiply what answers a hit: Venom Coat, Oiled Blades, Bladework, Splintered', () => {
+  const c = one(['envenom', 'bladework', 'flurry', 'needles'], ['troll', 'troll'], ['envenom', 'bladework', 'flurry', 'needles'], { relics: ['sunshard'] }); for (const f of c.foes) f.hp = f.maxHp = 90;
+  c.energy = 9; c.playCard(0); c.playCard(0); const b0 = c.player.block;
+  c.playCard(c.hand.findIndex((x) => x.id === 'flurry'), 0); assert.equal(c.foes[0].st.poison, 4, 'four hits, four Poison'); assert.equal(c.player.block, b0 + 4, 'and four Block');
+  c.playCard(c.hand.findIndex((x) => x.id === 'needles')); assert.deepEqual(c.foes.map((f) => f.st.poison), [7, 3], 'Needle Rain hits everyone three times'); assert.equal(c.player.block, b0 + 10);
+  const o = one(['oiled', 'fangs', 'flare'], ['troll'], ['oiled', 'fangs', 'flare']), t = o.foes[0]; t.hp = t.maxHp = 90;
+  o.playCard(0); o.playCard(o.hand.findIndex((x) => x.id === 'fangs'), 0); assert.equal(t.st.oil, 2); const hp = t.hp;
+  o.playCard(o.hand.findIndex((x) => x.id === 'flare'), 0); assert.ok(hp - t.hp >= 8 + 6, 'the Oil goes up, then the flare lands');
+  const v = cardView({ id: 'heavy', ench: 'splintered' }); assert.deepEqual(v.fx, [['dmg', 8, 2]]);
+  const s = one([{ id: 'heavy', ench: 'splintered' }, 'envenom'], ['troll'], ['envenom', 'heavy']), st = s.foes[0]; st.hp = st.maxHp = 90; s.energy = 9;
+  s.playCard(s.hand.findIndex((x) => x.id === 'envenom')); s.playCard(s.hand.findIndex((x) => x.id === 'heavy'), 0); assert.equal(st.hp, 74); assert.equal(st.st.poison, 2, 'two hits where there was one');
+  const h = one(['hundred'], ['troll'], ['hundred'], { stats: { atk: 2 } }), ht = h.foes[0]; ht.hp = ht.maxHp = 90; h.playCard(0, 0); assert.equal(ht.hp, 90 - 24, 'eight cuts of 1, each with the hero\'s Attack');
+});
+
 console.log('levels and rivals in battle');
 ok('stats from levels change cards: Attack, Defense, Lore', () => {
   const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });

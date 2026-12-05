@@ -104,7 +104,7 @@ export function cardArt(v) {
   cv.width = w; cv.height = h;
   backdrop(ctx, w, h, v.el && PAINT[v.el] ? v.el : PAINT[v.type] ? v.type : 'status', seed);
   // a card that strikes or makes several shows several, fanned
-  const many = Math.min(3, Math.max(1, ...v.fx.map(([op, , x]) => ((op === 'dmg' || op === 'dmgRandom') && x > 1 ? x : op === 'make' ? 2 : 1))));
+  const many = Math.min(3, Math.max(1, ...v.fx.map(([op, , x]) => ((op === 'dmg' || op === 'dmgRandom' || op === 'dmgAll') && x > 1 ? x : op === 'make' ? 2 : 1))));
   const pic = renderIcon(model('i:' + v.art), 80, 64, { bg: null, zoom: many > 1 ? 0.9 : 1.08, spin: (hash2(seed, 3, 5) - 0.5) * 0.9, canvas: true });
   ctx.imageSmoothingEnabled = false;
   for (let i = 0; i < many; i++) { const off = (i - (many - 1) / 2) * 22; ctx.globalAlpha = i === Math.floor(many / 2) || many === 2 ? 1 : 0.85; ctx.drawImage(pic, 20 + off, many > 1 && i !== Math.floor((many - 1) / 2) ? 3 : 0); }

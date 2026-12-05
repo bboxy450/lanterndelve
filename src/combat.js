@@ -13,8 +13,10 @@
 import { CARDS, FOES, RELICS, cardView } from './data.js';
 
 // What makes foes harder: [health per region rank, Might per region rank, health per week gone by].
-export const HARD = [0.32, 1.5, 0.07];
+export const HARD = [0.38, 1.5, 0.07];
 const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
+// Powers that leave a mark with every hit the hero lands: [power, mark].
+const ON_HIT = [['kindle', 'burn'], ['envenom', 'poison'], ['frostbite', 'chill'], ['oiled', 'oil'], ['spray', 'wet']];
 const MARK_EL = { burn: 'fire', wet: 'water', oil: 'oil', chill: 'frost' };
 
 export function attackDamage(base, src, dst) {
@@ -236,7 +238,11 @@ export class Combat {
     }
     if (dst === p && p.pw.thorns && !this.over) this.hurt(src, p.pw.thorns, { src: 'player', kind: 'thorns' });
     if (dst === p && p.pw.bramble && !this.over && this.up(src)) this.addStatus(src, 'poison', p.pw.bramble);
-    if (src === p && p.pw.kindle && this.up(dst)) this.addMark(dst, 'burn', p.pw.kindle);
+    // powers that answer every hit: a card that strikes four times sets them off four times
+    if (src === p && !this.over) {
+      for (const [pw, mark] of ON_HIT) if (p.pw[pw] && this.up(dst)) { if (mark === 'poison') this.addStatus(dst, mark, p.pw[pw]); else this.addMark(dst, mark, p.pw[pw]); }
+      if (p.pw.bladework) this.addBlock(p, p.pw.bladework);
+    }
     return lost;
   }
 
@@ -371,7 +377,7 @@ export class Combat {
     for (const [op, n, x] of fx) {
       if (this.over) break;
       if (op === 'dmg') for (let i = 0; i < (x || 1); i++) { this.strike(p, foe, n, v); if (v.cleave) for (const f of this.living()) if (f !== foe) this.strike(p, f, Math.floor((n + (v.plus || 0) + (v.addDmg || 0)) / 2) - (v.plus || 0) - (v.addDmg || 0), v); }
-      else if (op === 'dmgAll') for (const f of this.living()) this.strike(p, f, n, v);
+      else if (op === 'dmgAll') for (let i = 0; i < (x || 1); i++) for (const f of this.living()) this.strike(p, f, n, v);
       else if (op === 'dmgBlock') this.strike(p, foe, p.block, v);
       else if (op === 'dmgPerBurn') this.strike(p, foe, foe.st.burn * n, v);
       else if (op === 'leechAll') { let got = 0; for (const f of this.living()) got += this.strike(p, f, n, v); this.heal(p, got); }
@@ -541,7 +547,7 @@ export function botTurn(c) {
           else if (op === 'recall' || op === 'playTop') s += 6 * n;
           else if (op === 'blockMissing') s += Math.min(Math.floor((c.player.maxHp - c.player.hp) * n / 100), Math.max(0, incoming - c.player.block)) * 1.4;
           else if (op === 'doubleMarks') s += (foe.st.burn + foe.st.oil) * 1.6 + foe.st.wet + foe.st.chill;
-          else if (op === 'dmgAll' || op === 'leechAll') s += c.living().reduce((t, f) => t + c.previewDamage(v, n, f) + ((v.el === 'fire' || v.el === 'storm') ? f.st.oil * 5 : 0), 0);
+          else if (op === 'dmgAll' || op === 'leechAll') s += (op === 'dmgAll' ? x || 1 : 1) * c.living().reduce((t, f) => t + c.previewDamage(v, n, f) + ((v.el === 'fire' || v.el === 'storm') ? f.st.oil * 5 : 0), 0);
           else if (op === 'oil') s += n * (foe.st.burn ? 5 : 2.2);
           else if (op === 'oilAll') s += n * 2.2 * c.living().length;
           else if (op === 'wet' || op === 'chill') s += n * 1.5 + ((op === 'wet' ? foe.st.chill : foe.st.wet) && !foe.st.frozen ? 10 : 0)

@@ -114,6 +114,14 @@ export const CARDS = Object.fromEntries([
   // the fallen: a slain foe leaves its bones, and these cards spend them (`corpse: true`)
   C('boneburst', 'Bone Burst', 'attack', 1, 'uncommon', 'bones', [['dmgAllFallen', 50]], { fx: [['dmgAllFallen', 75]] }, { corpse: true }),
   C('rites', 'Last Rites', 'skill', 0, 'uncommon', 'bones', [['energy', 1], ['draw', 2]], { fx: [['energy', 2], ['draw', 2]] }, { corpse: true }),
+  // many small hits, and powers that answer every hit: the two multiply
+  C('needles', 'Needle Rain', 'attack', 1, 'uncommon', 'fan', [['dmgAll', 2, 3]], { fx: [['dmgAll', 3, 3]] }, { el: 'air' }),
+  C('hundred', 'Hundred Cuts', 'attack', 2, 'rare', 'daggers', [['dmg', 1, 8]], { fx: [['dmg', 1, 11]] }, { ...E, el: 'air' }),
+  C('envenom', 'Venom Coat', 'power', 2, 'rare', 'vine', [['power', 1, 'envenom']], { cost: 1 }, { el: 'earth' }),
+  C('frostbite', 'Frostbitten Steel', 'power', 1, 'uncommon', 'flake', [['power', 1, 'frostbite']], { cost: 0 }, { el: 'frost' }),
+  C('oiled', 'Oiled Blades', 'power', 1, 'uncommon', 'barrel', [['power', 1, 'oiled']], { cost: 0 }, { el: 'oil' }),
+  C('spray', 'Sea Spray', 'power', 1, 'uncommon', 'wave', [['power', 1, 'spray']], { cost: 0 }, { el: 'water' }),
+  C('bladework', 'Bladework', 'power', 1, 'uncommon', 'parry', [['power', 1, 'bladework']], { cost: 0 }, { el: 'air' }),
   // cards that do not add up in a straight line: they count, choose, grow, gamble or feed on what happened before
   C('maelstrom', 'Maelstrom', 'attack', 0, 'rare', 'vortex', [['dmgAll', 6]], { fx: [['dmgAll', 8]] }, { el: 'storm', x: true }),
   C('fork', 'Fork in the Road', 'skill', 1, 'common', 'sign', [], { choose: [['Guard', [['block', 11]]], ['Scout', [['draw', 3]]]] }, { choose: [['Guard', [['block', 8]]], ['Scout', [['draw', 2]]]] }),
@@ -183,7 +191,12 @@ export const POWERS = {
   thorns: ['Thorns', 'When a foe hits you, it takes {n} damage.'],
   ember: ['Burning Aura', 'At the start of your turn, apply {n} Burn to every foe.'],
   vigil: ['Vigil', 'At the start of your turn, gain {n} Block.'],
-  kindle: ['Kindling', 'Your attacks apply {n} Burn.'],
+  kindle: ['Kindling', 'Your attacks apply {n} Burn with every hit.'],
+  envenom: ['Venom Coat', 'Your attacks apply {n} Poison with every hit.'],
+  frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
+  oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
+  spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
+  bladework: ['Bladework', 'Gain {n} Block with every hit you land.'],
   storm: ['Thunderhead', 'At the start of your turn, strike a random foe for {n} Storm damage.'],
   keep: ['Bedrock', 'At the end of your turn, keep your {n} costliest cards in hand.'],
   tailwind: ['Tailwind', 'Whenever a card is tossed from your hand, a random foe takes {n} damage.'],
@@ -261,6 +274,7 @@ export const ENCHANTS = {
   volatile: N('Volatile', '#ff5a4a', 3, 'Costs 0, and Exhausts.', (c) => costs(c, 1) && !c.exhaust && c.type !== 'power', () => ({ cost: 0, exhaust: true })),
   fickle: N('Fickle', '#c08aff', 3, 'Costs 0, 1 or 2, rolled anew each time it is drawn.', (c) => costs(c, 2) && !c.cheaper, () => ({ fickle: true })),
   sooty: N('Sooty', '#8a8a98', 3, 'Deals double damage, and leaves Soot in your discard pile.', (c) => c.type === 'attack' && hits(c), () => ({ sooty: true })),
+  splintered: N('Splintered', '#d0d8e8', 3, 'Strikes twice as often for half the damage: every hit counts for powers that answer hits.', (c) => !c.choose && !c.x && c.fx.some(([op, n]) => op === 'dmg' && n >= 4), (v) => ({ fx: v.fx.map(([op, n, x]) => (op === 'dmg' ? [op, Math.ceil(n / 2), (x || 1) * 2] : [op, n, x])) })),
   eager: N('Eager', '#ffe08a', 1, 'Plays itself, for free, when a battle begins.', (c) => plain(c) && !c.unplayable && c.id !== 'encore', () => ({ auto: true })),
   twinned: N('Twinned', '#7fd0ff', 1, 'The first time each battle, it takes effect twice.', (c) => c.type !== 'power' && plain(c), () => ({ twin: true })),
   mirrored: N('Mirrored', '#dff4ff', 1, 'Each play leaves a plain copy in your discard pile, for this battle.', (c) => c.type !== 'power' && !c.exhaust && plain(c), () => ({ mirror: true })),
@@ -289,7 +303,7 @@ export function cardText(card, calc) {
   if (card.choose) out.push('Choose one: ' + card.choose.map(([label, fx]) => `<b>${label}</b>: ${cardText({ ...card, fx, choose: null, exhaust: false, ramp: 0 }, calc)}`).join(' '));
   for (const [op, n, x] of card.fx) {
     if (op === 'dmg') out.push(`Deal ${hi(n, d(n))} damage${x > 1 ? ` ${x} times` : ''}.`);
-    else if (op === 'dmgAll') out.push(`Deal ${hi(n, d(n))} damage to ALL foes.`);
+    else if (op === 'dmgAll') out.push(`Deal ${hi(n, d(n))} damage to ALL foes${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'dmgBlock') out.push('Deal damage equal to your Block.');
     else if (op === 'dmgPerBurn') out.push(`Deal ${n}x the target's Burn as damage.`);
     else if (op === 'leechAll') out.push(`Deal ${hi(n, d(n))} damage to ALL foes. Heal what gets through.`);

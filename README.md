@@ -53,7 +53,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   road are met the same way: who they are, what hurts them, and a choice to fight or fall back to
   where you rode in from. `Enter` takes the first choice, `Esc` the way out.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened and Exposed. 111 cards, nearly all with an upgrade, and 29 relics. Every card has its own picture: a backdrop
+  Block, Might, Weakened and Exposed. 118 cards, nearly all with an upgrade, and 29 relics. Every card has its own picture: a backdrop
   painted for its element, its subject turned its own way, and a sheen across the rare ones.
 - **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
   touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
@@ -77,7 +77,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   every Storm card with a bolt.
 - **The fallen.** A slain foe leaves its bones on the field. Bone Burst spends them to hurt every
   foe for half the dead one's health; Last Rites spends them for Energy and cards.
-- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 27 of
+- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 28 of
   them. Some change numbers (Keen, Stout, Featherlight, Mounting). Some change when a card works
   (Eager plays itself as a battle begins, Dawnlit starts in your hand, Rooted and Brooding wait, Twinned
   works twice once a battle, Mirrored leaves copies, Windborne plays itself when tossed). Some change
@@ -85,6 +85,10 @@ Gloom King. A journey is about sixty days and ninety fights.
   element, so it leaves that mark, sets off those reactions and counts for your relics. Some cut both
   ways (Volatile, Sooty, Fickle). You get them at rune circles on the map, from every broken sigil, at
   the Keep's Scriptorium, in three of the houses, and already written on some of the cards you find.
+- **Many hits, and what answers a hit.** Flurry hits four times, Needle Rain hits every foe three
+  times, Hundred Cuts hits eight. Five powers answer every hit you land: Kindling (Burn), Venom Coat
+  (Poison), Frostbitten Steel (Chill), Oiled Blades (Oil) and Sea Spray (Wet), and Bladework gives
+  Block for each. Four hits set them off four times. The Splintered enchantment turns one hit into two.
 - **Cards that do not add up in a straight line.** Maelstrom spends all your Energy and strikes once
   for each. Fork in the Road, Two-Faced Coin and Prism Flask ask you to choose when you play them.
   Whetted Edge and Shield Drill grow every time they are played. Ash Tally counts your Exhaust pile,
