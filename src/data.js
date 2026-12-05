@@ -147,10 +147,10 @@ export function cardText(card, calc) {
     else if (op === 'block') out.push(`Gain ${hi(n, b(n))} Block.`);
     else if (op === 'burn') out.push(`Apply ${m('burn', n)} Burn.`);
     else if (op === 'burnAll') out.push(`Apply ${m('burn', n)} Burn to ALL foes.`);
-    else if (op === 'wet') out.push(`Apply <b>${n}</b> Wet.`);
-    else if (op === 'wetAll') out.push(`Apply <b>${n}</b> Wet to ALL foes.`);
-    else if (op === 'oil') out.push(`Apply <b>${n}</b> Oil.`);
-    else if (op === 'oilAll') out.push(`Apply <b>${n}</b> Oil to ALL foes.`);
+    else if (op === 'wet') out.push(`Apply ${m('wet', n)} Wet.`);
+    else if (op === 'wetAll') out.push(`Apply ${m('wet', n)} Wet to ALL foes.`);
+    else if (op === 'oil') out.push(`Apply ${m('oil', n)} Oil.`);
+    else if (op === 'oilAll') out.push(`Apply ${m('oil', n)} Oil to ALL foes.`);
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
     else if (op === 'freeze') out.push('Freeze the target.');
@@ -189,14 +189,77 @@ export const FOES = Object.fromEntries([
   F('mage', 'Dread Mage', [54, 60], 'mage', 3, [{ n: 'Hex', vuln: 2, weak: 1 }, { n: 'Bolt', atk: 13 }, { n: 'Dark Pact', strAll: 2, block: 8 }], [0, 1, 1, 2], { weak: 'storm' }),
   F('spiderling', 'Spiderling', [11, 14], 'spider', 1, [{ n: 'Nip', atk: 4 }, { n: 'Web', weak: 1 }], [0, 0, 1], { weak: 'fire' }),
   // sigil wardens
-  F('colossus', 'The Bone Colossus', [124, 124], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 5, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true, weak: 'frost' }),
-  F('broodmother', 'Mother of Webs', [112, 112], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 15, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire' }),
-  F('ashdrake', 'The Ashen Drake', [136, 136], 'ashdrake', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Inferno', atk: 19, burn: 3, el: 'fire' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'water', resist: 'fire' }),
+  F('colossus', 'The Bone Colossus', [140, 140], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 5, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true, weak: 'frost' }),
+  F('broodmother', 'Mother of Webs', [128, 128], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 15, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire' }),
+  F('ashdrake', 'The Ashen Drake', [152, 152], 'ashdrake', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Inferno', atk: 19, burn: 3, el: 'fire' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'water', resist: 'fire' }),
   // the end
-  F('king', 'The Gloom King', [300, 300], 'king', 5, [
+  F('king', 'The Gloom King', [360, 360], 'king', 5, [
     { n: 'Decree', str: 1, block: 16 }, { n: 'Royal Cleave', atk: 18 }, { n: 'Thousand Cuts', atk: 5, times: 4 },
-    { n: 'Snuff the Light', daze: 2, vuln: 2 }, { n: 'Eclipse', atk: 26 }], [0, 1, 2, 3, 1, 4], { fixedStart: true, boss: true, enrage: { at: 0.5, str: 2 } }),
+    { n: 'Snuff the Light', daze: 2, vuln: 2 }, { n: 'Eclipse', atk: 26 }], [0, 1, 2, 3, 1, 4], { fixedStart: true, boss: true, enrage: { at: 0.5, str: 3 } }),
 ].map((f) => [f.key, f]));
+
+// Rival heroes: heralds of the Gloom who ride the map as you do. In battle a herald draws its moves
+// like cards from a shuffled deck, carries relics it has gathered, and grows by level.
+export const HERALDS = {
+  ash: { name: 'Ash Herald', look: 'ash', weak: 'water', resist: 'fire', hp: 54, moves: [
+    { n: 'Cinder Lash', atk: 7, burn: 2, el: 'fire' }, { n: 'Smoke Veil', block: 10, weak: 1 }, { n: 'Stoke', str: 2, block: 4 }, { n: 'Pyre', atk: 13, el: 'fire' }, { n: 'Ember Rain', atk: 3, times: 3, el: 'fire' }] },
+  gale: { name: 'Storm Herald', look: 'gale', weak: 'frost', resist: 'storm', hp: 48, moves: [
+    { n: 'Jolt', atk: 8, el: 'storm' }, { n: 'Static Veil', block: 8, vuln: 1 }, { n: 'Gather Charge', str: 2, block: 5 }, { n: 'Thunderclap', atk: 15, el: 'storm' }, { n: 'Forked Bolt', atk: 5, times: 2, el: 'storm' }] },
+  hoar: { name: 'Frost Herald', look: 'hoar', weak: 'fire', resist: 'frost', hp: 60, moves: [
+    { n: 'Rime Edge', atk: 7, chill: 1, el: 'frost' }, { n: 'Ice Wall', block: 13 }, { n: 'Deep Cold', chill: 2, weak: 1 }, { n: 'Glacier', atk: 14, el: 'frost' }, { n: 'Hail', atk: 4, times: 3, el: 'frost' }] },
+};
+export const HERALD_RELICS = ['whetstone', 'tinshield', 'heartstone'];
+// The foe a herald is in battle, from what it is on the map: { cls, level, relics }.
+export function heraldDef(r) {
+  const h = HERALDS[r.cls], hp = h.hp + 18 * r.level;
+  return { key: 'herald', herald: true, elite: true, shuffle: true, tier: 3, name: `${h.name} (level ${r.level})`, model: 'hero', look: h.look, hp: [hp, hp], might: Math.floor(r.level / 2),
+    moves: h.moves, pattern: h.moves.map((_, i) => i), weak: h.weak, resist: h.resist, relics: r.relics };
+}
+
+// Levels. Each level lets the hero raise one of these.
+export const BOONS = {
+  atk: ['Attack', 'Your Attack cards deal 1 more damage.', 'sword'],
+  def: ['Defense', 'Whenever a card gives you Block, gain 1 more.', 'shield'],
+  lore: ['Lore', 'Every Burn, Wet, Oil and Chill you apply is 1 larger.', 'star'],
+  vigor: ['Vigor', 'Raise your max health by 7.', 'heart'],
+  stride: ['Stride', 'Move 2 farther each day.', 'boot'],
+};
+export const xpToNext = (level) => 40 + 20 * level;
+
+// What can be raised at the Keep, and what each building does once it stands.
+export const BUILDINGS = {
+  forge: { name: 'Forge', cost: 110, text: 'Temper a card here for 45 gold, as often as you can pay.' },
+  library: { name: 'Library', cost: 140, text: 'Each week, study one of three cards and keep it.' },
+  stables: { name: 'Stables', cost: 100, text: 'Move 4 farther each day.' },
+  exchange: { name: 'Exchange', cost: 90, text: 'Trade a card for one of three of the same rarity, 25 gold a time.' },
+};
+
+// Houses: small places with a choice inside. Each option is [label, effects, needs].
+// Effects are run by World.applyFx; the ones ending in "Pick" ask which card.
+export const EVENTS = [
+  { id: 'tinker', title: "The Tinker's Hut", text: 'Gears and half-mended blades cover every surface. The tinker squints at your pack.',
+    options: [['Pay 40 gold: upgrade two cards at random', [['gold', -40], ['upRandom', 2]], { gold: 40 }], ['Hold the bellows (lose 6 HP): upgrade a card you choose', [['hp', -6], ['upPick', 1]]]] },
+  { id: 'gambler', title: 'The Dice House', text: 'One table, one candle, one grinning stranger. "Even odds, warden. Double or dust."',
+    options: [['Wager 50 gold (half the time you win 110)', [['gamble', 50, 110]], { gold: 50 }], ['Wager your blood: lose 8 HP, or gain 12 max HP', [['gambleHp', 8, 12]]]] },
+  { id: 'brew', title: "The Herbwife's Cottage", text: 'A pot simmers, black and sweet-smelling. "It mends the body. The mind, less so."',
+    options: [['Drink deep: +9 max HP, and Soot settles in your deck', [['maxHp', 9], ['addCard', 'soot']]], ['Sip: heal 15 HP', [['hp', 15]]]] },
+  { id: 'shrine', title: 'The Roadside Chapel', text: 'A small chapel, its offering bowl still full. The lantern above the door is cold.',
+    options: [['Light the lantern and pray: heal 22 HP', [['hp', 22]]], ['Take the offerings: 80 gold, lose 9 HP to the curse', [['gold', 80], ['hp', -9]]]] },
+  { id: 'veteran', title: 'The Old Sergeant', text: 'A grey soldier sits sharpening a notched sword. "Show me what the Keep teaches these days."',
+    options: [['Spar with her: lose 10 HP, gain 30 experience', [['hp', -10], ['xp', 30]]], ['Share your rations (30 gold): she parts with a rare card', [['gold', -30], ['addRarity', 'rare']], { gold: 30 }]] },
+  { id: 'scholar', title: "The Hermit's Study", text: 'Scrolls to the rafters. "Bring me something dull and I will show you what it could have been."',
+    options: [['Hand over a card: it becomes one of a higher rarity', [['transformPick', 1]]], ['Copy a card from your deck (25 gold for ink)', [['gold', -25], ['dupPick', 1]], { gold: 25 }]] },
+  { id: 'smuggler', title: "The Smuggler's Cellar", text: 'Crates stamped with the Gloom King\'s seal. The smuggler shrugs. "Fell off a wagon."',
+    options: [['Buy an unmarked crate (75 gold): a relic', [['gold', -75], ['relic', 1]], { gold: 75 }], ['Rob him: 70 gold, but word reaches the heralds and each gains a level', [['gold', 70], ['rivalLevel', 1]]]] },
+  { id: 'bed', title: 'The Empty Inn', text: 'No innkeeper, no guests, one made bed and a fire laid ready.',
+    options: [['Sleep: heal half your health, and today is over', [['healHalf', 1], ['endMove', 1]]], ['Search the rooms: 35 gold', [['gold', 35]]]] },
+  { id: 'well', title: 'The Still Well', text: 'The water is black and perfectly calm. Something at the bottom gives off a pale light.',
+    options: [['Drop a card in (lose 5 HP to the cold): it is gone for good', [['hp', -5], ['removePick', 1]]], ['Reach for the light: lose 7 HP, gain 1 Lore', [['hp', -7], ['boon', 'lore']]]] },
+  { id: 'reliquary', title: 'The Reliquary Keeper', text: 'An old woman polishes empty shelves. "Leave me something worth keeping and I will teach you what I know."',
+    options: [['Hone yourself on her stories: lose 6 max HP, gain a level', [['maxHp', -6], ['xp', 'level']]], ['Buy her last trinket (90 gold): a relic', [['gold', -90], ['relic', 1]], { gold: 90 }], ['Sit a while: heal 10 HP', [['hp', 10]]]] },
+  { id: 'oilman', title: "The Lamp Oiler's Shed", text: 'Barrels stacked to the roof. "Wardens get it at cost. Mind the candle."',
+    options: [['Buy a flask (20 gold): add Oil Flask to your deck', [['gold', -20], ['addCard', 'oil']], { gold: 20 }], ['Help him roll barrels: lose the rest of today, gain 40 gold', [['endMove', 1], ['gold', 40]]]] },
+];
 
 // What a stack on the map can be made of, by tier.
 export const GROUPS = {
@@ -239,9 +302,9 @@ export const RARITY_WEIGHT = { common: 60, uncommon: 32, rare: 8 };
 
 // Offer `n` distinct reward cards.
 // `lean` is the hero's elements: their cards turn up more often, other elements less.
-export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean = null } = {}) {
+export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean = null, only = null } = {}) {
   const w = (c) => (RARITY_WEIGHT[c.rarity] + (c.rarity === 'rare' ? rareBoost : 0)) * (!lean || !c.el ? 1 : lean.includes(c.el) ? 2.2 : 0.45);
-  const all = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity]), rares = all.filter((c) => c.rarity === 'rare');
+  const all = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity] && (!only || c.rarity === only)), rares = all.filter((c) => c.rarity === 'rare');
   const out = [];
   while (out.length < n) {
     const pool = out.length < rare ? rares : all; // the first `rare` cards are guaranteed rare

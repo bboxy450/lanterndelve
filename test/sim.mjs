@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, RELICS, HEROES, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics } from '../src/data.js';
+import { CARDS, FOES, GROUPS, RELICS, HEROES, HERALDS, EVENTS, BOONS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -16,9 +16,9 @@ import * as World from '../src/world.js';
 const { W, H, KINDS, idx } = World;
 let checks = 0;
 const ok = (name, fn) => { fn(); checks++; console.log('  ok  ' + name); };
-const hero = (deck, relics = [], hp = 72) => ({ hp, maxHp: 72, relics, deck: deck.map((c) => (typeof c === 'string' ? { id: c } : c)) });
-const fightOf = (deck, foes, { seed = 1, relics = [], week = 0, draw } = {}) => {
-  const c = new Combat({ hero: hero(deck, relics), foes, rng: new Rng(seed), week });
+const hero = (deck, relics = [], hp = 72, stats = null) => ({ hp, maxHp: 72, relics, stats, deck: deck.map((c) => (typeof c === 'string' ? { id: c } : c)) });
+const fightOf = (deck, foes, { seed = 1, relics = [], week = 0, draw, stats } = {}) => {
+  const c = new Combat({ hero: hero(deck, relics, 72, stats), foes, rng: new Rng(seed), week });
   if (draw) { // put named cards in hand for a rule check
     c.draw.push(...c.hand); c.hand = [];
     for (const id of draw) { const i = c.draw.findIndex((x) => x.id === id); c.hand.push(...c.draw.splice(i, 1)); }
@@ -51,7 +51,7 @@ ok('every card, foe and relic has its model', () => {
   for (const c of Object.values(CARDS)) assert.ok(hasModel('i:' + c.art), `card art ${c.art}`);
   for (const r of Object.values(RELICS)) assert.ok(hasModel('i:' + r.art), `relic art ${r.art}`);
   for (const f of Object.values(FOES)) assert.ok(hasModel(f.model), `foe model ${f.model}`);
-  for (const k in KINDS) if (!['stack', 'lair'].includes(k)) assert.ok(hasModel(k), `map model ${k}`);
+  for (const k in KINDS) if (!['stack', 'lair', 'rival'].includes(k)) assert.ok(hasModel(k), `map model ${k}`);
 });
 ok('every card has rules text, and upgrades change something', () => {
   for (const c of Object.values(CARDS)) {
@@ -204,6 +204,35 @@ ok('signature relics change cards: Lantern, Storm Glass, Rime Aegis', () => {
   assert.equal(c.mod('block', v('slash')), 0, 'attacks are not skills');
 });
 
+console.log('levels and rivals in battle');
+ok('stats from levels change cards: Attack, Defense, Lore', () => {
+  const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });
+  const f = c.foes[0], hp = f.hp;
+  c.playCard(0, 0); assert.equal(f.hp, hp - 9, 'Slash 7 + 2 Attack');
+  c.playCard(0); assert.equal(c.player.block, 7, 'Ward 6 + 1 Defense');
+  c.playCard(0, 0); assert.equal(f.st.burn, 4, 'Burn 3 + 1 Lore'); assert.equal(f.hp, hp - 9 - 6, 'Flare is an attack too: 4 + 2');
+});
+ok('experience: 60 to reach level 2, then 80, and each level leaves a boon to choose', () => {
+  const run = World.newRun(3), h = run.hero;
+  assert.equal(xpToNext(1), 60);
+  World.gainXp(run, 59); assert.equal(h.level, 1); World.gainXp(run, 1); assert.equal(h.level, 2); assert.equal(h.pending, 1); assert.equal(h.xp, 0);
+  World.gainXp(run, 80 + 100); assert.equal(h.level, 4); assert.equal(h.pending, 3);
+  const choices = World.boonChoices(run); assert.equal(new Set(choices).size, 3); for (const k of choices) assert.ok(BOONS[k]);
+  const mp = World.moveMax(run), hpMax = h.maxHp;
+  World.applyBoon(run, 'stride'); World.applyBoon(run, 'vigor'); World.applyBoon(run, 'atk');
+  assert.equal(World.moveMax(run), mp + 2); assert.equal(h.maxHp, hpMax + 7); assert.equal(h.stats.atk, 1);
+});
+ok('a herald fights like a hero: health and Might by level, relics, moves drawn like cards', () => {
+  const def = heraldDef({ cls: 'ash', level: 3, relics: ['whetstone', 'tinshield', 'heartstone'] });
+  const c = new Combat({ hero: hero(STARTER_DECK), foes: [def], rng: new Rng(4), week: 5 });
+  const f = c.foes[0];
+  assert.equal(f.maxHp, HERALDS.ash.hp + 18 * 3 + 12, 'level and Heartstone, and no weekly growth on top'); assert.equal(f.st.str, 1 + 1); assert.equal(f.block, 9);
+  const seen = new Set();
+  for (let i = 0; i < 5 && !c.over; i++) { seen.add(f.intent.n); c.endTurn(); invariants(c); }
+  assert.equal(seen.size, 5, 'five turns show all five moves, once each');
+  c.freeze(f); assert.equal(f.st.frozen, 0, 'heralds only stagger');
+});
+
 console.log('combat invariants under random play');
 const allCards = Object.values(CARDS).filter((c) => c.rarity !== 'status').map((c) => c.id);
 ok('2000 random fights hold every invariant and end', () => {
@@ -214,7 +243,9 @@ ok('2000 random fights hold every invariant and end', () => {
     for (let i = r.int(14); i > 0; i--) deck.push({ id: r.pick(allCards), up: r.chance(0.4) });
     const relics = Object.keys(RELICS).filter(() => r.chance(0.2));
     const tier = r.pick(Object.keys(GROUPS));
-    const c = new Combat({ hero: hero(deck, relics), foes: r.pick(GROUPS[tier]), rng: r, week: r.int(5) });
+    const stats = { atk: r.int(4), def: r.int(4), lore: r.int(3) };
+    const foes = r.chance(0.15) ? [heraldDef({ cls: r.pick(Object.keys(HERALDS)), level: 1 + r.int(6), relics: Object.keys(RELICS).filter(() => r.chance(0.2)) })] : r.pick(GROUPS[tier]);
+    const c = new Combat({ hero: hero(deck, relics, 72, stats), foes, rng: r, week: r.int(5) });
     invariants(c);
     let turns = 0;
     while (!c.over) {
@@ -322,6 +353,62 @@ ok('a saved journey loads back identical, and A -> B -> A does not drift', () =>
   for (const cls in HEROES) { const r = World.newRun(9, cls); assert.equal(World.saveRun(World.loadRun(World.saveRun(r))), World.saveRun(r), cls); }
 });
 
+ok('heralds ride by the rules: on open ground, at most 9 tiles a day, never onto the hero, and they find him', () => {
+  let found = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const run = World.newRun(seed), rivals = run.world.objects.filter((o) => o.kind === 'rival' && !o.gone);
+    assert.equal(rivals.length, 2, `seed ${seed} has two heralds`);
+    let ambushed = false;
+    for (let d = 0; d < 30; d++) {
+      const before = rivals.map((r) => [r.x, r.y]);
+      World.endDay(run);
+      const t = World.rivalsTurn(run);
+      rivals.forEach((r, i) => {
+        if (r.gone) return;
+        assert.ok(World.passable(run.world.type[idx(r.x, r.y)]), 'on open ground'); assert.equal(run.world.occ[idx(r.x, r.y)], r.id, 'and owning its tile');
+        assert.ok(Math.abs(r.x - before[i][0]) + Math.abs(r.y - before[i][1]) <= 9, 'at most 9 tiles'); assert.ok(r.x !== run.hero.x || r.y !== run.hero.y, 'never on the hero');
+        if (before[i][0] !== r.x || before[i][1] !== r.y) assert.equal(run.world.occ[idx(before[i][0], before[i][1])], -1, 'its old tile is free again');
+      });
+      if (t.ambush) { ambushed = true; assert.ok(Math.max(Math.abs(t.ambush.x - run.hero.x), Math.abs(t.ambush.y - run.hero.y)) <= 1); }
+    }
+    assert.ok(rivals.every((r) => r.level >= 6), 'a level a week');
+    if (ambushed) found++;
+    assert.equal(World.saveRun(World.loadRun(World.saveRun(run))), World.saveRun(run), 'a journey with heralds on the move saves and loads');
+  }
+  assert.ok(found >= 8, `a hero who never moves is found on most maps (${found} of 12)`);
+});
+ok('heralds seize a mine you own, and it stops paying', () => {
+  const run = World.newRun(5), mine = run.world.objects.find((o) => o.kind === 'mine' && !o.gone);
+  mine.owned = true; mine.group = null;
+  for (let d = 0; d < 40 && mine.owned; d++) { World.endDay(run); World.rivalsTurn(run); }
+  assert.ok(!mine.owned && mine.seized);
+  const gold = run.hero.gold; World.endDay(run); assert.equal(run.hero.gold, gold);
+});
+ok('every house offers real choices and none of them can break the journey', () => {
+  assert.ok(EVENTS.length >= 10);
+  for (const e of EVENTS) {
+    assert.ok(e.options.length >= 2, `${e.id} is a choice`);
+    for (const [label, fx, need] of e.options) {
+      const run = World.newRun(7), h = run.hero; h.gold = 200; h.hp = 30;
+      const said = World.applyFx(run, fx);
+      assert.ok(label.length > 8 && Array.isArray(said));
+      assert.ok(h.hp >= 1 && h.hp <= h.maxHp && h.gold >= 0 && h.maxHp > 0, `${e.id}: ${label}`);
+      for (const c of h.deck) assert.ok(CARDS[c.id], `${e.id} added a real card`);
+      if (need) assert.ok(fx.some(([op, a]) => (op === 'gold' && -a === need.gold) || (op === 'gamble' && a === need.gold)), `${e.id}: the price shown is the price paid`);
+    }
+  }
+  const run = World.newRun(7), seen = new Set();
+  for (let i = 0; i < EVENTS.length; i++) seen.add(World.eventFor(run, EVENTS).id);
+  assert.equal(seen.size, EVENTS.length, 'no house repeats until every one has been met');
+});
+ok('the Keep can be built up: buildings cost gold once, Stables add movement', () => {
+  const run = World.newRun(3), h = run.hero, mp = World.moveMax(run);
+  h.gold = 50; assert.equal(World.build(run, 'stables'), false);
+  h.gold = 250; assert.equal(World.build(run, 'stables'), true); assert.equal(h.gold, 250 - BUILDINGS.stables.cost); assert.equal(World.moveMax(run), mp + 4);
+  assert.equal(World.build(run, 'stables'), false, 'only once');
+  const t = World.transformOf(run, { id: 'slash' }); assert.equal(CARDS[t.id].rarity, 'common');
+});
+
 // --- a whole journey, played by a simple bot ----------------------------------------------------------
 // It shares every rule with the game (world.js, combat.js); only the choices are its own.
 const tally = process.argv.includes('--runs') ? {} : null;
@@ -330,12 +417,14 @@ function journey(seed, log, cls = 'ember') {
   const power = () => Math.max(0, h.deck.length - 10) + h.deck.filter((c) => c.up).length * 1.5 + (h.relics.length - 1) * 2.5;
   const ready = (tier, slack) => h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier];
   const fight = (o) => {
-    const c = new Combat({ hero: h, foes: o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week });
+    const c = new Combat({ hero: h, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week });
     while (!c.over) botTurn(c);
     run.stats.fights++;
     if (tally) { const t = (tally[World.guardTier(o)] ||= { n: 0, lost: 0, died: 0, week: 0 }); t.n++; t.week += run.week; if (c.over === 'lose') t.died++; else t.lost += h.hp - c.player.hp; }
     if (c.over === 'lose') { h.hp = 0; return false; }
     h.hp = c.player.hp; World.afterWin(run, o);
+    World.gainXp(run, World.xpFor(o));
+    while (h.pending > 0) { World.applyBoon(run, ['atk', 'def', 'vigor'][h.level % 3]); h.pending--; }
     const tier = World.guardTier(o);
     o.group = null;
     if (o.kind === 'citadel') return true;
@@ -351,13 +440,15 @@ function journey(seed, log, cls = 'ember') {
     if (o.group && !fight(o)) return;
     const k = o.kind;
     if (k === 'stack') World.removeObject(run, o);
+    else if (k === 'rival') { gain(o.relics.find((id) => !h.relics.includes(id))); World.removeObject(run, o); }
+    else if (k === 'house') { const e = World.eventFor(run, EVENTS), opt = e.options.find(([, fx, need]) => (!need || h.gold >= need.gold) && !fx.some(([op]) => op.endsWith('Pick'))); if (opt) World.applyFx(run, opt[1]); o.used = true; }
     else if (k === 'lair') { h.sigils.push(o.key); World.removeObject(run, o); }
     else if (k === 'citadel') run.won = true;
     else if (k === 'chest') { if (h.deck.length < 16) h.deck.push(World.chestCards(run, o)[0]); else { h.maxHp += 4; h.hp += 4; } World.removeObject(run, o); }
     else if (k === 'camp') { if (h.hp < h.maxHp * 0.6) h.hp += World.campHeal(run); else upgrade(); o.used = true; }
     else if (k === 'forge') { upgrade(); o.used = true; }
     else if (k === 'purge') { const i = h.deck.findIndex((x) => x.id === 'slash' && !x.up); if (i >= 0) h.deck.splice(i, 1); o.used = true; }
-    else if (k === 'mine') o.owned = true;
+    else if (k === 'mine') { o.owned = true; o.seized = false; }
     else if (k === 'altar') { gain(rollRelics(run.rng, 2, h.relics)[0]); o.used = true; }
     else if (k === 'tower') { World.reveal(run, o.x, o.y, 10); o.used = true; }
     else if (k === 'keep') { if (run.keepRested !== run.week && h.hp < h.maxHp * 0.7) { h.hp = h.maxHp; run.keepRested = run.week; } if (run.mustered !== run.week) { upgrade(); run.mustered = run.week; } }
@@ -373,6 +464,7 @@ function journey(seed, log, cls = 'ember') {
     if (k === 'purge') return h.deck.some((x) => x.id === 'slash' && !x.up) && h.deck.length > 9;
     return true;
   };
+  const dawn = () => { World.endDay(run); const t = World.rivalsTurn(run); if (t.ambush && h.hp > 0) visit(t.ambush); };
   let slack = 0, idle = 0;
   for (let step = 0; step < 3000 && h.hp > 0 && !run.won && run.day < 150; step++) {
     const cm = World.costMap(run);
@@ -395,11 +487,11 @@ function journey(seed, log, cls = 'ember') {
         if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => World.inside(x + dx, y + dy) && !run.seen[idx(x + dx, y + dy)])) { bc = cm.dist[i]; best = World.pathTo(run, cm, x, y); }
       }
     }
-    if (!best) { World.endDay(run); if (++idle > 3) { slack++; idle = 0; } continue; } // rest, then dare more
+    if (!best) { dawn(); if (++idle > 3) { slack++; idle = 0; } continue; } // rest, then dare more
     idle = 0;
     // walk as far as today allows, exactly as travel() does
     const mp0 = h.mp, steps = best.steps.filter((s) => s.cost <= mp0 + 1e-6);
-    if (best.steps.length > 1 && steps.length < 2) { World.endDay(run); continue; }
+    if (best.steps.length > 1 && steps.length < 2) { dawn(); continue; }
     let stopped = null;
     for (let i = 1; i < steps.length; i++) {
       h.x = steps[i].x; h.y = steps[i].y; h.mp = mp0 - steps[i].cost; World.reveal(run);

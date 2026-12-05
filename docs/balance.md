@@ -64,9 +64,25 @@ it wins 30 of 90, in about 33 days and 33 fights.
   (health 80, 70 and 78; the Rime Aegis was cut from +2 to +1 Block after the Rimeguard won 16 of
   20). The bot does not plan combinations, so it undersells the Ember Warden and the Tidecaller.
 
+## Levels, heralds, the Keep and houses (after a fourth study, of event rooms)
+
+- Levels: 60 experience to level 2, 20 more for each level after; a journey reaches about level 6.
+  With levels the bot's wins rose from 30 of 90 to 54 of 60, so levelling was slowed, heralds start
+  at level 2 with 18 health a level, wardens gained 16 health and the King 60. It now wins 34 of 60.
+- Heralds are the opposing clock the map lacked: they deny treasure, take back income, and gain a
+  level a week whether or not you act. Beating one early is cheap; leaving it is not.
+- Houses follow the rules the study found: every option has a stated cost or stated odds, there is no
+  free way out, costs sit at 8 to 15 percent of health or about one shop card of gold, and free card
+  removal (always taken) is not offered. A house is not repeated until all eleven have been met.
+- The Keep's buildings are the gold sink the first study asked for: each costs about what two days of
+  mines bring in.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).
+- Heralds do not fight the hero's mines' guards, visit houses, or fight each other, and a beaten
+  herald is not replaced.
+- Houses are not gated by how far the journey has come.
 - Merchants never restock, and all sixteen gold piles are alike.
 - A week-long movement boost, or anything else that makes the day of the week matter.
 - No person has played a journey to the end. The bot is cautious and never shops properly.
@@ -88,6 +104,12 @@ Elements:
 - https://gamerant.com/genshin-impact-elemental-reactions-guide/
 - https://www.theloadout.com/genshin-impact/tcg-elemental-reactions
 - https://www.ludo.guide/guide/into-the-breach/game-mechanics
+
+Event rooms:
+- https://slaythespire.wiki.gg/wiki/Events and https://slaythespire.wiki.gg/wiki/Unknown_Location
+- https://megacrit.com/news/2025-6-12-neowsletter-issue-11/
+- https://www.pcgamesn.com/slay-the-spire-2/events-redesign
+- https://mikehopley.github.io/ftl-event-safety
 
 Adventure maps:
 - https://heroes.thelazy.net/index.php/ (movement, terrain, treasure chest, resource, wandering monster, experience, scouting, creature growth pages)

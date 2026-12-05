@@ -33,6 +33,18 @@ Gloom King.
   lightning: Conduct. Chill what is Wet: Frozen, and then Shatter it. Fire on water makes Steam,
   water on fire Scalds. Foes are weak to some elements and shrug off others, and the elements you
   wield wash over you too. The book in the top bar lists every reaction.
+- **Levels.** Fights give experience. Each level you raise one of Attack, Defense, Lore (larger
+  marks), Vigor or Stride, from three offered.
+- **Rival heroes.** Two heralds of the Gloom ride the map as you do. They take loose treasure, plunder
+  relic altars, seize your mines, grow a level every week, and from the second week they hunt you.
+  In battle a herald draws its moves like cards and carries the relics it has gathered; beat one and
+  a relic it carried is yours.
+- **A Keep worth building.** Rest and muster weekly, trade with the quartermaster, and raise a Forge
+  (upgrades for gold), a Library (a card a week), Stables (more movement) and an Exchange (trade a
+  card for one of three).
+- **Strange houses.** Eleven small places with a short scene and a choice inside, each option with a
+  stated price or risk: health for an upgrade, a wager at even odds, a relic that makes the heralds
+  stronger. No house repeats until you have met them all.
 - **Three heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm) and the
   Rimeguard (Frost and Water). Each has a deck of their own, finds cards of their elements more
   often, and carries a signature relic that changes those cards.
@@ -79,7 +91,7 @@ node test/e2e.mjs https://bboxy450.github.io/lanternmarch/   # the same browser 
 ```
 
 `test/sim.mjs` needs only Node 22 or newer. It checks the content tables, the card rules one by one,
-every element reaction, the three heroes' relics, the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
+every element reaction, the three heroes' relics, levels, the heralds' rules on the map and in battle, every house, the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
 checks can fail), 300 generated maps, movement, days, healing and the late-game drain, saving, and
 whole journeys played by a simple bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
 `/Applications`.
@@ -91,9 +103,9 @@ Everything is plain JavaScript modules and one stylesheet. Read it, change it, r
 | Path | Contents |
 | --- | --- |
 | `index.html`, `style.css` | The page and all its styling |
-| `src/data.js` | Every card, foe, foe group, relic, element, reaction and hero, as data |
+| `src/data.js` | Every card, foe, relic, element, reaction, hero, herald, boon, building and house, as data |
 | `src/combat.js` | The battle rules. No DOM: state in, events out |
-| `src/world.js` | The adventure map: generation, movement, days, rewards, saving. No DOM |
+| `src/world.js` | The adventure map: generation, movement, days, levels, the heralds' turn, houses, saving. No DOM |
 | `src/gfx.js` | The renderer and the pixel-art post-processing |
 | `src/models.js` | Every model, as lists of boxes |
 | `src/worldview.js` | Draws the map |
@@ -114,7 +126,7 @@ model in `src/models.js`, and put it in a group in `GROUPS`.
 
 - Tested in desktop Chrome. Touch input uses the same pointer events but has not been tried on a
   phone, and small screens are only roughly laid out.
-- Balance was tuned against a simple bot (it wins about a third of its journeys, and plays the
+- Balance was tuned against a simple bot (it wins a little over half its journeys, and plays the
   elements badly) and from reading how the
   genre's best games pace damage, healing and rewards. No person has finished a full journey yet.
 - No formal (TLA+) model of the battle state machine yet; the invariants are checked by random play

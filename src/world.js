@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { GROUPS, HEROES, rollCards } from './data.js';
+import { GROUPS, HEROES, HERALDS, HERALD_RELICS, BOONS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 40, H = 30;
@@ -30,6 +30,8 @@ export const KINDS = {
   altar: { name: 'Relic Altar', block: true, tip: 'A relic rests here.' },
   merchant: { name: 'Wandering Merchant', block: true, tip: 'Cards and relics for gold.' },
   tower: { name: 'Watchtower', block: true, tip: 'Climb it to see far.' },
+  house: { name: 'Strange House', block: true, tip: 'Someone, or something, is home.' },
+  rival: { name: 'Herald', block: true, zoc: true, tip: 'A rival hero of the Gloom. It rides, gathers and hunts as you do.' },
 };
 
 function dijkstra(cost, sx, sy) {
@@ -57,7 +59,7 @@ export function genWorld(seed) {
   for (let k = 0; ; k++) {
     const w = roll(seed, (seed + k * 7919) >>> 0);
     const n = (kind) => w.objects.filter((o) => !o.gone && o.kind === kind).length;
-    if (k >= 40 || (!w.broken && n('stack') >= 12 && n('camp') >= 3 && n('altar') >= 3 && n('mine') >= 2 && n('merchant') >= 1)) return w;
+    if (k >= 40 || (!w.broken && n('stack') >= 12 && n('camp') >= 3 && n('altar') >= 3 && n('mine') >= 2 && n('merchant') >= 1 && n('rival') === 2 && n('house') >= 5 && n('tower') >= 2)) return w;
   }
 }
 
@@ -156,16 +158,18 @@ function roll(seed, rolled) {
       placed++;
     }
   };
+  scatter('rival', 2, { gap: 4, minDist: far * 0.5, make: (o) => { o.cls = rng.pick(Object.keys(HERALDS)); o.level = 2; o.relics = []; o.loot = 0; o.group = ['herald']; o.tier = 4; } });
   scatter('camp', 6, { gap: 4, minDist: 8 });
-  scatter('stack', 8, { gap: 3, minDist: 7, make: (o) => { o.group = group(o.tier); } });
   scatter('mine', 3, { gap: 4, guardChance: 1, minDist: 8 });
   scatter('altar', 4, { gap: 4, guardChance: 1, minDist: 10 });
-  scatter('merchant', 2, { gap: 5, minDist: 12 });
-  scatter('forge', 4, { gap: 4, minDist: 6 });
-  scatter('purge', 3, { gap: 4, minDist: 6 });
-  scatter('tower', 3, { gap: 5, minDist: 6 });
+  scatter('merchant', 2, { gap: 4, minDist: 12 });
+  scatter('house', 6, { gap: 3, minDist: 5 });
+  scatter('tower', 3, { gap: 4, minDist: 6 });
+  scatter('stack', 6, { gap: 3, minDist: 7, make: (o) => { o.group = group(o.tier); } });
+  scatter('forge', 4, { gap: 3, minDist: 6 });
+  scatter('purge', 3, { gap: 3, minDist: 6 });
   scatter('chest', 10, { gap: 3, guardChance: 0.5, guardFrom: 2, minDist: 4 }); // near home they are free; farther out, half are guarded and richer
-  scatter('gold', 16, { gap: 2, minDist: 2 });
+  scatter('gold', 14, { gap: 2, minDist: 2 });
 
   // Blocking things may have cut tiles off. Drop anything the hero can no longer reach.
   ({ dist } = dijkstra(walk, world.start.x, world.start.y));
@@ -191,15 +195,15 @@ export function newRun(seed, cls = 'ember') {
   const world = genWorld(seed), who = HEROES[cls];
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, deck: who.deck.map((id) => ({ id, up: false })) },
-    seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, shop: null,
+    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, level: 1, xp: 0, pending: 0, stats: { atk: 0, def: 0, lore: 0, stride: 0 }, deck: who.deck.map((id) => ({ id, up: false })) },
+    seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, studied: -1, built: [], seenEvents: [], shop: null,
   };
   run.hero.mp = moveMax(run);
   reveal(run);
   return run;
 }
 
-export const moveMax = (run) => 18 + (run.hero.relics.includes('boots') ? 5 : 0);
+export const moveMax = (run) => 18 + (run.hero.relics.includes('boots') ? 5 : 0) + 2 * run.hero.stats.stride + (run.built.includes('stables') ? 4 : 0);
 export const sightOf = (run) => 6 + (run.hero.relics.includes('spyglass') ? 3 : 0);
 
 export function reveal(run, cx = run.hero.x, cy = run.hero.y, r = sightOf(run)) {
@@ -277,13 +281,112 @@ export function removeObject(run, o) {
   for (const [x, y] of footprint(o)) if (inside(x, y) && run.world.occ[idx(x, y)] === o.id) run.world.occ[idx(x, y)] = -1;
 }
 
+// --- experience, levels, the Keep, houses ---------------------------------------------------------
+export const xpFor = (o) => (o.kind === 'rival' ? 30 + 10 * o.level : o.kind === 'lair' ? 60 : o.kind === 'citadel' ? 0 : [0, 10, 18, 28][o.tier] || 10);
+// Add experience. Each level gained leaves one boon to choose (hero.pending).
+export function gainXp(run, n) {
+  const h = run.hero;
+  h.xp += n;
+  while (h.xp >= xpToNext(h.level)) { h.xp -= xpToNext(h.level); h.level++; h.pending++; }
+}
+export const boonChoices = (run) => run.rng.shuffle(Object.keys(BOONS)).slice(0, 3);
+export function applyBoon(run, key) {
+  const h = run.hero;
+  if (key === 'vigor') { h.maxHp += 7; h.hp += 7; } else h.stats[key]++;
+  if (key === 'stride') h.mp += 2;
+}
+export function build(run, key) {
+  const b = BUILDINGS[key];
+  if (!b || run.built.includes(key) || run.hero.gold < b.cost) return false;
+  run.hero.gold -= b.cost; run.built.push(key);
+  if (key === 'stables') run.hero.mp += 4;
+  return true;
+}
+const randomCard = (run, ok) => { const pool = Object.values(CARDS).filter(ok); return { id: run.rng.pick(pool).id, up: false }; };
+const RARER = { starter: 'common', common: 'uncommon', uncommon: 'rare', rare: 'rare' };
+// A card of the next rarity up, leaning toward the hero's elements.
+export const transformOf = (run, card) => rollCards(run.rng, 1, { lean: lean(run), only: RARER[CARDS[card.id].rarity] })[0];
+// Run a house's effects on the journey. Returns what happened, for the player to read.
+export function applyFx(run, fx) {
+  const h = run.hero, said = [];
+  for (const [op, a, b] of fx) {
+    if (op === 'gold') { h.gold = Math.max(0, h.gold + a); said.push(`${a > 0 ? '+' : ''}${a} gold`); }
+    else if (op === 'hp') { const was = h.hp; h.hp = Math.max(1, Math.min(h.maxHp, h.hp + a)); if (h.hp !== was) said.push(`${h.hp > was ? '+' : ''}${h.hp - was} HP`); }
+    else if (op === 'maxHp') { h.maxHp += a; h.hp = Math.max(1, Math.min(h.maxHp, h.hp + Math.max(0, a))); said.push(`${a > 0 ? '+' : ''}${a} max HP`); }
+    else if (op === 'healHalf') { const was = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.ceil(h.maxHp / 2)); said.push(`+${h.hp - was} HP`); }
+    else if (op === 'xp') { const n = a === 'level' ? xpToNext(h.level) - h.xp : a; gainXp(run, n); said.push(a === 'level' ? 'you gain a level' : `+${n} experience`); }
+    else if (op === 'boon') { applyBoon(run, a); said.push(`+1 ${BOONS[a][0]}`); }
+    else if (op === 'endMove') { h.mp = 0; said.push('the day is spent'); }
+    else if (op === 'addCard') { h.deck.push({ id: a, up: false }); said.push(`${CARDS[a].name} joins your deck`); }
+    else if (op === 'addRarity') { const c = rollCards(run.rng, 1, { lean: lean(run), only: a })[0]; h.deck.push(c); said.push(`${CARDS[c.id].name} joins your deck`); }
+    else if (op === 'upRandom') { const list = run.rng.shuffle(h.deck.filter((c) => !c.up && CARDS[c.id].up)).slice(0, a); for (const c of list) c.up = true; said.push(list.length ? `${list.map((c) => CARDS[c.id].name).join(' and ')} upgraded` : 'nothing left to upgrade'); }
+    else if (op === 'relic') { const id = rollRelics(run.rng, 1, h.relics)[0]; if (id) { h.relics.push(id); if (id === 'heartstone') { h.maxHp += 12; h.hp += 12; } said.push('relic:' + id); } }
+    else if (op === 'gamble') { h.gold -= a; if (run.rng.chance(0.5)) { h.gold += b; said.push(`you win ${b} gold`); } else said.push(`you lose ${a} gold`); }
+    else if (op === 'gambleHp') { if (run.rng.chance(0.5)) { h.maxHp += b; h.hp += b; said.push(`+${b} max HP`); } else { h.hp = Math.max(1, h.hp - a); said.push(`-${a} HP`); } }
+    else if (op === 'rivalLevel') { for (const o of run.world.objects) if (o.kind === 'rival' && !o.gone) o.level += a; said.push('the heralds grow stronger'); }
+    else if (!op.endsWith('Pick')) throw new Error('unknown house effect ' + op);
+  }
+  return said;
+}
+// Which house event a visit gets: not one seen before on this journey, while any remain.
+export function eventFor(run, events) {
+  const fresh = events.filter((e) => !run.seenEvents.includes(e.id));
+  const e = run.rng.pick(fresh.length ? fresh : events);
+  run.seenEvents.push(e.id);
+  return e;
+}
+
+// --- rival heroes on the map ------------------------------------------------------------------------
+function moveObject(run, o, x, y) {
+  const occ = run.world.occ;
+  if (occ[idx(o.x, o.y)] === o.id) occ[idx(o.x, o.y)] = -1;
+  o.x = x; o.y = y; occ[idx(x, y)] = o.id;
+}
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+const RIVAL_MOVE = 9;
+// Every dawn each herald takes its turn: it rides toward what it wants most (you, once the first week
+// is out; otherwise your mines, loose treasure and relic altars), takes what it reaches, and stops
+// beside you if it can. Returns { news: [text], ambush: herald or null, moved: [heralds] }.
+export function rivalsTurn(run) {
+  const { type, occ, objects } = run.world, h = run.hero, out = { news: [], ambush: null, moved: [] };
+  for (const r of objects) {
+    if (r.kind !== 'rival' || r.gone) continue;
+    const open = (x, y) => (inside(x, y) && passable(type[idx(x, y)]) && (occ[idx(x, y)] < 0 || occ[idx(x, y)] === r.id) && !(x === h.x && y === h.y) ? 1 : Infinity);
+    const { dist, prev } = dijkstra(open, r.x, r.y);
+    const beside = (o) => { let best = -1, bd = Infinity; for (const [dx, dy] of DIRS) { const i = inside(o.x + dx, o.y + dy) ? idx(o.x + dx, o.y + dy) : -1; if (i >= 0 && dist[i] < bd) { bd = dist[i]; best = i; } } return [best, bd]; };
+    let goal = -1, gd = Infinity, target = null;
+    const want = (o, tile, d, bias) => { if (tile >= 0 && d + bias < gd) { gd = d + bias; goal = tile; target = o; } };
+    if (run.week >= 1 || cheb(r, h) <= 6) { const [t, d] = beside(h); want(h, t, d, run.week >= 1 ? -8 : 0); }
+    for (const o of objects) {
+      if (o.gone) continue;
+      if (o.kind === 'mine' && o.owned) { const [t, d] = beside(o); want(o, t, d, -3); }
+      else if (o.kind === 'altar' && !o.used && !o.group) { const [t, d] = beside(o); want(o, t, d, 2); }
+      else if (o.kind === 'gold' || (o.kind === 'chest' && !o.group)) want(o, idx(o.x, o.y), dist[idx(o.x, o.y)], 4);
+    }
+    if (goal < 0) continue;
+    const path = [];
+    for (let i = goal; i >= 0; i = prev[i]) path.push(i);
+    path.reverse();
+    const stop = path[Math.min(path.length - 1, RIVAL_MOVE)];
+    if (stop !== idx(r.x, r.y)) { moveObject(run, r, stop % W, (stop / W) | 0); out.moved.push(r); }
+    const name = HERALDS[r.cls].name;
+    if (stop === goal && target !== h) {
+      if (target.kind === 'mine') { target.owned = false; target.seized = true; out.news.push(`The ${name} has seized one of your mines.`); }
+      else if (target.kind === 'altar') { target.used = true; const id = HERALD_RELICS.find((x) => !r.relics.includes(x)); if (id) r.relics.push(id); out.news.push(`The ${name} has plundered a relic altar.`); out.moved.push(target); }
+      else { removeObject(run, target); out.moved.push(target); if (++r.loot % 2 === 0) { r.level++; out.news.push(`The ${name} grows stronger on plunder.`); } }
+    }
+    if (cheb(r, h) <= 1 && !out.ambush) out.ambush = r;
+  }
+  return out;
+}
+
 export function endDay(run) {
   run.day++;
   const income = run.world.objects.reduce((s, o) => s + (o.kind === 'mine' && o.owned ? mineIncome(o) : 0), 0);
   run.hero.gold += income;
   run.hero.mp = moveMax(run);
   let newWeek = false;
-  if ((run.day - 1) % 7 === 0) { run.week++; newWeek = true; run.shop = null; }
+  if ((run.day - 1) % 7 === 0) { run.week++; newWeek = true; run.shop = null; for (const o of run.world.objects) if (o.kind === 'rival' && !o.gone) o.level++; }
   // Time does not heal: fights and fires do. And the Gloom does not wait: from the seventh week it gnaws.
   const drained = run.week >= GLOOM_WEEK ? Math.min(3, run.hero.hp - 1) : 0;
   run.hero.hp -= drained;
@@ -309,23 +412,24 @@ export function afterWin(run, o) {
   h.hp = Math.min(h.maxHp, h.hp + (o.kind === 'lair' ? Math.ceil(h.maxHp / 2) : 2) + (h.relics.includes('kit') ? 5 : 0));
   return h.hp - before;
 }
-export const guardTier = (o) => (o.kind === 'lair' ? 4 : o.kind === 'citadel' ? 5 : o.tier);
+export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o.kind === 'citadel' ? 5 : o.tier);
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 3, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, shop: run.shop,
-    seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, gone, group, used, owned, shop }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, shop: shop ?? null })) });
+  return JSON.stringify({ v: 4, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
+    seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, kind, x, y, gone, group, used, owned, seized, shop, level, relics, loot }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, seized: !!seized, shop: shop ?? null, ...(kind === 'rival' ? { x, y, level, relics, loot } : {}) })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
-  if (d.v !== 3) throw new Error('unknown save version');
+  if (d.v !== 4) throw new Error('unknown save version');
   const run = newRun(d.seed, d.hero.cls);
-  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.shop = d.shop;
+  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.studied = d.studied; run.built = d.built; run.seenEvents = d.seenEvents; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;
   for (const s of d.objects) {
     const o = run.world.objects[s.id];
     if (s.gone && !o.gone) removeObject(run, o);
-    o.group = s.group ?? null; o.used = s.used; o.owned = s.owned; o.shop = s.shop;
+    o.group = s.group ?? null; o.used = s.used; o.owned = s.owned; o.seized = s.seized; o.shop = s.shop;
+    if (o.kind === 'rival') { o.level = s.level; o.relics = s.relics; o.loot = s.loot; if (!o.gone && (o.x !== s.x || o.y !== s.y)) moveObject(run, o, s.x, s.y); }
   }
   return run;
 }

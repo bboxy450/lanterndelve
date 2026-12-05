@@ -7,7 +7,7 @@
 import { THREE, gfx, shared, renderScene, litMaterial } from './gfx.js';
 import { Vox, vox, model, mats } from './models.js';
 import { T, W, H, KINDS, idx, inside, footprint } from './world.js';
-import { FOES } from './data.js';
+import { FOES, HERALDS } from './data.js';
 import { hash2, fbm, clamp, lerp } from './util.js';
 
 const S = 4; // terrain cells per tile edge
@@ -202,7 +202,11 @@ export class WorldView {
     const foeModel = (key, s) => { const m = model(FOES[key].model); m.scale.setScalar(s); return m; };
     const leader = (group) => group.reduce((a, b) => (FOES[b].tier > FOES[a].tier ? b : a));
 
-    if (kind === 'stack' || kind === 'lair') {
+    if (kind === 'rival') { // a herald rides as you do, on a dark horse, with a red ring so it cannot be missed
+      const m = model('rider', HERALDS[o.cls].look); m.scale.setScalar(0.8); g.add(m); entry.parts.foe = m;
+      const ring = model('ring', 0xff3a4a); ring.position.y = 0.05; ring.scale.setScalar(1.1); g.add(ring); entry.parts.ring = ring;
+      lamp(0, 1, 0, { ash: 0xff5a2a, gale: 0xc9a0ff, hoar: 0x9fe8ff }[o.cls], 5);
+    } else if (kind === 'stack' || kind === 'lair') {
       const key = leader(o.group), elite = kind === 'lair';
       if (elite) { g.add(model('dais', SIGIL[o.key])); lamp(0, 1, -0.2, SIGIL[o.key], 5); }
       const m = foeModel(key, elite ? 0.85 : 0.72); m.position.y = elite ? 0.11 : 0; g.add(m); entry.parts.foe = m;
@@ -220,6 +224,7 @@ export class WorldView {
       if (kind === 'altar') lamp(0, 0.9, 0.1, 0xffd060, 5);
       if (kind === 'merchant') lamp(0.5, 0.8, 0.4, 0xffb45a, 5);
       if (kind === 'tower') lamp(0, 1.3, 0, 0xff8a30, 4);
+      if (kind === 'house' && !o.used) lamp(0.1, 0.5, 0.4, 0xc9a0ff, 4);
       if (kind === 'mine') lamp(-0.2, 0.5, 0.4, 0xffb45a, 3);
       if (o.group && kind !== 'citadel') { // a guard stands in front
         const m = foeModel(leader(o.group), 0.5); m.position.set(0.42, 0, 0.42); g.add(m); entry.parts.guard = m;

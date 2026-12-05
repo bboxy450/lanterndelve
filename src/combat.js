@@ -31,12 +31,20 @@ export class Combat {
     this.energy = 0;
     this.relics = hero.relics || [];
     this.mods = this.relics.flatMap((id) => RELICS[id]?.mods || []);
+    // the hero's stats from levelling: Attack adds to attack cards, Defense to all Block, Lore to every mark
+    const stats = hero.stats || {};
+    if (stats.atk) this.mods.push({ type: 'attack', dmg: stats.atk });
+    if (stats.def) this.mods.push({ all: true, block: stats.def });
+    this.lore = stats.lore || 0;
     this.player = { who: 'player', hp: hero.hp, maxHp: hero.maxHp, block: 0, st: newStatus(), pw: {} };
-    this.foes = foes.map((key, i) => {
-      const f = FOES[key];
-      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (1 + 0.1 * week));
-      const foe = { who: i, key, name: f.name, model: f.model, hp, maxHp: hp, block: 0, st: newStatus(), alive: true, step: f.fixedStart ? 0 : rng.int(f.pattern.length), enraged: false };
-      foe.st.str = this.has('crown') ? 1 : 0;
+    // a foe is named by its key in FOES, or given whole (rival heroes are built per fight: heraldDef)
+    this.foes = foes.map((entry, i) => {
+      const f = typeof entry === 'string' ? FOES[entry] : entry;
+      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (f.herald ? 1 : 1 + 0.1 * week)) + (f.relics?.includes('heartstone') ? 12 : 0);
+      const foe = { who: i, key: f.key, def: f, name: f.name, model: f.model, hp, maxHp: hp, block: 0, st: newStatus(), alive: true, step: f.fixedStart ? 0 : rng.int(f.pattern.length), enraged: false };
+      if (f.shuffle) foe.order = rng.shuffle([...f.pattern]); // a rival hero draws its moves like cards
+      foe.st.str = (this.has('crown') ? 1 : 0) + (f.might || 0) + (f.relics?.includes('whetstone') ? 1 : 0);
+      if (f.relics?.includes('tinshield')) foe.block = 9;
       foe.intent = this.moveOf(foe);
       return foe;
     });
@@ -54,7 +62,7 @@ export class Combat {
   }
 
   has(relic) { return this.relics.includes(relic); }
-  moveOf(foe) { const f = FOES[foe.key]; return f.moves[f.pattern[foe.step % f.pattern.length]]; }
+  moveOf(foe) { const order = foe.order || foe.def.pattern; return foe.def.moves[order[foe.step % order.length]]; }
   living() { return this.foes.filter((f) => f.alive); }
   up(unit) { return unit === this.player ? unit.hp > 0 : unit.alive; }
   emit(e) { this.ev.push(e); }
@@ -63,7 +71,8 @@ export class Combat {
   // What the hero's relics add to a card, by its element or type: mod('dmg', card), mod('block', card)...
   mod(kind, v) {
     let n = 0;
-    for (const m of this.mods) if (m[kind] && ((m.el && m.el === v.el) || (m.type && m.type === v.type))) n += m[kind];
+    for (const m of this.mods) if (m[kind] && (m.all || (m.el && m.el === v.el) || (m.type && m.type === v.type))) n += m[kind];
+    if (this.lore && v.type !== 'power' && (kind === 'burn' || kind === 'wet' || kind === 'oil' || kind === 'chill')) n += this.lore;
     return n;
   }
 
@@ -98,7 +107,7 @@ export class Combat {
     if (unit === this.player) {
       if (unit.hp <= 0) { this.over = 'lose'; this.emit({ t: 'lose' }); }
     } else {
-      const def = FOES[unit.key];
+      const def = unit.def;
       if (unit.hp <= 0) {
         unit.alive = false; unit.block = 0;
         this.emit({ t: 'die', who: unit.who });
@@ -146,7 +155,7 @@ export class Combat {
 
   // Ice stops a common foe for a turn. Wardens, the King and the hero only stagger.
   freeze(u) {
-    const def = u.key ? FOES[u.key] : null;
+    const def = u.def || null;
     if (!this.up(u)) return;
     if (!def || def.elite || def.boss || u.thawing) { this.emit({ t: 'react', who: u.who, kind: 'stagger' }); this.addStatus(u, 'weak', def && u.thawing ? 1 : 2); return; }
     this.emit({ t: 'react', who: u.who, kind: 'freeze' });
@@ -156,7 +165,7 @@ export class Combat {
   // Leave an element's mark (Burn, Wet, Oil, Chill) on a unit, reacting with what is already there.
   addMark(u, key, n) {
     if (!this.up(u) || n <= 0 || this.over) return;
-    const el = MARK_EL[key], def = u.key ? FOES[u.key] : null;
+    const el = MARK_EL[key], def = u.def || null;
     if (def && def.resist === el) { this.emit({ t: 'react', who: u.who, kind: 'immune' }); return; }
     if (this.touch(u, el)) return;
     this.addStatus(u, key, n);
@@ -168,7 +177,7 @@ export class Combat {
   previewDamage(v, base, foe) {
     let d = attackDamage(base + this.mod('dmg', v), this.player, foe);
     if (!foe) return d;
-    const def = FOES[foe.key];
+    const def = foe.def;
     if (v.el && def.weak === v.el) d *= 1.5;
     if (v.el && def.resist === v.el) d *= 0.5;
     if (v.el === 'storm' && foe.st.wet) d *= 2;
@@ -263,10 +272,10 @@ export class Combat {
       else if (op === 'burn') this.addMark(foe, 'burn', n + this.mod('burn', v));
       else if (op === 'burnAll') for (const f of this.living()) this.addMark(f, 'burn', n + this.mod('burn', v));
       else if (op === 'doubleBurn') { if (foe.st.burn) this.addStatus(foe, 'burn', foe.st.burn); }
-      else if (op === 'wet') this.addMark(foe, 'wet', n);
-      else if (op === 'wetAll') for (const f of this.living()) this.addMark(f, 'wet', n);
-      else if (op === 'oil') this.addMark(foe, 'oil', n);
-      else if (op === 'oilAll') for (const f of this.living()) this.addMark(f, 'oil', n);
+      else if (op === 'wet') this.addMark(foe, 'wet', n + this.mod('wet', v));
+      else if (op === 'wetAll') for (const f of this.living()) this.addMark(f, 'wet', n + this.mod('wet', v));
+      else if (op === 'oil') this.addMark(foe, 'oil', n + this.mod('oil', v));
+      else if (op === 'oilAll') for (const f of this.living()) this.addMark(f, 'oil', n + this.mod('oil', v));
       else if (op === 'chill') this.addMark(foe, 'chill', n + this.mod('chill', v));
       else if (op === 'chillAll') for (const f of this.living()) this.addMark(f, 'chill', n + this.mod('chill', v));
       else if (op === 'freeze') this.freeze(foe);

@@ -99,12 +99,18 @@ const HERO_LOOK = {
   ember: { tunic: P.tunic, dark: P.tunicD, cloak: P.cloak, hood: P.hood, light: P.flameY, flag: P.blue },
   tide: { tunic: 0x1f8f8a, dark: 0x176b68, cloak: 0x145a66, hood: 0x23a09a, light: 0x7fe8ff, flag: 0x23a09a },
   rime: { tunic: 0xb8c8dc, dark: 0x8498b4, cloak: 0x35558a, hood: 0xdde8f4, light: 0xbff2ff, flag: 0xdde8f4 },
+  // the heralds of the Gloom wear the same gear, turned dark
+  ash: { gear: 'ember', tunic: 0x5a1f1a, dark: 0x3a1512, cloak: 0x1c1418, hood: 0x2a1c20, light: 0xff5a2a, flag: 0x8a2a20, skin: 0x9aa0a8, horse: 0x2a2630 },
+  gale: { gear: 'tide', tunic: 0x3a2a5a, dark: 0x281c40, cloak: 0x161224, hood: 0x44306a, light: 0xc9a0ff, flag: 0x6a4a9a, skin: 0x9aa0a8, horse: 0x2a2630 },
+  hoar: { gear: 'rime', tunic: 0x4a5a6a, dark: 0x34404e, cloak: 0x141c28, hood: 0x6a7c90, light: 0x9fe8ff, flag: 0x5a7088, skin: 0x9aa0a8, horse: 0x2a2630 },
 };
 def('hero', (v, kind = 'ember') => {
-  const c = HERO_LOOK[kind] || HERO_LOOK.ember;
+  const c = HERO_LOOK[kind] || HERO_LOOK.ember, skin = c.skin || P.skin;
+  kind = c.gear || kind;
   v.sym(1.6, 0, 0, 2.2, 3, 3, P.boot).b(0, 3, 0, 6, 5, 4, c.tunic).b(0, 3, 0, 6.4, 1.2, 4.4, P.belt).b(0, 4, 2.1, 1.4, 1.4, 0.4, P.gold);
-  v.b(0, 1.5, -2.5, 7, 8, 1, c.cloak).sym(4, 4, 0, 2, 4, 2.4, c.dark).sym(4, 3, 0, 2, 1, 2, P.skin);
-  v.b(0, 8, 0, 6, 5, 5, P.skin).sym(1.4, 10, 2.5, 1, 1.2, 0.3, P.dark).b(0, 9.4, 2.5, 6, 0.8, 0.3, 0xc8946c);
+  v.b(0, 1.5, -2.5, 7, 8, 1, c.cloak).sym(4, 4, 0, 2, 4, 2.4, c.dark).sym(4, 3, 0, 2, 1, 2, skin);
+  v.b(0, 8, 0, 6, 5, 5, skin);
+  if (c.skin) v.sym(1.4, 10, 2.5, 1, 1.2, 0.3, c.light, 5); else v.sym(1.4, 10, 2.5, 1, 1.2, 0.3, P.dark).b(0, 9.4, 2.5, 6, 0.8, 0.3, 0xc8946c);
   if (kind === 'tide') { // wide hat, orb staff, a book
     v.b(0, 12.6, 0, 10, 1, 10, c.dark).b(0, 13.6, 0, 6, 2.4, 6, c.hood).b(0, 16, -0.4, 3.6, 2.2, 3.6, c.hood).b(0, 18.2, -1, 1.8, 1.8, 1.8, c.dark);
     v.b(-5.4, 0, 0.6, 1, 17, 1, P.woodD).b(-5.4, 17, 0.6, 3, 3, 3, c.light, 5).b(-5.4, 16.2, 0.6, 3.6, 0.8, 3.6, P.iron).b(5.2, 3.6, 1.8, 1.4, 3.4, 2.6, 0x7a4a9a).b(5.9, 4.4, 1.8, 0.3, 1.8, 1.6, P.gold);
@@ -119,12 +125,13 @@ def('hero', (v, kind = 'ember') => {
 });
 
 def('rider', (v, kind = 'ember') => {
-  const c = HERO_LOOK[kind] || HERO_LOOK.ember, h = 0xddd8cc, hd = 0xa8a294;
+  const c = HERO_LOOK[kind] || HERO_LOOK.ember, h = c.horse || 0xddd8cc, hd = c.horse ? 0x18161c : 0xa8a294;
+  kind = c.gear || kind;
   v.b(0, 5, 0, 5, 5, 11, h).b(0, 8.5, 5, 3, 5.5, 3, h).b(0, 12, 7, 3, 3, 5, h).b(0, 12, 9.6, 2.4, 1.6, 0.6, hd).sym(1, 15, 5.4, 0.8, 1.6, 0.8, hd);
   for (const x of [-1.7, 1.7]) for (const z of [-4, 4]) v.b(x, 0, z, 1.6, 5, 1.6, hd);
   v.b(0, 9.5, 3.4, 1.2, 5, 1.2, P.dark).b(0, 4, -6.2, 1.4, 6, 1.4, P.dark).b(0, 10, 0, 5.6, 1, 5, P.roofR);
   v.b(0, 11, 0, 5, 5, 4, c.tunic).sym(3.2, 12, 0.5, 1.6, 3.6, 2, c.dark).sym(2.8, 7, 0.5, 1.4, 4, 2, P.boot);
-  v.b(0, 16, 0, 5, 4, 5, P.skin).b(0, 19.2, -0.3, kind === 'tide' ? 8 : 6, kind === 'tide' ? 1.2 : 2.2, kind === 'tide' ? 8 : 6, c.hood).b(0, 16, -2.6, 6, 4, 1, c.hood).b(0, 9, -2.6, 6, 7, 1, c.cloak).sym(1.2, 17.6, 2.5, 0.9, 1, 0.3, P.dark);
+  v.b(0, 16, 0, 5, 4, 5, c.skin || P.skin).b(0, 19.2, -0.3, kind === 'tide' ? 8 : 6, kind === 'tide' ? 1.2 : 2.2, kind === 'tide' ? 8 : 6, c.hood).b(0, 16, -2.6, 6, 4, 1, c.hood).b(0, 9, -2.6, 6, 7, 1, c.cloak).sym(1.2, 17.6, 2.5, 0.9, 1, 0.3, P.dark);
   if (kind === 'tide') v.b(0, 20.4, -0.3, 4, 2.6, 4, c.hood);
   v.b(3.8, 11, 1.4, 1, 13, 1, P.wood).b(3.8, 24, 1.4, 3, 0.6, 3, P.iron).b(3.8, 20.6, 1.4, 3, 0.6, 3, P.iron).b(3.8, 21.2, 1.4, 1.8, 2.8, 1.8, c.light, 6);
   v.b(-3.6, 11, -1, 0.9, 16, 0.9, P.wood).b(-3.6, 21, -3.8, 0.6, 5, 5, c.flag).b(-3.6, 23, -6.6, 0.6, 3, 1.4, c.flag);
@@ -323,6 +330,13 @@ def('tower', (v) => {
   v.b(0, 6, 3.4, 7, 1, 0.8, P.wood).b(0, 6, -3.4, 7, 1, 0.8, P.wood).b(3.4, 10, 0, 0.8, 1, 7, P.wood).b(-3.4, 10, 0, 0.8, 1, 7, P.wood);
   v.b(0, 15, 0, 10.4, 1.2, 10.4, P.woodL).b(0, 16.2, 5, 10.4, 1.6, 0.6, P.wood).b(0, 16.2, -5, 10.4, 1.6, 0.6, P.wood).sym(5, 16.2, 0, 0.6, 1.6, 10.4, P.wood);
   v.b(0, 20.4, 0, 12, 1.4, 12, P.roofR).b(0, 21.8, 0, 8, 1.6, 8, P.roofR).b(0, 23.4, 0, 4, 1.6, 4, 0x7a2c26).b(0, 16.2, 0, 2, 2.2, 2, P.flame, 4.5);
+});
+def('house', (v) => {
+  v.b(0, 0, -1, 11, 7, 9, P.woodL).b(0, 7, -1, 12.4, 1.6, 10.4, P.roofR).b(0, 8.6, -1, 9.4, 1.8, 10.4, P.roofR).b(0, 10.4, -1, 6, 1.6, 10.4, 0x7a2c26).b(0, 12, -1, 2.4, 1.2, 10.4, 0x7a2c26);
+  v.b(-2.4, 0, 3.6, 2.6, 4.6, 0.4, P.woodD).b(2.6, 2.6, 3.6, 2.4, 2.4, 0.4, P.warm, 3.4).b(3.4, 10, -3, 2, 5, 2, P.stoneD).b(3.4, 15, -3, 1, 1, 1, 0xb0b0c0, 1.2);
+  // a signpost with a glowing question mark
+  v.b(-6.6, 0, 5, 0.9, 9, 0.9, P.woodD).b(-6.6, 5, 5.4, 4.4, 5.4, 0.6, P.woodD);
+  for (const [x, y] of [[-1, 4], [0, 4.8], [1, 4], [1, 3], [0, 2.2], [0, 0.4]]) v.b(-6.6 + x * 0.9, 5.4 + y * 0.9, 5.8, 0.9, 0.9, 0.3, 0xc9a0ff, 4);
 });
 def('ring', (v, c = 0xffe08a) => { for (let i = 0; i < 12; i++) v.b(Math.cos(i * 0.5236) * 6.4, 0, Math.sin(i * 0.5236) * 6.4, 1.6, 0.5, 1.6, c, 2.4); });
 

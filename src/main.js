@@ -7,8 +7,8 @@
 import { initGfx, gfx } from './gfx.js';
 import { WorldView } from './worldview.js';
 import { Battle } from './battle.js';
-import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, KINDS, T, W, H, idx } from './world.js';
-import { CARDS, RELICS, FOES, CARD_PRICE, rollCards, rollRelics, cardView } from './data.js';
+import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, boonChoices, applyBoon, build, applyFx, eventFor, transformOf, rivalsTurn, KINDS, T, W, H, idx } from './world.js';
+import { CARDS, RELICS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
 import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
@@ -53,6 +53,7 @@ function startRun(seed, loaded = null, cls = 'ember') {
 
 function hud() {
   const r = G.run, h = r.hero;
+  $('#level').innerHTML = `${icon('star', '#c08aff', 3)}<span>Lv ${h.level}</span><div class="xpbar"><i style="width:${Math.min(100, h.xp / xpToNext(h.level) * 100)}%"></i></div>`;
   $('#hp').innerHTML = `${icon('heart', '#ff5a4a', 3)}<span>${h.hp}/${h.maxHp}</span>`;
   $('#gold').innerHTML = `${icon('coin', '#f2c14a', 3)}<span>${h.gold}</span>`;
   $('#day').innerHTML = `${icon('sun', '#ffd98a', 3)}<span>Day ${r.day}</span><small>week ${r.week + 1}</small>`;
@@ -76,7 +77,7 @@ function fight(o, title) {
       if (!r.stats.fights) toast('Drag a card onto a foe. Foes show what they will do next.');
       $('#mapbar').classList.add('hidden'); $('#hint').classList.add('hidden');
       G.battle = new Battle({
-        hero: r.hero, foes: o.group, arena, week: r.week, seed: (r.seed ^ (o.id * 7919) ^ (r.day * 104729)) >>> 0, title,
+        hero: r.hero, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, arena, week: r.week, seed: (r.seed ^ (o.id * 7919) ^ (r.day * 104729)) >>> 0, title,
         onEnd: (result, info) => {
           r.stats.fights++;
           fade(() => {
@@ -119,9 +120,47 @@ function gameOver(won) {
   modal({
     title: won ? 'The Gloom lifts' : 'Your lantern goes dark',
     text: won ? 'The Gloom King is broken and the vale sees a dawn again.' : 'The vale stays in shadow. Another warden will take up the lantern.',
-    build(p) { p.appendChild(el('div', 'stats', `<span>Days marched</span><b>${r.day}</b><span>Battles fought</span><b>${r.stats.fights}</b><span>Sigils broken</span><b>${h.sigils.length}/3</b><span>Cards in deck</span><b>${h.deck.length}</b><span>Gold gathered</span><b>${r.stats.gold}</b><span>Map seed</span><b>${r.seed}</b>`)); },
+    build(p) { p.appendChild(el('div', 'stats', `<span>Hero</span><b>${HEROES[h.cls].name}, level ${h.level}</b><span>Days marched</span><b>${r.day}</b><span>Battles fought</span><b>${r.stats.fights}</b><span>Sigils broken</span><b>${h.sigils.length}/3</b><span>Cards in deck</span><b>${h.deck.length}</b><span>Gold gathered</span><b>${r.stats.gold}</b><span>Map seed</span><b>${r.seed}</b>`)); },
     buttons: [{ label: 'New Journey', value: 1 }],
   }).then(() => location.reload());
+}
+
+// Every level gained is a choice of one of three boons.
+async function levelUps() {
+  const r = G.run, h = r.hero;
+  while (h.pending > 0) {
+    sfx.win();
+    const keys = boonChoices(r);
+    const key = await modal({ title: `Level ${h.level - h.pending + 1}`, text: 'The road has taught you something. What do you take from it?',
+      build(p, close) { const row = el('div', 'row'); for (const k of keys) { const [name, text, art] = BOONS[k], w = el('div', 'panel relicpick', `<div style="margin:6px 0 2px">${icon(art, '#f2c14a', 7)}</div><h4>${name}${h.stats[k] ? ' ' + (h.stats[k] + 1) : ''}</h4><div>${text}</div>`); w.onclick = () => close(k); row.appendChild(w); } p.appendChild(row); } });
+    applyBoon(r, key); h.pending--; hud();
+  }
+}
+
+function heroSheet() {
+  const r = G.run, h = r.hero, s = h.stats, who = HEROES[h.cls];
+  return modal({ title: `${who.name}, level ${h.level}`, text: `${h.xp} of ${xpToNext(h.level)} experience to the next level. Fights give experience; so do some houses.`,
+    build(p) { p.appendChild(el('div', 'sheet', [['Attack', s.atk, BOONS.atk[1]], ['Defense', s.def, BOONS.def[1]], ['Lore', s.lore, BOONS.lore[1]], ['Stride', s.stride, BOONS.stride[1]], ['Health', `${h.hp}/${h.maxHp}`, 'Fall to zero and the journey ends.'], ['Keep', r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare', 'What you have built at home.']].map(([n, v, t]) => `<b>${n} ${v}</b><span>${t}</span>`).join(''))); },
+    buttons: [{ label: 'Close', cls: 'stone' }] });
+}
+
+// A house: a short scene and a choice. Every option costs or risks something.
+async function house(o) {
+  const r = G.run, h = r.hero, e = eventFor(r, EVENTS);
+  const fx = await modal({ title: e.title, text: e.text,
+    build(p, close) { const col = el('div', 'row col'); for (const [label, effects, need] of e.options) { const b = el('button', 'btn stone', label); b.disabled = !!need && h.gold < need.gold; b.onclick = () => close(effects); col.appendChild(b); } p.appendChild(col); } });
+  const said = [];
+  for (const one of fx) {
+    const op = one[0];
+    if (op === 'upPick') { if (await upgradeOne(e.title, false)) said.push('a card is upgraded'); }
+    else if (op === 'removePick') { const i = await pickCard({ title: e.title, text: 'Which card?', cards: h.deck, skip: null, grid: true }); said.push(`${cardView(h.deck.splice(i, 1)[0]).name} is gone`); }
+    else if (op === 'dupPick') { const i = await pickCard({ title: e.title, text: 'Which card is copied?', cards: h.deck, skip: null, grid: true }); h.deck.push({ ...h.deck[i] }); said.push(`a second ${cardView(h.deck[i]).name}`); }
+    else if (op === 'transformPick') { const i = await pickCard({ title: e.title, text: 'Which card do you hand over?', cards: h.deck, skip: null, grid: true }); const was = cardView(h.deck[i]).name; h.deck[i] = transformOf(r, h.deck[i]); said.push(`${was} becomes ${cardView(h.deck[i]).name}`); }
+    else for (const line of applyFx(r, [one])) { if (line.startsWith('relic:')) { toast(`Relic: ${RELICS[line.slice(6)].name}`); sfx.buff(); } else said.push(line); }
+  }
+  if (said.length) toast(said.join(' · '));
+  sfx.coin(); o.used = true; hud();
+  await levelUps();
 }
 
 // Fight whatever guards `o`. Resolves true if the way is clear.
@@ -131,7 +170,11 @@ async function clearGuard(o, title) {
   const result = await fight(o, title);
   if (result !== 'win') { gameOver(false); return false; }
   o.group = null;
-  if (o.kind !== 'citadel') await spoils(tier, { relic: o.kind === 'lair' });
+  if (o.kind !== 'citadel') {
+    const xp = xpFor(o); gainXp(G.run, xp); toast(`+${xp} experience`); hud();
+    await spoils(tier, { relic: o.kind === 'lair' });
+    await levelUps();
+  }
   return true;
 }
 
@@ -143,6 +186,14 @@ async function interact(o) {
   const refresh = () => v.refreshObject(o);
   if (o.used) { toast('Nothing more to find here.'); return done(); }
 
+  if (k === 'rival') {
+    const name = HERALDS[o.cls].name, loot = o.relics.filter((id) => !h.relics.includes(id));
+    if (!(await clearGuard(o, name))) return;
+    if (loot.length) await gainRelic(await pickRelic({ title: `Spoils of the ${name}`, text: 'It carried what it plundered. Take one.', relics: loot }));
+    toast(`The ${name} is unhorsed for good.`);
+    removeObject(r, o); refresh(); return done();
+  }
+  if (k === 'house') { await house(o); refresh(); return done(); }
   if (k === 'stack' || k === 'lair') {
     const lead = FOES[o.group.reduce((a, b) => (FOES[b].tier > FOES[a].tier ? b : a))].name;
     if (!(await clearGuard(o, k === 'lair' ? lead : ''))) return;
@@ -183,7 +234,7 @@ async function interact(o) {
     const i = await pickCard({ title: 'Still Pool', text: 'Let one card sink beneath the water, for good.', cards: h.deck, skip: 'Leave', grid: true });
     if (i >= 0) { const [c] = h.deck.splice(i, 1); o.used = true; sfx.debuff(); toast(`${cardView(c).name} removed.`); refresh(); }
   } else if (k === 'mine') {
-    if (!o.owned) { o.owned = true; sfx.coin(); toast(`Mine claimed: +${mineIncome(o)} gold each day.`); refresh(); } else toast('Your miners are hard at work.');
+    if (!o.owned) { o.owned = true; o.seized = false; sfx.coin(); toast(`Mine claimed: +${mineIncome(o)} gold each day.`); refresh(); } else toast('Your miners are hard at work.');
   } else if (k === 'altar') {
     await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, h.relics) }));
     o.used = true; refresh();
@@ -197,7 +248,7 @@ async function interact(o) {
       const rested = r.keepRested === r.week;
       const a = await modal({ title: "Wardens' Keep", text: 'Home. The hearth is warm and the quartermaster is awake.', buttons: [
         { label: rested ? 'Rested this week' : 'Rest (heal fully)', value: 'rest', disabled: rested || h.hp >= h.maxHp }, { label: r.mustered === r.week ? 'Mustered this week' : 'Weekly muster', value: 'muster', disabled: r.mustered === r.week },
-        { label: 'Quartermaster', cls: 'stone', value: 'shop' }, { label: 'Leave', cls: 'stone', value: 0 }] });
+        { label: 'Quartermaster', cls: 'stone', value: 'shop' }, { label: 'Buildings', cls: 'stone', value: 'works' }, { label: 'Leave', cls: 'stone', value: 0 }] });
       if (a === 'rest') { h.hp = h.maxHp; r.keepRested = r.week; sfx.heal(); hud(); }
       else if (a === 'muster') {
         const m = await modal({ title: 'Weekly muster', text: 'Once a week the Keep can spare you one thing.', buttons: [{ label: 'Train: upgrade a card', value: 'up' }, { label: 'Drill: remove a card', value: 'cut' }, { label: 'Feast: +4 max HP', value: 'hp' }, { label: 'Later', cls: 'stone', value: 0 }] });
@@ -207,16 +258,50 @@ async function interact(o) {
         else if (m === 'cut') { const j = await pickCard({ title: 'Weekly muster', text: 'Choose a card to leave behind.', cards: h.deck, skip: 'Cancel', grid: true }); if (j >= 0) { h.deck.splice(j, 1); took = true; } }
         if (took) r.mustered = r.week;
         hud();
-      } else if (a === 'shop') { r.shop ||= makeShop(0.9, 1); await shop(r.shop, 'Quartermaster', 'New stock arrives every week.'); } else break;
+      } else if (a === 'shop') { r.shop ||= makeShop(0.9, 1); await shop(r.shop, 'Quartermaster', 'New stock arrives every week.'); }
+      else if (a === 'works') await works();
+      else break;
     }
   }
   done();
 }
 
+// The Keep's buildings: raise them with gold, then use what they offer.
+async function works() {
+  const r = G.run, h = r.hero;
+  for (;;) {
+    const a = await modal({ title: 'Buildings', text: `What the Keep can become. You have ${icon('coin', '#f2c14a', 2)} <b>${h.gold}</b>.`,
+      build(p, close) {
+        const g = el('div', 'build');
+        for (const [key, b] of Object.entries(BUILDINGS)) {
+          const has = r.built.includes(key);
+          g.insertAdjacentHTML('beforeend', `<div><h4>${b.name}${has ? '' : ` · ${b.cost} gold`}</h4><span>${b.text}</span></div>`);
+          const use = { forge: ['Temper (45)', h.gold < 45], library: [r.studied === r.week ? 'Studied this week' : 'Study', r.studied === r.week], exchange: ['Trade (25)', h.gold < 25], stables: ['Standing', true] }[key];
+          const btn = el('button', 'btn ' + (has ? 'stone' : ''), has ? use[0] : 'Build'); btn.disabled = has ? use[1] : h.gold < b.cost;
+          btn.onclick = () => close([has ? 'use' : 'build', key]); g.appendChild(btn);
+        }
+        p.appendChild(g);
+      }, buttons: [{ label: 'Back', cls: 'stone', value: null }] });
+    if (!a) return;
+    const [what, key] = a;
+    if (what === 'build') { if (build(r, key)) { sfx.buff(); toast(`${BUILDINGS[key].name} built.`); } }
+    else if (key === 'forge') { if (await upgradeOne('Forge')) { h.gold -= 45; sfx.coin(); } }
+    else if (key === 'library') {
+      const cards = rollCards(r.rng, 3, { lean: lean(r), rareBoost: 20 }), i = await pickCard({ title: 'Library', text: 'A week of reading. Keep one.', cards, skip: 'Not now' });
+      if (i >= 0) { h.deck.push(cards[i]); r.studied = r.week; }
+    } else if (key === 'exchange') {
+      const i = await pickCard({ title: 'Exchange', text: 'Which card do you trade away?', cards: h.deck, skip: 'Cancel', grid: true });
+      if (i >= 0) { const cards = rollCards(r.rng, 3, { lean: lean(r), only: CARDS[h.deck[i].id].rarity === 'starter' ? 'common' : CARDS[h.deck[i].id].rarity }), j = await pickCard({ title: 'Exchange', text: 'Take one in its place.', cards, skip: null }); h.deck[i] = cards[j]; h.gold -= 25; sfx.coin(); }
+    }
+    hud();
+  }
+}
+
 // Pick one card of the deck and upgrade it. Resolves true if one was upgraded.
-async function upgradeOne(title) {
+async function upgradeOne(title, canLeave = true) {
   const h = G.run.hero, list = h.deck.filter((c) => !c.up && CARDS[c.id].up);
-  const i = await pickCard({ title, text: 'Choose a card to upgrade.', cards: list.map((c) => ({ ...c, up: true })), skip: 'Leave', grid: true });
+  if (!list.length) { toast('Every card is already upgraded.'); return false; }
+  const i = await pickCard({ title, text: 'Choose a card to upgrade.', cards: list.map((c) => ({ ...c, up: true })), skip: canLeave ? 'Leave' : null, grid: true });
   if (i < 0) return false;
   list[i].up = true; sfx.buff(); toast(`${cardView(list[i]).name} forged.`);
   return true;
@@ -300,13 +385,20 @@ function nextDay() {
   sfx.day(); gfx.fade = 0.25;
   toast(`Day ${r.day}${res.income ? ` · +${res.income} gold from mines` : ''}${res.drained ? ` · the Gloom takes ${res.drained} HP` : ''}`);
   if (res.newWeek) toast(r.week >= GLOOM_WEEK ? `Week ${r.week + 1}: the Gloom gnaws at you each dawn. End this.` : `Week ${r.week + 1}: the Gloom deepens and foes grow hardier. The Keep musters anew.`);
+  // the heralds take their turn at dawn
+  const t = rivalsTurn(r);
+  for (const o of new Set(t.moved)) G.view.refreshObject(o);
+  for (const line of t.news) toast(line);
   G.cm = costMap(r); hud(); save();
+  if (t.ambush) { toast(`The ${HERALDS[t.ambush.cls].name} falls upon you!`); interact(t.ambush); }
 }
 
 // --- map input ---------------------------------------------------------------------------------------
 function describe(o) {
   const k = KINDS[o.kind];
   let name = k.name, tip = k.tip, extra = '';
+  if (o.kind === 'rival') { name = HERALDS[o.cls].name; extra = `<div class="threat" style="color:#ff5a4a">Level ${o.level}${o.relics.length ? ` · carries ${o.relics.length} relic${o.relics.length > 1 ? 's' : ''}` : ''}</div>`; return `<h4>${name}</h4>${tip}${extra}`; }
+  if (o.kind === 'mine' && o.seized) extra += '<div class="threat" style="color:#ff5a4a">Seized by a herald. Ride back to reclaim it.</div>';
   if (o.kind === 'stack' || o.kind === 'lair') {
     const counts = {}; for (const f of o.group) counts[FOES[f].name] = (counts[FOES[f].name] || 0) + 1;
     name = o.kind === 'lair' ? FOES[o.key].name : Object.entries(counts).map(([n, c]) => (c > 1 ? `${c} ${n}s` : n)).join(' + ');
@@ -373,11 +465,12 @@ addEventListener('blur', () => keys.clear());
 $('#endday').onclick = () => { sfx.click(); nextDay(); };
 $('#center').onclick = () => { sfx.click(); G.view.follow = true; };
 $('#deck').onclick = () => { sfx.click(); showDeck('Your deck', G.run.hero.deck); };
+$('#level').onclick = () => { sfx.click(); heroSheet(); };
 $('#sound').onclick = () => { unlockAudio(); setMuted(!audio.muted); hud(); };
 $('#continue').onclick = () => { unlockAudio(); sfx.click(); const run = savedRun(); fade(() => startRun(0, run)); };
 $('#newgame').onclick = async () => { unlockAudio(); sfx.click(); const cls = await pickHero(); if (!cls) return; const s = +params.get('seed') || (Math.random() * 1e9) | 0; fade(() => startRun(s, null, cls)); };
 $('#codex').onclick = () => { sfx.click(); showCodex(); };
-const tips = { hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'] };
+const tips = { level: ['Level', 'Fights give experience. Each level lets you raise Attack, Defense, Lore, Vigor or Stride. Click for your hero.'], hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'] };
 for (const id in tips) { const e = $('#' + id); e.addEventListener('pointermove', (ev) => showTip(`<h4>${tips[id][0]}</h4>${tips[id][1]}`, ev.clientX, ev.clientY)); e.addEventListener('pointerleave', () => showTip(null)); }
 
 // --- main loop ---------------------------------------------------------------------------------------
@@ -400,6 +493,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+G.interact = (o) => interact(o); // test hook: visit a map object directly
 // Test hook (tools/e2e.mjs): play the current battle with the first playable card until it ends.
 G.autoBattle = async () => {
   const tick = () => new Promise((r) => setTimeout(r, 30));
@@ -420,6 +514,7 @@ document.fonts.ready.then(() => {
   if (params.has('battle')) { // straight into a fight, for screenshots and tests
     startRun(+params.get('seed') || 3, null, params.get('hero') || 'ember');
     const o = { id: 1, kind: params.get('arena') || 'stack', tier: 2, group: params.get('battle').split(','), x: 0, y: 0 };
+    if (params.get('herald')) Object.assign(o, { kind: 'rival', cls: params.get('herald'), level: +params.get('level') || 3, relics: ['tinshield'], tier: 4 });
     G.run.hero.relics.push(...(params.get('relics') || '').split(',').filter(Boolean));
     if (params.get('deck')) G.run.hero.deck = params.get('deck').split(',').map((id) => ({ id, up: false }));
     clearGuard(o, '').then((won) => { if (won) toast('Test battle won.'); });

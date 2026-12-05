@@ -8,7 +8,7 @@
 import { THREE, gfx, shared, noFog, renderScene, litMaterial } from './gfx.js';
 import { Vox, vox, model } from './models.js';
 import { Combat } from './combat.js';
-import { FOES, HEROES, ELEMENTS, cardView, cardText, STATUS, POWERS } from './data.js';
+import { HEROES, ELEMENTS, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
 import { Rng, hash2, clamp } from './util.js';
@@ -135,17 +135,17 @@ export class Battle {
     this.focus = new THREE.Vector3(1, 0.9, 0.4);
 
     const c = this.combat;
-    const mk = (who, name, x, z, scale, dir) => {
-      const g = model(name, who === 'player' ? hero.cls : undefined); g.scale.setScalar(scale); g.rotation.y = dir * (Math.PI / 2 - 0.6);
+    const mk = (who, name, x, z, scale, dir, look) => {
+      const g = model(name, look); g.scale.setScalar(scale); g.rotation.y = dir * (Math.PI / 2 - 0.6);
       g.position.set(x, 0.05, z); scene.add(g);
       const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
       const ice = new THREE.Mesh(iceGeo, iceMat); ice.visible = false; scene.add(ice);
       ice.scale.set(Math.max(size.x, size.z) * 0.86 + 0.3, size.y + 0.25, Math.max(size.x, size.z) * 0.7 + 0.3); ice.position.set(x, 0.05 + ice.scale.y / 2, z);
       return { who, g, ice, home: new THREE.Vector3(x, 0.05, z), scale, dir, height: box.max.y - 0.05, lunge: 0, hop: 0, shake: 0, flash: 0, dying: 0, gone: false, float: ['bat', 'wraith'].includes(name), ph: x * 1.3 };
     };
-    this.units = { player: mk('player', 'hero', -3.9, 0.6, 2.0, 1) };
+    this.units = { player: mk('player', 'hero', -3.9, 0.6, 2.0, 1, hero.cls) };
     const spots = SPOTS[c.foes.length];
-    c.foes.forEach((f, i) => { this.units[i] = mk(i, f.model, spots[i][0], spots[i][1], SIZE[FOES[f.key].tier], -1); });
+    c.foes.forEach((f, i) => { this.units[i] = mk(i, f.model, spots[i][0], spots[i][1], f.def.herald ? 2.0 : SIZE[f.def.tier], -1, f.def.look); });
   }
 
   placeCamera() {
@@ -227,7 +227,7 @@ export class Battle {
         tipOn(s, () => `<h4>${info[0]}</h4>${info[1].replace('{n}', `<b>${n}</b>`)}`); sts.appendChild(s);
       };
       for (const key of ['str', 'weak', 'vuln', 'burn', 'wet', 'oil', 'chill', 'frozen']) add(key, d.st[key], STATUS[key]);
-      const def = u.who === 'player' ? null : FOES[c.foes[u.who].key];
+      const def = u.who === 'player' ? null : c.foes[u.who].def;
       for (const [aff, sign, word] of [['weak', '+', 'takes 50% more'], ['resist', '-', 'takes half and shrugs off the mark of']]) if (def && def[aff]) {
         const E = ELEMENTS[def[aff]], chip = el('div', 'st aff', icon(E.icon, E.color, 2) + `<small style="color:${E.color}">${sign === '+' ? 'x1.5' : 'x0.5'}</small>`);
         tipOn(chip, () => `<h4>${aff === 'weak' ? 'Weak to' : 'Resists'} ${E.name}</h4>It ${word} ${E.name}.`); sts.appendChild(chip);
