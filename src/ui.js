@@ -70,7 +70,7 @@ export function cardEl(inst, calc) {
   const v = cardView(inst);
   const e = el('div', `card ${v.type} ${v.rarity}${v.upgraded ? ' up' : ''}`);
   e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.cost}</span></div><div class="name">${v.name}</div>
-<div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${v.rarity === 'starter' || v.rarity === 'status' ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
+<div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${['starter', 'status', 'token'].includes(v.rarity) ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
   if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
   e.dataset.id = inst.id;

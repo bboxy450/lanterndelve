@@ -110,7 +110,7 @@ export class Combat {
     } else {
       const def = unit.def;
       if (unit.hp <= 0) {
-        unit.alive = false; unit.block = 0;
+        unit.alive = false; unit.block = 0; unit.corpse = true; // its bones stay until a card spends them
         this.emit({ t: 'die', who: unit.who });
         if (!this.living().length) { this.over = 'win'; this.emit({ t: 'win' }); }
         else if (this.player.pw.pyre) for (const f of this.living()) this.hurt(f, Math.floor(unit.maxHp * this.player.pw.pyre / 100), { kind: 'blast' });
@@ -181,9 +181,10 @@ export class Combat {
 
   // How much one attack of `base` from card `v` would do to `foe` right now. Used by strike() and by
   // the card text, so what the card says is what happens.
-  previewDamage(v, base, foe) {
+  previewDamage(v, base, foe, mult = 1) {
     let d = attackDamage(base + (v.plus || 0) + this.mod('dmg', v), this.player, foe);
     if (this.player.pw.surge && v.type === 'attack') d *= 2;
+    d *= mult;
     if (!foe) return d;
     const def = foe.def;
     if (v.el && def.weak === v.el) d *= 1.5;
@@ -195,14 +196,14 @@ export class Combat {
 
   // An attack: Might, Weakened and Exposed apply, elements react, Thorns answers.
   // `v` is the card view when the hero strikes with a card; foes pass their move's element in `el`.
-  strike(src, dst, base, v = null, el = v ? v.el : null) {
+  strike(src, dst, base, v = null, el = v ? v.el : null, mult = 1) {
     if (this.over || !this.up(dst) || !this.up(src)) return 0;
     const p = this.player;
     this.emit({ t: 'swing', src: src.who, who: dst.who, el });
     const wet = dst.st.wet > 0, frozen = dst.st.frozen > 0 && el !== 'fire';
     if (el) this.touch(dst, el);
     if (this.over || !this.up(dst)) return 0;
-    const dmg = src === p && v ? this.previewDamage(v, base, dst) : attackDamage(base, src, dst);
+    const dmg = src === p && v ? this.previewDamage(v, base, dst, mult) : attackDamage(base, src, dst);
     if (frozen && src === p) { this.clear(dst, 'frozen'); this.react(dst, 'shatter'); }
     const lost = this.hurt(dst, dmg, { src: src.who, kind: el || 'hit' });
     if (el === 'storm' && wet && src === p && !this.over) {
@@ -242,7 +243,7 @@ export class Combat {
     this.emit({ t: 'turn', n: this.turn });
     if (this.turn > 1 && !p.pw.stalwart) p.block = 0;
     this.energy = 3 + (this.has('crown') ? 1 : 0) + (this.turn === 1 && this.has('sunshard') ? 1 : 0);
-    this.discount = 0; this.played = 0; this.keepAll = false; this.tossed = 0;
+    this.discount = 0; this.played = 0; this.keepAll = false; this.tossed = 0; this.welled = false;
     for (const d of this.delayed.filter((x) => x.turn <= this.turn)) { this.emit({ t: 'land', id: d.v.id }); this.run(d.v, d.fx, this.living()[0]); }
     this.delayed = this.delayed.filter((x) => x.turn > this.turn);
     if (this.over) return;
@@ -264,8 +265,13 @@ export class Combat {
 
   canPlay(card) {
     const v = cardView(card);
-    return !this.over && !v.unplayable && this.costOf(card) <= this.energy;
+    return !this.over && !v.unplayable && this.costOf(card) <= this.energy && (!v.corpse || !!this.fallenFoe());
   }
+
+  // The fallen foe a card would spend: the largest one whose bones still lie on the field.
+  fallenFoe() { return this.foes.filter((f) => f.corpse).sort((a, b) => b.maxHp - a.maxHp)[0]; }
+  // A foe with no attack coming (or frozen solid) does not see the knife.
+  unaware(foe) { return !foe.intent.atk || foe.st.frozen > 0; }
 
   // A card leaves the hand by an effect (Air), not by the turn ending: its "when discarded" fires.
   toss(card) {
@@ -294,7 +300,19 @@ export class Combat {
     if (v.el === 'water' || v.el === 'frost') this.clear(p, 'burn');
     if (v.el === 'fire') this.clear(p, 'chill');
 
+    const gain = (n) => { this.energy += n; this.emit({ t: 'energy', n }); };
+    const caller = p.pw.caller, echo = p.pw.echo > 0; // powers this very card grants do not answer it
+    if (p.pw.well && v.el === 'water' && !this.welled) { this.welled = true; gain(p.pw.well); }
+    if (v.corpse) { const f = this.fallenFoe(); f.corpse = false; this.fallen = f.maxHp; this.emit({ t: 'corpse', who: f.who }); }
+    if (echo) { if (--p.pw.echo <= 0) delete p.pw.echo; this.emit({ t: 'power', key: 'echo', now: p.pw.echo || 0 }); }
+
     this.run(v, v.fx, foe);
+    if (echo && !this.over) { // Ripple: the same card again, on the next foe if the first one fell
+      if (v.target === 'enemy' && !foe.alive) foe = this.living()[0];
+      this.emit({ t: 'echo' }); this.run(v, v.fx, foe);
+    }
+    if (caller && v.el === 'storm' && !this.over) this.strike(p, this.rng.pick(this.living()), caller, { el: 'storm', type: 'power' });
+    if (p.pw.deft && this.played === 3 && !this.over) { gain(1); this.drawCards(p.pw.deft); }
     if (p.pw.surge && v.type === 'attack') { delete p.pw.surge; this.emit({ t: 'power', key: 'surge', now: 0 }); }
     if (p.pw.resonance && this.reacted && !this.over) this.drawCards(Math.min(this.reacted, p.pw.resonance));
     if (!this.over) this.addBlock(p, this.mod('blockOnPlay', v));
@@ -316,7 +334,7 @@ export class Combat {
       else if (op === 'dmgPerBurn') this.strike(p, foe, foe.st.burn * n, v);
       else if (op === 'leechAll') { let got = 0; for (const f of this.living()) got += this.strike(p, f, n, v); this.heal(p, got); }
       else if (op === 'selfDmg') this.hurt(p, n, { pierce: true, kind: 'self' });
-      else if (op === 'block') this.addBlock(p, n + this.mod('block', v));
+      else if (op === 'block') this.addBlock(p, n + (v.plus || 0) + this.mod('block', v));
       else if (op === 'burn') this.addMark(foe, 'burn', n + this.mod('burn', v));
       else if (op === 'burnAll') for (const f of this.living()) this.addMark(f, 'burn', n + this.mod('burn', v));
       else if (op === 'doubleBurn') { if (foe.st.burn) this.addStatus(foe, 'burn', foe.st.burn); }
@@ -335,7 +353,14 @@ export class Combat {
       else if (op === 'energy') { this.energy += n; this.emit({ t: 'energy', n }); }
       else if (op === 'heal') this.heal(p, n);
       else if (op === 'power') { p.pw[x] = (p.pw[x] || 0) + n; this.emit({ t: 'power', key: x, now: p.pw[x] }); }
-      else if (op === 'dmgRandom') this.strike(p, this.rng.pick(this.living()), n, v);
+      else if (op === 'dmgRandom') for (let i = 0; i < (x || 1) && !this.over; i++) this.strike(p, this.rng.pick(this.living()), n, v);
+      else if (op === 'chain') { let k = n; for (const f of [foe, ...this.living().filter((o) => o !== foe)]) { if (k <= 0 || this.over) break; this.strike(p, f, k, v); k -= x; } }
+      else if (op === 'dmgUnaware') this.strike(p, foe, n, v, v.el, this.unaware(foe) ? 2 : 1);
+      else if (op === 'dmgLow') this.strike(p, foe, n, v, v.el, foe.hp * 2 <= foe.maxHp ? 3 : 1);
+      else if (op === 'dmgPerPlayed') this.strike(p, foe, n * (this.played - 1), v);
+      else if (op === 'dmgAllBlock') for (const f of this.living()) this.strike(p, f, p.block, v);
+      else if (op === 'dmgAllFallen') for (const f of this.living()) this.hurt(f, Math.floor(this.fallen * n / 100), { kind: 'blast' });
+      else if (op === 'make') for (let i = 0; i < n && this.hand.length < 10; i++) { const c = { uid: this.nextUid++, id: x, up: false }; this.hand.push(c); this.cardCount++; this.emit({ t: 'draw', uid: c.uid }); }
       else if (op === 'dmgAllPerHand') for (const f of this.living()) this.strike(p, f, n * this.hand.length, v);
       else if (op === 'shave') for (const f of this.living()) this.hurt(f, Math.min(30, Math.floor(f.hp * n / 100)), { pierce: true, kind: 'storm' });
       else if (op === 'keepHand') this.keepAll = true;
@@ -379,6 +404,7 @@ export class Combat {
     }
     this.hand = this.hand.filter((c) => held.has(c));
     this.emit({ t: 'discardHand', keep: this.hand.map((c) => c.uid) });
+    if (p.pw.granite && this.hand.length) this.addBlock(p, p.pw.granite * this.hand.length);
     this.tickBurn(p);
     this.fade(p);
 
@@ -443,6 +469,11 @@ export function botTurn(c) {
         let s = 0.1;
         for (const [op, n, x] of v.fx) {
           if (op === 'dmg') { const d = c.previewDamage(v, n, foe) * (x || 1) + ((v.el === 'fire' || v.el === 'storm') ? foe.st.oil * 5 : 0); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
+          else if (op === 'dmgUnaware' || op === 'dmgLow' || op === 'dmgPerPlayed') { const d = op === 'dmgPerPlayed' ? c.previewDamage(v, n * c.played, foe) : c.previewDamage(v, n, foe, op === 'dmgLow' ? (foe.hp * 2 <= foe.maxHp ? 3 : 1) : c.unaware(foe) ? 2 : 1); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
+          else if (op === 'chain') s += [foe, ...c.living().filter((o) => o !== foe)].reduce((t, f, i) => t + (n - i * x > 0 ? c.previewDamage(v, n - i * x, f) : 0), 0);
+          else if (op === 'dmgAllBlock') s += c.living().reduce((t, f) => t + c.previewDamage(v, c.player.block, f), 0);
+          else if (op === 'dmgAllFallen') s += c.fallenFoe().maxHp * n / 100 * c.living().length;
+          else if (op === 'make') s += 5 * n;
           else if (op === 'dmgAll' || op === 'leechAll') s += c.living().reduce((t, f) => t + c.previewDamage(v, n, f) + ((v.el === 'fire' || v.el === 'storm') ? f.st.oil * 5 : 0), 0);
           else if (op === 'oil') s += n * (foe.st.burn ? 5 : 2.2);
           else if (op === 'oilAll') s += n * 2.2 * c.living().length;
@@ -463,7 +494,7 @@ export function botTurn(c) {
           else if (op === 'heal') s += Math.min(n, c.player.maxHp - c.player.hp);
           else if (op === 'power') s += 9;
           else if (op === 'shave') s += c.living().reduce((t, f) => t + f.hp * n / 100, 0);
-          else if (op === 'dmgRandom') s += n;
+          else if (op === 'dmgRandom') s += n * (x || 1);
           else if (op === 'dmgAllPerHand') s += n * (c.hand.length - 1) * c.living().length;
           else if (op === 'delay') s += 14;
           else if (op === 'empowerHand') s += n * c.hand.filter((h) => CARDS[h.id].type === 'attack').length;

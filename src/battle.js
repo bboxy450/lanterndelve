@@ -22,7 +22,7 @@ const ARENAS = {
 };
 const SPOTS = { 1: [[3.9, 0.5]], 2: [[2.5, 1.2], [5.6, -0.6]], 3: [[1.3, 1.4], [3.9, -0.9], [6.3, 0.9]] };
 const SIZE = { 1: 1.7, 2: 1.85, 3: 2.05, 4: 2.4, 5: 2.6 };
-const ST_ICON = { keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
+const ST_ICON = { deft: ['wind', '#e4ecff'], granite: ['stone', '#a8c070'], well: ['drop', '#4aa8ff'], echo: ['drop', '#9ad0ff'], caller: ['bolt', '#c9a0ff'], keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
 const whiteMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
 const iceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.85, 1.05), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
 const iceGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -223,7 +223,7 @@ export class Battle {
       const sts = u.el.querySelector('.sts'); sts.innerHTML = '';
       const add = (key, n, info) => {
         if (!n) return;
-        const [ic, col] = ST_ICON[key], s = el('div', 'st', icon(ic, col, 2) + `<span style="color:${col}">${n}</span>`);
+        const [ic, col] = ST_ICON[key] || ['star', '#ffffff'], s = el('div', 'st', icon(ic, col, 2) + `<span style="color:${col}">${n}</span>`);
         tipOn(s, () => `<h4>${info[0]}</h4>${info[1].replace('{n}', `<b>${n}</b>`)}`); sts.appendChild(s);
       };
       for (const key of ['str', 'weak', 'vuln', 'burn', 'wet', 'oil', 'chill', 'frozen']) add(key, d.st[key], STATUS[key]);
@@ -251,7 +251,7 @@ export class Battle {
     this.syncHandText();
   }
 
-  calc() { const c = this.combat, t = this.targetFoe != null ? c.foes[this.targetFoe] : null; return { dmg: (n, card) => c.previewDamage(card, n, t), block: (n, card) => n + c.mod('block', card), mod: (kind, card) => c.mod(kind, card) }; }
+  calc() { const c = this.combat, t = this.targetFoe != null ? c.foes[this.targetFoe] : null; return { dmg: (n, card) => c.previewDamage(card, n, t), block: (n, card) => n + (card.plus || 0) + c.mod('block', card), mod: (kind, card) => c.mod(kind, card) }; }
 
   syncHandText() {
     const calc = this.calc(), c = this.combat;
@@ -261,7 +261,7 @@ export class Battle {
       e.querySelector('.text').innerHTML = `<span>${cardText(v, calc)}</span>`;
       if (v.cost >= 0) e.querySelector('.cost span').textContent = cost;
       e.classList.toggle('cheap', cost < v.cost);
-      e.classList.toggle('off', !!v.unplayable || cost > this.energyShown || !!c.over);
+      e.classList.toggle('off', !!v.unplayable || cost > this.energyShown || !!c.over || (!!v.corpse && !c.fallenFoe()));
     }
   }
 
@@ -319,7 +319,7 @@ export class Battle {
   pickCard(uid, ev) {
     if (this.busy || this.combat.over) return;
     const inst = this.cards.get(uid).inst;
-    if (!this.combat.canPlay(inst)) { floatText(cardView(inst).unplayable ? 'Unplayable' : 'Not enough energy', ev.clientX, ev.clientY - 40, '#ff8a70', true); return; }
+    if (!this.combat.canPlay(inst)) { floatText(cardView(inst).unplayable ? 'Unplayable' : cardView(inst).corpse && !this.combat.fallenFoe() ? 'No fallen foe' : 'Not enough energy', ev.clientX, ev.clientY - 40, '#ff8a70', true); return; }
     sfx.click();
     this.sel = uid; this.hover = null; this.dragging = true; this.downAt = { x: ev.clientX, y: ev.clientY };
     this.dragFree = cardView(inst).target !== 'enemy';
@@ -458,7 +458,16 @@ export class Battle {
         (sfx[sound] || sfx.buff)(); await this.wait(big ? 300 : 220); break;
       }
       case 'heal': { const d = D(e.who), p = at(e.who, 0.7); d.hp = e.hp; floatText(`+${e.n}`, p.x, p.y, '#7de08a'); this.sparks.burst(this.unitPos(U(e.who), 0.4), 12, { color: 0x7de08a, speed: 1, up: 3, gravity: 1, life: 0.9 }); sfx.heal(); this.refresh(); await this.wait(160); break; }
-      case 'die': { const u = U(e.who); D(e.who).alive = false; u.dying = 0.001; u.flash = 0.15; this.sparks.burst(this.unitPos(u, 0.5), 60, { color: 0xd8d0ff, speed: 5, up: 4, life: 0.9, size: 0.13, spread: u.height * 0.6 }); sfx.die(); this.refresh(); await this.wait(380); break; }
+      case 'corpse': { // a card spent the bones a foe left behind
+        const u = U(e.who), pos = u.home.clone(); pos.y += 0.3;
+        if (u.bones) { this.scene.remove(u.bones); u.bones = null; }
+        const p = this.screen(pos); floatText('Spent', p.x, p.y - 30, '#e9e2cc', true);
+        this.sparks.burst(pos, 46, { color: 0xe9e2cc, speed: 6, up: 5, life: 0.8, size: 0.12 }); this.flashLight.position.copy(pos).z += 1.5; this.flashLight.color.setHex(0xfff0d0); this.flashLight.intensity = 40;
+        this.shake = 0.3; sfx.boom(); await this.wait(240); break;
+      }
+      case 'echo': { const p = at('player', 1.2); floatText('Again', p.x, p.y - 30, '#4aa8ff', true); U('player').hop = 1; sfx.splash(); await this.wait(160); break; }
+      case 'die': { const u = U(e.who); D(e.who).alive = false; u.dying = 0.001;
+        if (e.who !== 'player' && !u.bones) { u.bones = model('i:bones'); u.bones.scale.setScalar(Math.min(1.5, u.scale * 0.8)); u.bones.position.copy(u.home); u.bones.rotation.y = -0.5; this.scene.add(u.bones); } u.flash = 0.15; this.sparks.burst(this.unitPos(u, 0.5), 60, { color: 0xd8d0ff, speed: 5, up: 4, life: 0.9, size: 0.13, spread: u.height * 0.6 }); sfx.die(); this.refresh(); await this.wait(380); break; }
       case 'foeMove': { const p = at(e.who, 1.15); floatText(e.name, p.x, p.y - 34, '#ffd9a0', true); if (!e.atk) U(e.who).hop = 1; await this.wait(260); break; }
       case 'enrage': { const p = at(e.who, 1.2); banner('Enraged!', '#c08aff'); floatText('ENRAGED', p.x, p.y, '#c08aff'); this.sparks.burst(this.unitPos(U(e.who), 0.6), 50, { color: 0xb264ff, speed: 4, up: 5 }); await this.wait(600); break; }
       case 'energy': this.energyShown += e.n; this.refresh(); break;

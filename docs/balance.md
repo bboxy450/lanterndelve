@@ -92,6 +92,32 @@ it wins 30 of 90, in about 33 days and 33 fights.
 - Levelling follows the adventure-map classics: a primary stat rises by itself, weighted by hero, and
   the player chooses one of two secondary skills. Bot wins after this: 42 of 60.
 
+## Archetypes and the fallen (from memory of the genre, no new study)
+
+The operator asked for four archetypes by element and for cards that explode corpses. No pages were
+read for this pass; the conventions are common to many games and the numbers follow the rules above.
+
+- **Air is the rogue.** Made cards (Throwing Knives) cost 0, so each is worth about half a 1-cost
+  attack: 4 damage. Two knives for 1 Energy is 8 damage over two cards, which also feeds Killing
+  Flourish (3 per card played) and Deft Hands (the third card pays 1 Energy back, once a turn).
+  A made knife Exhausts when played, so a fight cannot be stalled on them.
+- **Conditional doubles and triples are priced at the unconditional rate.** Knife in the Dark is 9
+  for 1 (a plain common) and 18 when the foe is not attacking, the turn you least need Block.
+  Mercy Stroke is 11 for 2 (below Heavy Swing's 16) and 33 at half health.
+- **Earth is the tank.** Rampart is Brace minus 3 that grows 4 a turn held. Granite Skin pays 2 Block
+  per held card, so it is worth nothing without Take Root, Bedrock or Retain cards. Landslide is
+  Bulwark Rush on every foe at twice the cost.
+- **Water is the caster.** Wellspring pays once a turn and not for itself. Ripple repeats one card
+  and Exhausts; with Overload both casts are doubled, which costs three cards and two of them Exhaust.
+- **Storm is damage.** Chain Lightning was 6 to all for 2; it is now 9, then 6, then 3: more on one
+  foe, the same on three, and the order matters because a Wet first target conducts.
+  Stormcaller (3 per Storm card) is Thunderhead (4 a turn) for decks that play two Storm cards a turn.
+- **The fallen.** Bone Burst deals half the dead foe's max health to the others: 12 from a wolf, 38
+  from a troll. It does nothing against a lone warden or the King, which is the price.
+- **What the test bot shows:** over 240 journeys the win rate moved from 167 to 170 (Ember 59 to 60,
+  Tidecaller 40 to 40, Rimeguard 68 to 70 of 80 each). The bot never plans a combo, so this says
+  the new cards do not break the floor, not that they are balanced at the top.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

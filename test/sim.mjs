@@ -252,6 +252,70 @@ ok('special cards: Static Field, Meteor, Funeral Pyre, Resonance', () => {
   e.playCard(0); e.playCard(0, 0); const n = e.hand.length; e.playCard(0, 0); assert.equal(e.hand.length, n - 1 + 1, 'the explosion drew a card');
 });
 
+ok('Air is swift: knives are made and thrown, the dark doubles, the flourish counts, mercy triples', () => {
+  const c = one(['palm', 'gust', 'jab', 'flourish'], ['golem'], ['palm', 'jab', 'flourish']);
+  const f = c.foes[0], n = c.cardsInPlay(); let hp = f.hp;
+  c.playCard(0); assert.equal(c.hand.filter((x) => x.id === 'knife').length, 2); assert.equal(c.cardsInPlay(), n + 2); invariants(c);
+  c.playCard(c.hand.findIndex((x) => x.id === 'knife'), 0); assert.equal(f.hp, hp -= 4); assert.equal(c.exhaust.length, 1, 'a thrown knife is gone'); assert.equal(c.energy, 2);
+  c.playCard(c.hand.findIndex((x) => x.id === 'jab'), 0); assert.equal(f.hp, hp -= 5); assert.equal(c.energy, 2);
+  c.playCard(c.hand.findIndex((x) => x.id === 'flourish'), 0); assert.equal(f.hp, hp -= 9, 'three cards before it, 3 each');
+  c.toss(c.hand.find((x) => x.id === 'knife')); assert.equal(f.hp, hp -= 4, 'a tossed knife still finds a foe'); assert.equal(c.discard.filter((x) => x.id === 'knife').length, 1);
+  assert.ok(!rollCards(new Rng(5), 60).some((x) => x.id === 'knife'), 'knives are never a reward');
+  const d = one(['dark', 'dark', 'mercy', 'mercy'], ['golem'], ['dark', 'dark', 'mercy', 'mercy'], { relics: ['sunshard'] }), g = d.foes[0]; hp = g.hp;
+  d.playCard(0, 0); assert.equal(g.hp, hp -= 18, 'it was not about to attack');
+  g.intent = { n: 'Crush', atk: 17 }; d.playCard(0, 0); assert.equal(g.hp, hp -= 9, 'it was watching');
+  assert.equal(d.energy, 2); d.energy = 4; d.playCard(0, 0); assert.equal(g.hp, hp -= 11); g.maxHp = 200; g.hp = hp = 100; d.playCard(0, 0); assert.equal(g.hp, hp - 33);
+  const e = one(['deft', 'jab', 'jab', 'jab'], ['golem'], ['deft', 'jab', 'jab', 'jab']);
+  e.playCard(0); e.playCard(0, 0); const cards = e.hand.length; e.playCard(0, 0); assert.equal(e.energy, 3, 'the third card pays 1 back'); assert.equal(e.hand.length, cards - 1 + 1);
+  e.playCard(0, 0); assert.equal(e.energy, 3, 'only the third');
+});
+ok('Earth is the wall: Rampart grows while held, Granite Skin pays for holding, Landslide throws the wall', () => {
+  const c = one(['rampart', 'granite', 'landslide'], ['bat', 'golem'], ['rampart', 'granite', 'landslide', 'ward']);
+  c.playCard(c.hand.findIndex((x) => x.id === 'granite')); c.playCard(c.hand.findIndex((x) => x.id === 'ward'));
+  c.endTurn(); assert.deepEqual(c.hand.filter((x) => x.plus).map((x) => [x.id, x.plus]), [['rampart', 4]]);
+  const d = one(['granite', 'root'], ['golem'], ['granite', 'root', 'slash', 'slash', 'slash']);
+  d.playCard(0); d.playCard(0); d.take(); const ev = d.endTurn();
+  assert.equal(ev.find((x) => x.t === 'block' && x.who === 'player').n, 6, '2 Block for each of the three cards held');
+  for (const pile of [c.draw, c.discard]) { const i = pile.findIndex((x) => x.id === 'landslide'); if (i >= 0) c.hand.push(...pile.splice(i, 1)); }
+  c.energy = 4; c.player.block = 0; for (const f of c.foes) f.block = 0;
+  c.playCard(c.hand.findIndex((x) => x.id === 'rampart')); assert.equal(c.player.block, 14);
+  const [a, b] = c.foes.map((f) => f.hp); c.playCard(c.hand.findIndex((x) => x.id === 'landslide'));
+  assert.deepEqual(c.foes.map((f) => f.hp), [Math.max(0, a - 14), b - 14]);
+});
+ok('Water is the spellbook: Wellspring pays the first Water card, Ripple casts a card twice', () => {
+  const c = one(['wellspring', 'splash', 'splash', 'ripple', 'slash'], ['golem'], ['wellspring', 'splash', 'splash', 'ripple', 'slash']);
+  const f = c.foes[0]; let hp = f.hp;
+  c.playCard(0); assert.equal(c.energy, 2, 'it does not pay for itself');
+  c.playCard(0, 0); assert.equal(c.energy, 2); c.playCard(0, 0); assert.equal(c.energy, 1, 'only the first each turn');
+  hp = f.hp; c.playCard(0); assert.equal(c.player.pw.echo, 1); c.energy = 1;
+  c.playCard(c.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(f.hp, hp - 14, 'Slash, twice'); assert.equal(c.player.pw.echo, undefined);
+  assert.equal(c.discard.filter((x) => x.id === 'slash').length, 1, 'one card, not two'); invariants(c);
+  const d = one(['ripple', 'slash'], ['bat', 'golem'], ['ripple', 'slash']);
+  d.foes[0].hp = 5; const g = d.foes[1].hp; d.playCard(0); d.playCard(d.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(d.foes[1].hp, g - 7, 'the second cast finds the next foe');
+  const r = one(['rain'], ['bat', 'golem'], ['rain']); r.player.hp = 50; r.playCard(0); assert.equal(r.player.hp, 54); assert.ok(r.foes.every((x) => x.st.wet === 2)); assert.equal(r.exhaust.length, 1);
+});
+ok('Storm is raw damage: Chain Lightning leaps and fades, Ball Lightning scatters, Stormcaller answers', () => {
+  const c = one(['chain'], ['troll', 'troll', 'troll'], ['chain']);
+  for (const f of c.foes) f.hp = 60;
+  c.playCard(0, 1); assert.deepEqual(c.foes.map((f) => f.hp), [60 - 6, 60 - 9, 60 - 3], 'the target first, then the others in order');
+  const w = one(['chain'], ['troll', 'troll'], ['chain']); for (const f of w.foes) f.hp = 60; w.foes[0].st.wet = 2;
+  w.playCard(0, 0); assert.deepEqual(w.foes.map((f) => f.hp), [60 - 18, 60 - 9 - 6], 'a Wet target conducts, and the leap still follows');
+  const b = one(['ball'], ['golem', 'troll'], ['ball']); const sum = () => b.foes.reduce((t, f) => t + f.hp, 0), s0 = sum();
+  b.playCard(0); assert.ok(s0 - sum() >= 6 && s0 - sum() <= 15, 'three bolts');
+  const k = one(['caller', 'jolt', 'slash'], ['troll'], ['caller', 'jolt', 'slash'], { relics: ['sunshard'] }), t = k.foes[0]; t.hp = 60;
+  k.playCard(0); assert.equal(t.hp, 60, 'it does not answer itself'); k.playCard(0, 0); assert.equal(t.hp, 60 - 6 - 3); k.playCard(0, 0); assert.equal(t.hp, 60 - 9 - 7, 'only Storm cards call it');
+});
+ok('the fallen: bones are left, Bone Burst and Last Rites spend the largest, and need one to be played', () => {
+  const c = one(['boneburst', 'rites', 'slash', 'slash'], ['bat', 'wolf', 'golem'], ['boneburst', 'rites', 'slash', 'slash']);
+  const [bat, wolf, golem] = c.foes, burst = c.hand.find((x) => x.id === 'boneburst'), rites = c.hand.find((x) => x.id === 'rites');
+  assert.ok(!c.canPlay(burst) && !c.canPlay(rites), 'nobody has fallen'); assert.deepEqual(c.playCard(0), [], 'so nothing happens');
+  bat.hp = 1; wolf.hp = 1; c.playCard(c.hand.findIndex((x) => x.id === 'slash'), 0); c.playCard(c.hand.findIndex((x) => x.id === 'slash'), 1);
+  assert.ok(bat.corpse && wolf.corpse && c.fallenFoe() === wolf, 'the larger one first');
+  const hp = golem.hp; c.playCard(c.hand.indexOf(burst)); assert.equal(golem.hp, hp - Math.floor(wolf.maxHp / 2)); assert.ok(!wolf.corpse && bat.corpse);
+  const e = c.energy, n = c.hand.length; c.playCard(c.hand.indexOf(rites)); assert.equal(c.energy, e + 1); assert.equal(c.hand.length, n - 1 + 2); assert.ok(!c.fallenFoe());
+  invariants(c);
+});
+
 console.log('levels and rivals in battle');
 ok('stats from levels change cards: Attack, Defense, Lore', () => {
   const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });

@@ -59,7 +59,7 @@ export const CARDS = Object.fromEntries([
   C('downpour', 'Downpour', 'skill', 1, 'uncommon', 'cloud', [['wetAll', 2]], { fx: [['wetAll', 3], ['block', 4]] }, { el: 'water' }),
   C('riptide', 'Riptide', 'attack', 2, 'uncommon', 'wave', [['dmgAll', 7], ['wetAll', 1]], { fx: [['dmgAll', 10], ['wetAll', 2]] }, { el: 'water' }),
   C('jolt', 'Jolt', 'attack', 1, 'common', 'bolt', [['dmg', 6]], { fx: [['dmg', 9]] }, { ...E, el: 'storm' }),
-  C('chain', 'Chain Lightning', 'attack', 2, 'uncommon', 'bolt', [['dmgAll', 6]], { fx: [['dmgAll', 9]] }, { el: 'storm' }),
+  C('chain', 'Chain Lightning', 'attack', 2, 'uncommon', 'bolt', [['chain', 9, 3]], { fx: [['chain', 12, 3]] }, { ...E, el: 'storm' }),
   C('thunderhead', 'Thunderhead', 'power', 2, 'rare', 'cloud', [['power', 4, 'storm']], { fx: [['power', 6, 'storm']] }, { el: 'storm' }),
   C('nip', 'Frost Nip', 'attack', 1, 'common', 'flake', [['dmg', 4], ['chill', 2]], { fx: [['dmg', 6], ['chill', 3]] }, { ...E, el: 'frost' }),
   C('icewall', 'Ice Wall', 'skill', 2, 'common', 'tower', [['block', 11], ['chillAll', 1]], { fx: [['block', 14], ['chillAll', 2]] }, { el: 'frost' }),
@@ -84,6 +84,29 @@ export const CARDS = Object.fromEntries([
   C('meteor', 'Meteor', 'attack', 2, 'rare', 'star', [['delay', [['dmgAll', 22], ['burnAll', 3]]]], { fx: [['delay', [['dmgAll', 30], ['burnAll', 4]]]] }, { el: 'fire' }),
   C('pyre', 'Funeral Pyre', 'power', 1, 'rare', 'skull', [['power', 25, 'pyre']], { fx: [['power', 40, 'pyre']] }, { el: 'fire' }),
   C('resonance', 'Resonance', 'power', 1, 'uncommon', 'ray', [['power', 1, 'resonance']], { cost: 0 }),
+  // air is the swift hand: cheap blades, a count of the cards played this turn, and knives that fly when tossed
+  C('knife', 'Throwing Knife', 'attack', 0, 'token', 'knife', [['dmg', 4]], null, { ...E, el: 'air', exhaust: true, onDiscard: [['dmgRandom', 4]], plural: 'Throwing Knives', blurb: 'Each costs 0 and deals 4 damage, played or tossed.' }),
+  C('palm', 'Palm Knives', 'skill', 1, 'common', 'knife', [['make', 2, 'knife']], { fx: [['make', 3, 'knife']] }, { el: 'air' }),
+  C('jab', 'Quick Jab', 'attack', 0, 'common', 'daggers', [['dmg', 5]], { fx: [['dmg', 8]] }, { ...E, el: 'air' }),
+  C('sidestep', 'Sidestep', 'skill', 1, 'common', 'feather', [['block', 5], ['discount', 1]], { fx: [['block', 8], ['discount', 1]] }, { el: 'air' }),
+  C('dark', 'Knife in the Dark', 'attack', 1, 'uncommon', 'knife', [['dmgUnaware', 9]], { fx: [['dmgUnaware', 12]] }, { ...E, el: 'air' }),
+  C('flourish', 'Killing Flourish', 'attack', 1, 'uncommon', 'daggers', [['dmgPerPlayed', 3]], { fx: [['dmgPerPlayed', 4]] }, { ...E, el: 'air' }),
+  C('mercy', 'Mercy Stroke', 'attack', 2, 'rare', 'scythe', [['dmgLow', 11]], { fx: [['dmgLow', 14]] }, { ...E, el: 'air' }),
+  C('deft', 'Deft Hands', 'power', 1, 'uncommon', 'feather', [['power', 1, 'deft']], { cost: 0 }, { el: 'air' }),
+  // earth is the wall: Block that grows while held, pays for holding, and falls on the foe
+  C('rampart', 'Rampart', 'skill', 2, 'uncommon', 'tower', [['block', 10]], { fx: [['block', 13]], grow: 5 }, { el: 'earth', retain: true, grow: 4 }),
+  C('granite', 'Granite Skin', 'power', 1, 'uncommon', 'stone', [['power', 2, 'granite']], { fx: [['power', 3, 'granite']] }, { el: 'earth' }),
+  C('landslide', 'Landslide', 'attack', 2, 'rare', 'stone', [['dmgAllBlock', 1]], { cost: 1 }, { el: 'earth' }),
+  // water is the spellbook: Energy, mending, and a card cast twice
+  C('wellspring', 'Wellspring', 'power', 1, 'uncommon', 'drop', [['power', 1, 'well']], { cost: 0 }, { el: 'water' }),
+  C('ripple', 'Ripple', 'skill', 1, 'rare', 'wave', [['power', 1, 'echo']], { cost: 0 }, { el: 'water', exhaust: true }),
+  C('rain', 'Soothing Rain', 'skill', 1, 'uncommon', 'cloud', [['heal', 4], ['wetAll', 2]], { fx: [['heal', 6], ['wetAll', 2]] }, { el: 'water', exhaust: true }),
+  // storm is raw damage: lightning that leaps, scatters, and answers every Storm card
+  C('ball', 'Ball Lightning', 'attack', 2, 'uncommon', 'bolt', [['dmgRandom', 5, 3]], { fx: [['dmgRandom', 7, 3]] }, { el: 'storm' }),
+  C('caller', 'Stormcaller', 'power', 2, 'rare', 'cloud', [['power', 3, 'caller']], { fx: [['power', 5, 'caller']] }, { el: 'storm' }),
+  // the fallen: a slain foe leaves its bones, and these cards spend them (`corpse: true`)
+  C('boneburst', 'Bone Burst', 'attack', 1, 'uncommon', 'bones', [['dmgAllFallen', 50]], { fx: [['dmgAllFallen', 75]] }, { corpse: true }),
+  C('rites', 'Last Rites', 'skill', 0, 'uncommon', 'bones', [['energy', 1], ['draw', 2]], { fx: [['energy', 2], ['draw', 2]] }, { corpse: true }),
   // junk that foes shuffle into your deck
   C('soot', 'Soot', 'status', -1, 'status', 'fog', [], null, { unplayable: true, ethereal: true }),
 ].map((c) => [c.id, c]));
@@ -107,10 +130,10 @@ export const REACTIONS = [
   ['fire', 'water', 'Steam', 'Fire on a Wet foe: both are spent and ALL foes are Weakened.'],
   ['water', 'fire', 'Scald', 'Water on a Burning foe: 2 damage per Burn, and it is left Wet.'],
   ['frost', 'fire', 'Quench', 'Frost puts out Burn. Fire melts Chill, and thaws a Frozen foe into a Wet one.'],
-  ['earth', null, 'Hold', 'Earth cards keep cards in your hand between turns. A held card can grow.'],
-  ['air', null, 'Toss', 'Air cards discard and redraw. Some cards do something when they are tossed away.'],
-  ['water', null, 'Flow', 'Water cards make the next cards cheaper or give Energy.'],
-  ['storm', null, 'Charge', 'Storm cards make the other cards in your hand hit harder.'],
+  ['earth', null, 'Hold', 'Earth cards keep cards in your hand between turns, and pay you in Block for holding. A held card can grow.'],
+  ['air', null, 'Toss', 'Air cards are swift: cheap blades, tosses and redraws. Some cards do something when they are tossed away, and a few count the cards you played this turn.'],
+  ['water', null, 'Flow', 'Water cards make the next cards cheaper, give Energy, or cast a card twice.'],
+  ['storm', null, 'Charge', 'Storm cards make the other cards in your hand hit harder, and lightning leaps from foe to foe.'],
   ['water', null, 'Douse', 'Playing a Water or Frost card puts out your own Burn. Playing a Fire card melts your own Chill.'],
 ];
 
@@ -137,6 +160,11 @@ export const POWERS = {
   tide: ['High Tide', 'The first card you play each turn costs 0.'],
   surge: ['Overload', 'Your next Attack deals double damage.'],
   pyre: ['Funeral Pyre', 'When a foe dies, the others take {n}% of its max health.'],
+  deft: ['Deft Hands', 'The third card you play each turn gives 1 Energy and draws {n} card.'],
+  granite: ['Granite Skin', 'At the end of your turn, gain {n} Block for each card you hold.'],
+  well: ['Wellspring', 'The first Water card you play each turn gives {n} Energy.'],
+  echo: ['Ripple', 'Your next card takes effect twice.'],
+  caller: ['Stormcaller', 'Whenever you play a Storm card, a random foe takes {n} Storm damage.'],
   resonance: ['Resonance', 'Whenever one of your cards sets off a reaction, draw {n} card.'],
   fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
   stalwart: ['Stalwart', 'Your Block no longer fades between turns.'],
@@ -167,7 +195,7 @@ export function cardText(card, calc) {
   const d = (n) => (calc ? calc.dmg(n, card) : n), b = (n) => (calc ? calc.block(n, card) : n);
   const m = (kind, n) => { const now = calc ? n + calc.mod(kind, card) : n; return now > n ? `<b class="up">${now}</b>` : `<b>${now}</b>`; };
   const hi = (base, now) => (now > base ? `<b class="up">${now}</b>` : now < base ? `<b class="down">${now}</b>` : `<b>${now}</b>`);
-  const out = [];
+  const out = card.corpse ? ['Spend a fallen foe.'] : [];
   for (const [op, n, x] of card.fx) {
     if (op === 'dmg') out.push(`Deal ${hi(n, d(n))} damage${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'dmgAll') out.push(`Deal ${hi(n, d(n))} damage to ALL foes.`);
@@ -185,7 +213,14 @@ export function cardText(card, calc) {
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
     else if (op === 'freeze') out.push('Freeze the target.');
-    else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe.`);
+    else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe${x > 1 ? ` ${x} times` : ''}.`);
+    else if (op === 'chain') out.push(`Deal ${hi(n, d(n))} damage. It leaps to every other foe, losing <b>${x}</b> each leap.`);
+    else if (op === 'dmgUnaware') out.push(`Deal ${hi(n, d(n))} damage. Double if the foe is not about to attack.`);
+    else if (op === 'dmgLow') out.push(`Deal ${hi(n, d(n))} damage. Triple if the foe is at half health or less.`);
+    else if (op === 'dmgPerPlayed') out.push(`Deal <b>${n}</b> damage for each other card you played this turn.`);
+    else if (op === 'dmgAllBlock') out.push('Deal damage equal to your Block to ALL foes.');
+    else if (op === 'dmgAllFallen') out.push(`ALL foes take <b>${n}%</b> of its max health.`);
+    else if (op === 'make') out.push(`Add <b>${n}</b> ${n > 1 ? CARDS[x].plural : CARDS[x].name} to your hand. ${CARDS[x].blurb}`);
     else if (op === 'dmgAllPerHand') out.push(`Deal <b>${n}</b> damage to ALL foes for each other card in your hand.`);
     else if (op === 'shave') out.push(`ALL foes lose <b>${n}%</b> of their health (at most 30 each).`);
     else if (op === 'keepHand') out.push('Keep your hand this turn.');
@@ -206,7 +241,7 @@ export function cardText(card, calc) {
   }
   if (card.onDiscard) out.push('When tossed: ' + cardText({ ...card, fx: card.onDiscard, exhaust: false, retain: false, grow: 0, onDiscard: null }, calc));
   if (card.retain) out.push('Stays in hand.');
-  if (card.grow) out.push(`Deals <b>${card.grow}</b> more each turn it is held.`);
+  if (card.grow) out.push(`${card.type === 'attack' ? 'Deals' : 'Gives'} <b>${card.grow}</b> more each turn it is held.`);
   if (card.unplayable) out.push('Unplayable.');
   if (card.ethereal) out.push('Fades at end of turn.');
   if (card.exhaust) out.push('Exhaust.');
