@@ -256,6 +256,12 @@ who held it win on average, so a Storm card is judged against the Tidecaller. Tw
 found late sit in winning decks for that reason alone, and the built-in player wastes Trim the Wick
 and Blood Price (it takes Energy it cannot spend), so their low numbers are the player's, not the cards'.
 
+**Throwing Knives (operator's tweak after the first report).** A knife used to Exhaust only when
+played: tossed or left in hand it went to the discard pile and came back. It is now Fleeting: gone
+once played, tossed or left at the end of the turn. Palm Knives makes three (was two), four upgraded.
+Whirling Steel (rare power, 2) makes every knife hit every foe. Measured over 400 journeys: Duskblade
+71 of 100 (was 67), all four heroes between 66 and 76.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

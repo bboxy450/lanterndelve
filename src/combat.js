@@ -311,9 +311,9 @@ export class Combat {
   toss(card) {
     const i = this.hand.indexOf(card);
     if (i < 0) return;
-    this.hand.splice(i, 1); this.discard.push(card);
-    this.emit({ t: 'toss', uid: card.uid });
     const v = cardView(card), p = this.player;
+    this.hand.splice(i, 1); this.emit({ t: 'toss', uid: card.uid });
+    if (v.fleeting) this.exhaustCard(card); else this.discard.push(card); // a Throwing Knife never comes back
     if (this.has('chime')) this.addBlock(p, 2);
     if (++this.tossed > 6) return; // only the first six tosses of a turn set anything off, so no loop can run away
     if (v.onDiscard && this.living().length) this.run(v, v.onDiscard, this.rng.pick(this.living()));
@@ -376,7 +376,8 @@ export class Combat {
     const p = this.player;
     for (const [op, n, x] of fx) {
       if (this.over) break;
-      if (op === 'dmg') for (let i = 0; i < (x || 1); i++) { this.strike(p, foe, n, v); if (v.cleave) for (const f of this.living()) if (f !== foe) this.strike(p, f, Math.floor((n + (v.plus || 0) + (v.addDmg || 0)) / 2) - (v.plus || 0) - (v.addDmg || 0), v); }
+      if (op === 'dmg' && v.id === 'knife' && p.pw.whirl) for (const f of this.living()) this.strike(p, f, n, v); // Whirling Steel: a knife for everyone
+      else if (op === 'dmg') for (let i = 0; i < (x || 1); i++) { this.strike(p, foe, n, v); if (v.cleave) for (const f of this.living()) if (f !== foe) this.strike(p, f, Math.floor((n + (v.plus || 0) + (v.addDmg || 0)) / 2) - (v.plus || 0) - (v.addDmg || 0), v); }
       else if (op === 'dmgAll') for (let i = 0; i < (x || 1); i++) for (const f of this.living()) this.strike(p, f, n, v);
       else if (op === 'dmgBlock') this.strike(p, foe, p.block, v);
       else if (op === 'dmgPerBurn') this.strike(p, foe, foe.st.burn * n, v);
@@ -405,6 +406,7 @@ export class Combat {
       else if (op === 'energy') { this.energy += n; this.emit({ t: 'energy', n }); }
       else if (op === 'heal') this.heal(p, n);
       else if (op === 'power') { p.pw[x] = (p.pw[x] || 0) + n; this.emit({ t: 'power', key: x, now: p.pw[x] }); }
+      else if (op === 'dmgRandom' && v.id === 'knife' && p.pw.whirl) for (const f of this.living()) this.strike(p, f, n, v);
       else if (op === 'dmgRandom') for (let i = 0; i < (x || 1) && !this.over; i++) this.strike(p, this.rng.pick(this.living()), n, v);
       else if (op === 'chain') { let k = n; for (const f of [foe, ...this.living().filter((o) => o !== foe)]) { if (k <= 0 || this.over) break; this.strike(p, f, k, v); k -= x; } }
       else if (op === 'dmgUnaware') this.strike(p, foe, n, v, v.el, this.unaware(foe) ? 2 : 1);

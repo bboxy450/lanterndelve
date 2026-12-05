@@ -272,11 +272,12 @@ ok('special cards: Static Field, Meteor, Funeral Pyre, Resonance', () => {
 ok('Air is swift: knives are made and thrown, the dark doubles, the flourish counts, mercy triples', () => {
   const c = one(['palm', 'gust', 'jab', 'flourish'], ['golem'], ['palm', 'jab', 'flourish']);
   const f = c.foes[0], n = c.cardsInPlay(); let hp = f.hp;
-  c.playCard(0); assert.equal(c.hand.filter((x) => x.id === 'knife').length, 2); assert.equal(c.cardsInPlay(), n + 2); invariants(c);
+  c.playCard(0); assert.equal(c.hand.filter((x) => x.id === 'knife').length, 3); assert.equal(c.cardsInPlay(), n + 3); invariants(c);
   c.playCard(c.hand.findIndex((x) => x.id === 'knife'), 0); assert.equal(f.hp, hp -= 4); assert.equal(c.exhaust.length, 1, 'a thrown knife is gone'); assert.equal(c.energy, 2);
   c.playCard(c.hand.findIndex((x) => x.id === 'jab'), 0); assert.equal(f.hp, hp -= 5); assert.equal(c.energy, 2);
   c.playCard(c.hand.findIndex((x) => x.id === 'flourish'), 0); assert.equal(f.hp, hp -= 9, 'three cards before it, 3 each');
-  c.toss(c.hand.find((x) => x.id === 'knife')); assert.equal(f.hp, hp -= 4, 'a tossed knife still finds a foe'); assert.equal(c.discard.filter((x) => x.id === 'knife').length, 1);
+  const ex = c.exhaust.length; c.toss(c.hand.find((x) => x.id === 'knife')); assert.equal(f.hp, hp -= 4, 'a tossed knife still finds a foe'); assert.equal(c.exhaust.length, ex + 1, 'and is gone for the battle');
+  c.endTurn(); assert.ok(![...c.hand, ...c.draw, ...c.discard].some((x) => x.id === 'knife'), 'a knife left in hand is gone too: none ever comes back'); invariants(c);
   assert.ok(!rollCards(new Rng(5), 60).some((x) => x.id === 'knife'), 'knives are never a reward');
   const d = one(['dark', 'dark', 'mercy', 'mercy'], ['golem'], ['dark', 'dark', 'mercy', 'mercy'], { relics: ['sunshard'] }), g = d.foes[0]; hp = g.hp;
   d.playCard(0, 0); assert.equal(g.hp, hp -= 18, 'it was not about to attack');
@@ -434,6 +435,13 @@ ok('many hits multiply what answers a hit: Venom Coat, Oiled Blades, Bladework, 
   const s = one([{ id: 'heavy', ench: 'splintered' }, 'envenom'], ['troll'], ['envenom', 'heavy']), st = s.foes[0]; st.hp = st.maxHp = 90; s.energy = 9;
   s.playCard(s.hand.findIndex((x) => x.id === 'envenom')); s.playCard(s.hand.findIndex((x) => x.id === 'heavy'), 0); assert.equal(st.hp, 74); assert.equal(st.st.poison, 2, 'two hits where there was one');
   const h = one(['hundred'], ['troll'], ['hundred'], { stats: { atk: 2 } }), ht = h.foes[0]; ht.hp = ht.maxHp = 90; h.playCard(0, 0); assert.equal(ht.hp, 90 - 24, 'eight cuts of 1, each with the hero\'s Attack');
+});
+
+ok('Whirling Steel: every Throwing Knife hits every foe, played or tossed', () => {
+  const c = one(['whirl', 'palm'], ['troll', 'troll', 'troll'], ['whirl', 'palm'], { relics: ['sunshard'] }); for (const f of c.foes) f.hp = f.maxHp = 60;
+  c.playCard(c.hand.findIndex((x) => x.id === 'whirl')); c.playCard(c.hand.findIndex((x) => x.id === 'palm'));
+  c.playCard(c.hand.findIndex((x) => x.id === 'knife'), 1); assert.deepEqual(c.foes.map((f) => f.hp), [56, 56, 56]);
+  c.toss(c.hand.find((x) => x.id === 'knife')); assert.deepEqual(c.foes.map((f) => f.hp), [52, 52, 52]); invariants(c);
 });
 
 console.log('levels and rivals in battle');

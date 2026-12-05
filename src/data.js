@@ -85,8 +85,9 @@ export const CARDS = Object.fromEntries([
   C('pyre', 'Funeral Pyre', 'power', 1, 'rare', 'skull', [['power', 25, 'pyre']], { fx: [['power', 40, 'pyre']] }, { el: 'fire' }),
   C('resonance', 'Resonance', 'power', 1, 'uncommon', 'ray', [['power', 1, 'resonance']], { cost: 0 }),
   // air is the swift hand: cheap blades, a count of the cards played this turn, and knives that fly when tossed
-  C('knife', 'Throwing Knife', 'attack', 0, 'token', 'knife', [['dmg', 4]], null, { ...E, el: 'air', exhaust: true, onDiscard: [['dmgRandom', 4]], plural: 'Throwing Knives', blurb: 'Each costs 0 and deals 4 damage, played or tossed.' }),
-  C('palm', 'Palm Knives', 'skill', 1, 'common', 'knife', [['make', 2, 'knife']], { fx: [['make', 3, 'knife']] }, { el: 'air' }),
+  C('knife', 'Throwing Knife', 'attack', 0, 'token', 'knife', [['dmg', 4]], null, { ...E, el: 'air', exhaust: true, ethereal: true, fleeting: true, onDiscard: [['dmgRandom', 4]], plural: 'Throwing Knives', blurb: 'Each costs 0, deals 4 damage played or tossed, and is gone once used or at the end of the turn.' }),
+  C('palm', 'Palm Knives', 'skill', 1, 'common', 'knife', [['make', 3, 'knife']], { fx: [['make', 4, 'knife']] }, { el: 'air' }),
+  C('whirl', 'Whirling Steel', 'power', 2, 'rare', 'fan', [['power', 1, 'whirl']], { cost: 1 }, { el: 'air' }),
   C('jab', 'Quick Jab', 'attack', 0, 'common', 'daggers', [['dmg', 5]], { fx: [['dmg', 8]] }, { ...E, el: 'air' }),
   C('sidestep', 'Sidestep', 'skill', 1, 'common', 'boot', [['block', 5], ['discount', 1]], { fx: [['block', 8], ['discount', 1]] }, { el: 'air' }),
   C('dark', 'Knife in the Dark', 'attack', 1, 'uncommon', 'hood', [['dmgUnaware', 9]], { fx: [['dmgUnaware', 12]] }, { ...E, el: 'air' }),
@@ -196,6 +197,7 @@ export const POWERS = {
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
+  whirl: ['Whirling Steel', 'Your Throwing Knives hit ALL foes.'],
   bladework: ['Bladework', 'Gain {n} Block with every hit you land.'],
   storm: ['Thunderhead', 'At the start of your turn, strike a random foe for {n} Storm damage.'],
   keep: ['Bedrock', 'At the end of your turn, keep your {n} costliest cards in hand.'],
@@ -374,8 +376,8 @@ export function cardText(card, calc) {
   if (card.retain) out.push('Stays in hand.');
   if (card.grow) out.push(`${card.type === 'attack' ? 'Deals' : 'Gives'} <b>${card.grow}</b> more each turn it is held.`);
   if (card.unplayable) out.push('Unplayable.');
-  if (card.ethereal) out.push('Fades at end of turn.');
-  if (card.exhaust) out.push('Exhaust.');
+  if (card.fleeting) out.push('Fleeting: gone once played, tossed or left in hand.');
+  else { if (card.ethereal) out.push('Fades at end of turn.'); if (card.exhaust) out.push('Exhaust.'); }
   return out.join(' ');
 }
 
