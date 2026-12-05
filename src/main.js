@@ -5,11 +5,13 @@
 // The game loop and everything the player can do on the adventure map.
 
 import { initGfx, gfx } from './gfx.js';
-import { WorldView } from './worldview.js';
+import { WorldView, SIGIL, STONE } from './worldview.js';
+import { clamp } from './util.js';
+import * as World from './world.js';
 import { Battle } from './battle.js';
-import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, ownedRelics, swapRelic, gainRelic as takeRelic, KINDS, T, W, H, idx } from './world.js';
-import { CARDS, RELICS, SLOTS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
-import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
+import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, biomeAt, applyBoon, SIGILS, BIOME_KEYS, ownedRelics, swapRelic, gainRelic as takeRelic, KINDS, T, W, H, idx } from './world.js';
+import { CARDS, RELICS, SLOTS, BIOMES, LOOKS, LAIRS, ELEMENTS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
+import { $, el, icon, toast, modal, banner, encounter, sceneArt, foeLine, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -44,10 +46,10 @@ const savedRun = () => { try { const s = localStorage.getItem(SAVE); return s ? 
 
 function startRun(seed, loaded = null, cls = 'ember') {
   G.run = loaded || newRun(seed, cls); G.view = new WorldView(G.run); G.mode = 'map'; G.lock = false; G.won = false;
-  G.cm = costMap(G.run);
-  $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden');
+  G.cm = costMap(G.run); entered(true);
+  $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden'); $('#minimap').classList.remove('hidden');
   hud();
-  toast(loaded ? `Day ${G.run.day}. The march goes on.` : 'Break three sigils, then face the Gloom King.');
+  toast(loaded ? `Day ${G.run.day}. The march goes on.` : `Break the ${SIGILS} sigils, then face the Gloom King.`);
   save();
 }
 
@@ -58,7 +60,8 @@ function hud() {
   $('#gold').innerHTML = `${icon('coin', '#f2c14a', 3)}<span>${h.gold}</span>`;
   $('#day').innerHTML = `${icon('sun', '#ffd98a', 3)}<span>Day ${r.day}</span><small>week ${r.week + 1}</small>`;
   $('#move').innerHTML = `${icon('boot', '#6fb8ff', 3)}<div class="mpbar"><i style="width:${Math.max(0, h.mp / moveMax(r) * 100)}%"></i></div>`;
-  $('#sigils').innerHTML = ['colossus', 'broodmother', 'ashdrake'].map((k, i) => `<span class="sigil ${h.sigils.includes(k) ? 'on' : ''}">${icon('gem', ['#8dffb0', '#c070ff', '#ff6a2a'][i], 3)}</span>`).join('');
+  $('#sigils').innerHTML = LAIRS.map((k) => `<span class="sigil ${h.sigils.includes(k) ? 'on' : ''}">${icon('gem', '#' + SIGIL[k].toString(16), 3)}</span>`).join('');
+  minimap();
   $('#deck').innerHTML = `${icon('deck', '#9ad0ff', 3)}<span>${h.deck.length}</span>`;
   $('#codex').innerHTML = icon('book', '#c9a0ff', 3);
   $('#sound').innerHTML = icon(audio.muted ? 'mute' : 'sound', audio.muted ? '#7a7488' : '#e9e2d0', 3);
@@ -69,21 +72,21 @@ function hud() {
 // --- battles ---------------------------------------------------------------------------------------
 function fight(o, title) {
   return new Promise((resolve) => {
-    const r = G.run, t = r.world.type[idx(r.hero.x, r.hero.y)];
-    const arena = o.kind === 'citadel' ? 'throne' : o.kind === 'lair' ? 'lair' : t === T.ROAD ? 'road' : t === T.DIRT ? 'dirt' : 'grass';
+    const r = G.run;
+    const arena = o.kind === 'citadel' ? 'throne' : o.kind === 'lair' ? 'lair' : biomeAt(r.world, r.hero.x, r.hero.y);
     G.lock = true; showTip(null); G.view.showPath(null); sfx.fight();
     fade(() => {
       G.mode = 'battle'; audio.mode = 'battle';
       if (!r.stats.fights) toast('Drag a card onto a foe. Foes show what they will do next.');
-      $('#mapbar').classList.add('hidden'); $('#hint').classList.add('hidden');
+      $('#mapbar').classList.add('hidden'); $('#hint').classList.add('hidden'); $('#minimap').classList.add('hidden');
       G.battle = new Battle({
-        hero: r.hero, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, arena, week: r.week, seed: (r.seed ^ (o.id * 7919) ^ (r.day * 104729)) >>> 0, title,
+        hero: r.hero, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, arena, week: r.week, rank: World.rankOf(r, o), seed: (r.seed ^ (o.id * 7919) ^ (r.day * 104729)) >>> 0, title,
         onEnd: (result, info) => {
           r.stats.fights++;
           fade(() => {
             G.battle.destroy(); G.battle = null; G.mode = 'map'; audio.mode = 'map'; gfx.flash = 0;
-            $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden');
-            if (result === 'win') { r.hero.hp = info.hp; afterWin(r, o); } else r.hero.hp = 0;
+            $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden'); $('#minimap').classList.remove('hidden');
+            if (result === 'win') { r.hero.hp = info.hp; r.hero.gold += info.gold; r.stats.gold += info.gold; afterWin(r, o); } else r.hero.hp = 0;
             hud();
           }).then(() => resolve(result));
         },
@@ -117,7 +120,7 @@ function gameOver(won) {
   modal({
     title: won ? 'The Gloom lifts' : 'Your lantern goes dark',
     text: won ? 'The Gloom King is broken and the vale sees a dawn again.' : 'The vale stays in shadow. Another warden will take up the lantern.',
-    build(p) { p.appendChild(el('div', 'stats', `<span>Hero</span><b>${HEROES[h.cls].name}, level ${h.level}</b><span>Days marched</span><b>${r.day}</b><span>Battles fought</span><b>${r.stats.fights}</b><span>Sigils broken</span><b>${h.sigils.length}/3</b><span>Cards in deck</span><b>${h.deck.length}</b><span>Gold gathered</span><b>${r.stats.gold}</b><span>Map seed</span><b>${r.seed}</b>`)); },
+    build(p) { p.appendChild(el('div', 'stats', `<span>Hero</span><b>${HEROES[h.cls].name}, level ${h.level}</b><span>Days marched</span><b>${r.day}</b><span>Battles fought</span><b>${r.stats.fights}</b><span>Sigils broken</span><b>${h.sigils.length}/${SIGILS}</b><span>Cards in deck</span><b>${h.deck.length}</b><span>Gold gathered</span><b>${r.stats.gold}</b><span>Map seed</span><b>${r.seed}</b>`)); },
     buttons: [{ label: 'New Journey', value: 1 }],
   }).then(() => location.reload());
 }
@@ -138,16 +141,21 @@ function heroSheet() {
   const r = G.run, h = r.hero, by = {};
   for (const c of h.deck) { const e = CARDS[c.id].el || 'none'; by[e] = (by[e] || 0) + 1; }
   const mines = r.world.objects.filter((o) => o.kind === 'mine' && o.owned);
-  const facts = () => `<span>Movement</span><b>${moveMax(r)} a day</b><span>Income</span><b>${mines.reduce((t, o) => t + mineIncome(o), 0) + 6 * h.skills.estates} gold a day</b><span>Deck</span><b>${h.deck.length} cards</b><span>Keep</span><b>${r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare walls'}</b><span>Sigils</span><b>${h.sigils.length} of 3</b><span>Day</span><b>${r.day}, week ${r.week + 1}</b>`;
+  const facts = () => `<span>Movement</span><b>${moveMax(r)} a day</b><span>Income</span><b>${mines.reduce((t, o) => t + mineIncome(o), 0) + 6 * h.skills.estates} gold a day</b><span>Deck</span><b>${h.deck.length} cards</b><span>Keep</span><b>${r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare walls'}</b><span>Sigils</span><b>${h.sigils.length} of ${SIGILS}</b><span>Day</span><b>${r.day}, week ${r.week + 1}</b>`;
   // relics change hands only on the road, never in the middle of a fight
   return heroScreen(r, facts, G.mode === 'map' && !G.lock ? (id) => { swapRelic(r, id); G.view.syncVisibility(); sfx.click(); hud(); save(); } : null);
 }
 
 // A house: a short scene and a choice. Every option costs or risks something.
-async function house(o) {
+const FX_ICON = { gold: ['coin', '#f2c14a'], hp: ['heart', '#ff5a4a'], maxHp: ['heart', '#ff8ad0'], healHalf: ['heart', '#7de08a'], upRandom: ['up', '#7de08a'], upPick: ['up', '#7de08a'], relic: ['gem', '#c08aff'], xp: ['star', '#c08aff'], boon: ['star', '#f2c14a'],
+  addCard: ['deck', '#9ad0ff'], addRarity: ['deck', '#9ad0ff'], dupPick: ['deck', '#9ad0ff'], transformPick: ['deck', '#c08aff'], removePick: ['x', '#9ad0ff'], gamble: ['coin', '#ff9a3a'], gambleHp: ['skull', '#ff5a4a'], gambleBoon: ['sword', '#ff9a3a'], endMove: ['hour', '#9a93a8'], reveal: ['eye', '#9ad0ff'], rivalLevel: ['skull', '#ff5a4a'] };
+async function house(o, art, where) {
   const r = G.run, h = r.hero, e = eventFor(r, EVENTS);
-  const fx = await modal({ title: e.title, text: e.text,
-    build(p, close) { const col = el('div', 'row col'); for (const [label, effects, need] of e.options) { const b = el('button', 'btn stone', label); b.disabled = !!need && h.gold < need.gold; b.onclick = () => close(effects); col.appendChild(b); } p.appendChild(col); } });
+  const fx = await encounter({ art, where, title: e.title, text: e.text, options: e.options.map(([label, effects, need]) => {
+    const [head, ...rest] = label.split(': '), [ic, color] = FX_ICON[effects[effects.length - 1][0]] || ['gem', '#f2c14a'];
+    const tail = rest.join(': ');
+    return { label: head, detail: tail && tail[0].toUpperCase() + tail.slice(1), icon: ic, color, value: effects, disabled: !!need && h.gold < need.gold };
+  }) });
   const said = [];
   for (const one of fx) {
     const op = one[0];
@@ -178,11 +186,22 @@ async function clearGuard(o, title) {
 }
 
 // --- visiting things ---------------------------------------------------------------------------------
+const WARDENS = {
+  broodmother: 'Webs hang between the drowned trees like sails. Something vast shifts its weight above them, and the sigil pulses in its nest.',
+  colossus: 'A hill of old bones stands up. The sigil burns green behind its ribs where a heart would be.',
+  ashdrake: 'The ground is glass here. A long shape uncoils from the smoke, and the sigil glows at its throat.',
+  rimewyrm: 'The snow has a spine. It lifts a head rimed white, and the sigil is frozen into its brow.',
+  tempest: 'She stands where the lightning lands and does not flinch. The sigil turns slowly over her open hand.',
+};
 async function interact(o) {
   const r = G.run, h = r.hero, k = o.kind, v = G.view;
   G.lock = true; showTip(null); v.showPath(null);
   const done = () => { G.cm = costMap(r); hud(); if (G.mode === 'map' && h.hp > 0 && !G.won) { G.lock = false; save(); } };
   const refresh = () => v.refreshObject(o);
+  const land = biomeAt(r.world, o.x, o.y), where = BIOMES[land].name;
+  // every place opens as a scene: `ask` shows it with its choices and resolves to the one taken
+  const ask = (title, text, options, { what = k === 'stone' ? ['stone', STONE[o.stat]] : k, guards = [], note = '' } = {}) => encounter({ art: sceneArt(what, land, guards), where, title, text, note, options });
+  const LEAVE = { label: 'Leave', icon: 'x', color: '#9a93a8', cls: 'stone', value: 0 };
   if (o.used) { toast('Nothing more to find here.'); return done(); }
 
   if (k === 'rival') {
@@ -192,22 +211,24 @@ async function interact(o) {
     toast(`The ${name} is unhorsed for good.`);
     removeObject(r, o); refresh(); return done();
   }
-  if (k === 'house') { await house(o); refresh(); return done(); }
+  if (k === 'house') { await house(o, sceneArt('house', land), where); refresh(); return done(); }
   if (k === 'stack' || k === 'lair') {
-    const lead = FOES[o.group.reduce((a, b) => (FOES[b].tier > FOES[a].tier ? b : a))].name;
-    if (!(await clearGuard(o, k === 'lair' ? lead : ''))) return;
-    if (k === 'lair') { h.sigils.push(o.key); toast(`Sigil broken (${h.sigils.length}/3).`); if (h.sigils.length === 3) toast('The Hollow Throne is unsealed!'); }
+    const lead = FOES[o.group.reduce((a, b) => (FOES[b].tier > FOES[a].tier ? b : a))];
+    if (k === 'lair') await ask(lead.name, WARDENS[o.key], [{ label: 'Break the sigil', detail: `Fight ${foeLine(o.group)}`, icon: 'sword', color: '#ff8a70', cls: 'red', value: 1 }], { what: lead.model, note: `Sigils broken: <b>${h.sigils.length} of ${SIGILS}</b>${lead.weak ? ` · weak to <b>${ELEMENTS[lead.weak].name}</b>` : ''}` });
+    if (!(await clearGuard(o, k === 'lair' ? lead.name : ''))) return;
+    if (k === 'lair') { h.sigils.push(o.key); toast(`Sigil broken (${h.sigils.length}/${SIGILS}).`); if (h.sigils.length === SIGILS) toast('The Hollow Throne is unsealed!'); }
     removeObject(r, o); refresh(); return done();
   }
   if (k === 'citadel') {
-    if (h.sigils.length < 3) { toast(`Sealed. Break ${3 - h.sigils.length} more sigil${h.sigils.length === 2 ? '' : 's'}.`); return done(); }
-    const go = await modal({ title: 'The Hollow Throne', text: 'The Gloom King waits inside with his guard. There is no way back from this fight.', buttons: [{ label: 'Enter', cls: 'red', value: 1 }, { label: 'Not yet', cls: 'stone', value: 0 }] });
+    const left = SIGILS - h.sigils.length;
+    const go = await ask('The Hollow Throne', left ? 'The gate is one slab of black glass. Sigil-light crawls across it and holds it shut.' : 'The seal is broken and the gate stands open. The Gloom King waits inside with his guard. There is no way back from this fight.',
+      left ? [LEAVE] : [{ label: 'Enter', detail: 'Face the Gloom King', icon: 'skull', color: '#ff8a70', cls: 'red', value: 1 }, { ...LEAVE, label: 'Not yet' }], { what: 'king', note: left ? `Sealed. Break <b>${left}</b> more sigil${left > 1 ? 's' : ''}.` : '' });
     if (!go) return done();
     if (!(await clearGuard(o, 'The Gloom King'))) return;
     G.won = true; sfx.win(); gameOver(true); return;
   }
   if (o.group) { // guarded
-    const go = await modal({ title: KINDS[k].name, text: `Guarded. Threat: <b>${threatName(o)}</b>.`, buttons: [{ label: 'Fight', cls: 'red', value: 1 }, { label: 'Leave', cls: 'stone', value: 0 }] });
+    const go = await ask(KINDS[k].name, KINDS[k].tip, [{ label: 'Fight', detail: `Threat: ${threatName(o)}`, icon: 'sword', color: '#ff8a70', cls: 'red', value: 1 }, LEAVE], { guards: o.group, note: `Guarded by ${foeLine(o.group)}.` });
     if (!go) return done();
     if (!(await clearGuard(o))) return;
     refresh();
@@ -215,8 +236,9 @@ async function interact(o) {
 
   if (k === 'chest') {
     const gold = chestGold(r, o);
-    const pick = await modal({ title: o.rich ? 'Warded Chest' : 'Chest', text: 'Coins on top, something wrapped in cloth beneath, and a stoppered draught.', buttons: [{ label: `Take ${gold} gold`, value: 'gold' }, { label: 'Take a card', cls: 'stone', value: 'card' }, { label: 'Drink: +4 max HP', cls: 'stone', value: 'hp' }] });
-    if (pick === 'gold') { h.gold += gold; r.stats.gold += gold; sfx.coin(); } else if (pick === 'hp') { h.maxHp += 4; h.hp += 4; sfx.heal(); } else {
+    const pick = await ask(o.rich ? 'Warded Chest' : 'Chest', 'Coins on top, something wrapped in cloth beneath, and a stoppered draught. Only one will survive the lid closing.', [
+      { label: 'Take the gold', detail: `+${gold} gold`, icon: 'coin', value: 'gold' }, { label: 'Take the bundle', detail: 'Choose one of three cards', icon: 'deck', color: '#9ad0ff', value: 'card' }, { label: 'Drink the draught', detail: '+3 max HP', icon: 'heart', color: '#ff8ad0', value: 'hp' }]);
+    if (pick === 'gold') { h.gold += gold; r.stats.gold += gold; sfx.coin(); } else if (pick === 'hp') { h.maxHp += 3; h.hp += 3; sfx.heal(); } else {
       const cards = chestCards(r, o);
       const i = await pickCard({ title: 'Chest', text: 'Choose one.', cards, skip: null });
       h.deck.push(cards[i]);
@@ -224,19 +246,39 @@ async function interact(o) {
     removeObject(r, o); refresh();
   } else if (k === 'camp') {
     const heal = campHeal(r);
-    const go = await modal({ title: 'Campfire', text: 'The embers will last one night. Rest, or work on your gear by the light?', buttons: [{ label: `Rest: heal ${heal} HP`, value: 'rest', disabled: heal <= 0 }, { label: 'Hone: upgrade a card', cls: 'stone', value: 'hone' }, { label: 'Save it', cls: 'stone', value: 0 }] });
+    const go = await ask('Campfire', 'The embers will last one night. Rest, or work on your gear by the light?', [
+      { label: 'Rest', detail: `Heal ${heal} HP`, icon: 'heart', color: '#7de08a', value: 'rest', disabled: heal <= 0 }, { label: 'Hone', detail: 'Upgrade a card', icon: 'up', color: '#7de08a', value: 'hone' }, { ...LEAVE, label: 'Save it' }]);
     if (go === 'rest') { h.hp += heal; o.used = true; sfx.heal(); refresh(); }
     else if (go === 'hone' && (await upgradeOne('Campfire'))) { o.used = true; refresh(); }
   } else if (k === 'forge') {
-    if (await upgradeOne('Rune Forge')) { o.used = true; refresh(); }
+    if ((await ask('Rune Forge', 'The coals never went out. One working is left in it.', [{ label: 'Work the forge', detail: 'Upgrade a card', icon: 'up', color: '#ff9a3a', value: 1 }, LEAVE])) && (await upgradeOne('Rune Forge'))) { o.used = true; refresh(); }
   } else if (k === 'purge') {
-    const i = await pickCard({ title: 'Still Pool', text: 'Let one card sink beneath the water, for good.', cards: h.deck, skip: 'Leave', grid: true });
-    if (i >= 0) { const [c] = h.deck.splice(i, 1); o.used = true; sfx.debuff(); toast(`${cardView(c).name} removed.`); refresh(); }
+    if (await ask('Still Pool', 'The water is clear to the bottom, and the bottom is a long way down. What sinks here stays sunk.', [{ label: 'Let a card sink', detail: 'Remove a card from your deck, for good', icon: 'drop', color: '#50d8ff', value: 1 }, LEAVE])) {
+      const i = await pickCard({ title: 'Still Pool', text: 'Let one card sink beneath the water, for good.', cards: h.deck, skip: 'Leave', grid: true });
+      if (i >= 0) { const [c] = h.deck.splice(i, 1); o.used = true; sfx.debuff(); toast(`${cardView(c).name} removed.`); refresh(); }
+    }
   } else if (k === 'mine') {
     if (!o.owned) { o.owned = true; o.seized = false; sfx.coin(); toast(`Mine claimed: +${mineIncome(o)} gold each day.`); refresh(); } else toast('Your miners are hard at work.');
   } else if (k === 'altar') {
     await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, ownedRelics(h)) }));
     o.used = true; refresh();
+  } else if (k === 'archive') {
+    const cards = rollCards(r.rng, 3, { lean: lean(r), only: 'rare' }), i = await pickCard({ title: 'Sunken Archive', text: 'Three pages survived the damp. You can carry one out.', cards, skip: 'Leave them' });
+    if (i >= 0) { h.deck.push(cards[i]); o.used = true; sfx.buff(); refresh(); }
+  } else if (k === 'stone') {
+    const [name, text] = BOONS[o.stat];
+    if (await ask('Standing Stone', `Wardens long dead cut their craft into this stone. The runes are still warm. ${text}`, [{ label: 'Trace the runes', detail: `+1 ${name}, for good`, icon: BOONS[o.stat][2], value: 1 }, LEAVE])) { applyBoon(r, o.stat); o.used = true; sfx.buff(); toast(`+1 ${name}`); refresh(); }
+  } else if (k === 'spring') {
+    const dry = o.at === r.week, heal = Math.min(10, h.maxHp - h.hp);
+    if (await ask('Moonwell', 'The water holds a moon that is not in the sky. It fills again each week.', [{ label: dry ? 'Dry until next week' : 'Drink', detail: `Heal ${heal} HP and ride on as if the day had just begun`, icon: 'drop', color: '#9fd8ff', value: 1, disabled: dry }, LEAVE])) { h.hp += heal; h.mp = moveMax(r); o.at = r.week; sfx.heal(); toast('The day starts over.'); }
+  } else if (k === 'gate') {
+    const others = r.world.objects.filter((g) => g.kind === 'gate' && g !== o && !g.gone && r.seen[idx(g.x, g.y)]);
+    const to = await ask('Waygate', 'The arch hums. Through it, other skies. A gate only opens on gates you have already found.', [
+      ...others.map((g) => ({ label: BIOMES[biomeAt(r.world, g.x, g.y)].name, detail: `Step through: ${Math.round(Math.hypot(g.x - o.x, g.y - o.y))} tiles away`, icon: 'star', color: '#7fe8ff', value: g })), LEAVE], { note: others.length ? '' : 'No other waygate found yet.' });
+    if (to) { // arrive on the nearest open tile beside the far gate
+      const spot = [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([dx, dy]) => [to.x + dx, to.y + dy]).find(([x, y]) => World.canStand(r, x, y));
+      if (spot) { sfx.buff(); await fade(() => { h.x = spot[0]; h.y = spot[1]; reveal(r); v.placeHero(h.x, h.y); v.syncVisibility(); v.follow = true; }); entered(); } else toast('The far side is blocked.');
+    }
   } else if (k === 'tower') {
     reveal(r, o.x, o.y, 9); o.used = true; v.syncVisibility(); sfx.buff(); toast('You see for miles.'); refresh();
   } else if (k === 'merchant') {
@@ -245,12 +287,13 @@ async function interact(o) {
   } else if (k === 'keep') {
     for (;;) {
       const rested = r.keepRested === r.week;
-      const a = await modal({ title: "Wardens' Keep", text: 'Home. The hearth is warm and the quartermaster is awake.', buttons: [
-        { label: rested ? 'Rested this week' : 'Rest (heal fully)', value: 'rest', disabled: rested || h.hp >= h.maxHp }, { label: r.mustered === r.week ? 'Mustered this week' : 'Weekly muster', value: 'muster', disabled: r.mustered === r.week },
-        { label: 'Quartermaster', cls: 'stone', value: 'shop' }, { label: 'Buildings', cls: 'stone', value: 'works' }, { label: 'Leave', cls: 'stone', value: 0 }] });
+      const a = await ask("Wardens' Keep", 'Home. The hearth is warm and the quartermaster is awake.', [
+        { label: 'Rest', detail: rested ? 'Rested this week' : 'Heal fully, once a week', icon: 'heart', color: '#7de08a', value: 'rest', disabled: rested || h.hp >= h.maxHp },
+        { label: 'Weekly muster', detail: r.mustered === r.week ? 'Mustered this week' : 'Upgrade a card, remove a card, or +4 max HP', icon: 'up', color: '#7de08a', value: 'muster', disabled: r.mustered === r.week },
+        { label: 'Quartermaster', detail: 'Cards and relics, new stock every week', icon: 'coin', value: 'shop' }, { label: 'Buildings', detail: r.built.length ? r.built.map((x) => BUILDINGS[x].name).join(', ') : 'Raise a forge, a library, stables, an exchange', icon: 'stone', color: '#a8c070', value: 'works' }, LEAVE]);
       if (a === 'rest') { h.hp = h.maxHp; r.keepRested = r.week; sfx.heal(); hud(); }
       else if (a === 'muster') {
-        const m = await modal({ title: 'Weekly muster', text: 'Once a week the Keep can spare you one thing.', buttons: [{ label: 'Train: upgrade a card', value: 'up' }, { label: 'Drill: remove a card', value: 'cut' }, { label: 'Feast: +4 max HP', value: 'hp' }, { label: 'Later', cls: 'stone', value: 0 }] });
+        const m = await ask('Weekly muster', 'Once a week the Keep can spare you one thing.', [{ label: 'Train', detail: 'Upgrade a card', icon: 'up', color: '#7de08a', value: 'up' }, { label: 'Drill', detail: 'Remove a card', icon: 'x', color: '#9ad0ff', value: 'cut' }, { label: 'Feast', detail: '+4 max HP', icon: 'heart', color: '#ff8ad0', value: 'hp' }, { ...LEAVE, label: 'Later' }]);
         let took = m === 'hp';
         if (m === 'hp') { h.maxHp += 4; h.hp += 4; sfx.heal(); }
         else if (m === 'up') took = await upgradeOne('Weekly muster');
@@ -263,6 +306,29 @@ async function interact(o) {
     }
   }
   done();
+}
+
+// Which region the hero stands in. Crossing a border is announced once.
+function entered(quiet) {
+  const land = biomeAt(G.run.world, G.run.hero.x, G.run.hero.y);
+  if (land !== G.land && !quiet) { banner(BIOMES[land].name, '#' + LOOKS[land].mote[0].toString(16).padStart(6, '0')); sfx.buff(); }
+  G.land = land;
+}
+
+// The minimap: what you have seen, by region, with what still matters marked on it.
+const MARK = { keep: 0xf2c14a, citadel: 0xb264ff, stack: 0xff5a4a, rival: 0xff2a3a, gate: 0x7fe8ff, lair: 0xffffff };
+function minimap() {
+  const r = G.run, w = r.world, cv = $('#minimap canvas'), ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
+  const put = (i, hex, k = 1) => { px[i * 4] = (hex >> 16 & 255) * k; px[i * 4 + 1] = (hex >> 8 & 255) * k; px[i * 4 + 2] = (hex & 255) * k; px[i * 4 + 3] = 255; };
+  for (let i = 0; i < W * H; i++) {
+    if (!r.seen[i]) { put(i, 0x0b0a12); continue; }
+    const L = LOOKS[BIOME_KEYS[w.biome[i]]], t = w.type[i];
+    put(i, t === T.WATER ? L.water[1] : t === T.ROCK ? L.ground[4][2] : t === T.ROAD ? L.ground[1][1] : L.map, t === T.TREES ? 0.7 : 1);
+  }
+  for (const o of w.objects) if (!o.gone && !o.used && r.seen[idx(o.x, o.y)] && o.kind !== 'gold') put(idx(o.x, o.y), o.kind === 'lair' ? SIGIL[o.key] : MARK[o.kind] ?? 0xffe9a0);
+  if (Math.floor(gfx.time * 2) % 2) put(idx(r.hero.x, r.hero.y), 0xffffff); else put(idx(r.hero.x, r.hero.y), 0xffb060);
+  ctx.putImageData(img, 0, 0);
+  $('#minimap small').textContent = BIOMES[biomeAt(w, r.hero.x, r.hero.y)].name;
 }
 
 // The Keep's buildings: raise them with gold, then use what they offer.
@@ -363,6 +429,7 @@ function travel(path) {
     const s = steps[i];
     h.x = s.x; h.y = s.y; h.mp = mp0 - s.cost;
     if (reveal(r)) v.syncVisibility();
+    entered();
     if (i % 2) sfx.step();
     const o = objectAt(r, s.x, s.y);
     if (o && o.kind === 'gold') { const g = pileGold(r, o); h.gold += g; r.stats.gold += g; removeObject(r, o); v.refreshObject(o); sfx.coin(); const p = v.tileScreen(s.x, s.y, 0.8); floatText(`+${g}`, p.x, p.y, '#f2c14a'); }
@@ -403,9 +470,10 @@ function describe(o) {
     name = o.kind === 'lair' ? FOES[o.key].name : Object.entries(counts).map(([n, c]) => (c > 1 ? `${c} ${n}s` : n)).join(' + ');
     extra = `<div class="threat" style="color:${['', '#7de08a', '#f2c14a', '#ff8a4a', '#c08aff', '#ff5a4a'][o.tier]}">Threat: ${threatName(o)}</div>`;
   } else if (o.group) extra = `<div class="threat" style="color:#ff8a4a">Guarded · ${threatName(o)}</div>`;
+  if (o.kind === 'stone') extra += `<div class="threat" style="color:#f2c14a">Teaches ${BOONS[o.stat][0]}</div>`;
   if (o.used) extra += '<div class="threat" style="color:#9a93a8">Already used</div>';
   if (o.kind === 'mine' && o.owned) extra += '<div class="threat" style="color:#6fb8ff">Yours</div>';
-  if (o.kind === 'citadel') extra = `<div class="threat" style="color:#c08aff">Sigils ${G.run.hero.sigils.length}/3</div>`;
+  if (o.kind === 'citadel') extra = `<div class="threat" style="color:#c08aff">Sigils ${G.run.hero.sigils.length}/${SIGILS}</div>`;
   return `<h4>${name}</h4>${tip}${extra}`;
 }
 
@@ -461,6 +529,8 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 addEventListener('blur', () => keys.clear());
 
+for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) $('#minimap').addEventListener(ev, (e) => e.stopPropagation());
+$('#minimap').onclick = (e) => { const c = $('#minimap canvas').getBoundingClientRect(); G.view.follow = false; G.view.centerOn(clamp(Math.floor((e.clientX - c.left) / c.width * W), 0, W - 1), clamp(Math.floor((e.clientY - c.top) / c.height * H), 0, H - 1)); };
 $('#endday').onclick = () => { sfx.click(); nextDay(); };
 $('#center').onclick = () => { sfx.click(); G.view.follow = true; };
 $('#deck').onclick = () => { sfx.click(); showDeck('Your deck', G.run.hero.deck); };
@@ -488,6 +558,7 @@ function frame(now) {
       if (kx || ky) G.view.pan(-kx * sp, -ky * sp);
     }
     G.view.update(dt); G.view.render();
+    if (G.mode === 'map' && (G.mapTick = (G.mapTick || 0) + dt) > 0.5) { G.mapTick = 0; minimap(); }
   }
   requestAnimationFrame(frame);
 }
@@ -516,6 +587,7 @@ document.fonts.ready.then(() => {
     const o = { id: 1, kind: params.get('arena') || 'stack', tier: 2, group: params.get('battle').split(','), x: 0, y: 0 };
     if (params.get('herald')) Object.assign(o, { kind: 'rival', cls: params.get('herald'), level: +params.get('level') || 3, relics: ['tinshield'], tier: 4 });
     G.run.hero.relics.push(...(params.get('relics') || '').split(',').filter(Boolean));
+    if (G.run.world.sites[params.get('land')]) { const at = G.run.world.sites[params.get('land')]; o.x = G.run.hero.x = at.x; o.y = G.run.hero.y = at.y + 1; } // fight in that region
     if (params.get('deck')) G.run.hero.deck = params.get('deck').split(',').map((id) => ({ id, up: false }));
     clearGuard(o, '').then((won) => { if (won) toast('Test battle won.'); });
   } else if (params.has('play')) startRun(+params.get('seed') || 3, null, params.get('hero') || 'ember');

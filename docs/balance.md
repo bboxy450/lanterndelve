@@ -38,8 +38,8 @@ it wins 30 of 90, in about 33 days and 33 fights.
 - Change difficulty in steps of 5 to 10 percent.
 
 **The map**
-- Movement is the resource of a day. 18 movement on a 40 by 30 map puts the far corner about two
-  days away, and gives roughly one fight and two or three visits a day.
+- Movement is the resource of a day. 18 movement on the first 40 by 30 map put the far corner about two
+  days away (the map is now 72 by 54: see the long journey below), and gives roughly one fight and two or three visits a day.
 - Cheap pickups near home are free, so the first days feel productive. What is guarded is worth more
   than what is not: guarded chests pay 1.6 times and always hold a rare card, deeper mines pay more.
 - Time must cost something. Days do not heal; victories, fires and the Keep do. Foes gain 10 percent
@@ -117,6 +117,27 @@ read for this pass; the conventions are common to many games and the numbers fol
 - **What the test bot shows:** over 240 journeys the win rate moved from 167 to 170 (Ember 59 to 60,
   Tidecaller 40 to 40, Rimeguard 68 to 70 of 80 each). The bot never plans a combo, so this says
   the new cards do not break the floor, not that they are balanced at the top.
+
+## The long journey (72 by 54, seven lands, five wardens)
+
+The first game ran about 23 days and 33 fights. The operator beat it and asked for a much longer one.
+
+- **What the first attempt showed.** Tripling the map with the old rules let the test bot win 30 of
+  30: after 88 fights a hero is level 14 with about +9 on every stat, and foes that only gain health
+  with time cannot keep up. Three things were done about it.
+- **The land makes its foes.** Each region has a rank from 0 (the vale) to 4 (the Hollow). A foe gains
+  25% health and 1.5 Might per rank, and a warden counts one rank above its land (`HARD` in
+  combat.js). Time still adds health, but 6% a week instead of 10%, because the journey is nine
+  weeks long instead of four. Heralds grow every other week instead of every week.
+- **Fewer free stats.** Six standing stones, not ten. A chest's draught gives 3 max health, not 4,
+  and there are 22 chests on a map three times the size, not 28.
+- **The Gloom's deadline moved** from the seventh week to the fifteenth: it is there to end a
+  stalled journey, not to hurry a normal one.
+- **Measured (60 bot journeys):** won 31, about 62 days and 87 fights for a win. Health lost per won
+  fight: 1.5 in the vale, 3.3 in the mire and barrows, 10.7 in the far lands, 20 against a warden,
+  62 against the King. Ember Warden 15 of 20, Rimeguard 10 of 20, Tidecaller 6 of 20.
+- **The Tidecaller** got 6 more health and 4 Block (was 2) from Storm Glass on a Water card. She is
+  still the bot's weakest hero by a wide margin; the bot does not set up Wet before Storm.
 
 ## Not done yet
 

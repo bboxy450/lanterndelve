@@ -6,16 +6,37 @@
 
 import { THREE, gfx, shared, renderScene, litMaterial } from './gfx.js';
 import { Vox, vox, model, mats } from './models.js';
-import { T, W, H, KINDS, idx, inside, footprint } from './world.js';
-import { FOES, HERALDS } from './data.js';
+import { T, W, H, KINDS, idx, inside, footprint, biomeAt } from './world.js';
+import { FOES, HERALDS, LOOKS } from './data.js';
 import { hash2, fbm, clamp, lerp } from './util.js';
 
 const S = 4; // terrain cells per tile edge
-const SIGIL = { colossus: 0x8dffb0, broodmother: 0xc070ff, ashdrake: 0xff6a2a };
-const GROUND = {
-  [T.GRASS]: [0x3f7040, 0x4a7d44, 0x386838], [T.ROAD]: [0x8a8474, 0x9a9482, 0x736e60], [T.DIRT]: [0x6f563a, 0x7c6242, 0x644d33],
-  [T.WATER]: [0x1c3550, 0x1c3550, 0x1c3550], [T.ROCK]: [0x5a5866, 0x64626f, 0x504e5c], [T.TREES]: [0x2c5332, 0x33603a, 0x284c2e],
-};
+export const SIGIL = { broodmother: 0xc070ff, colossus: 0x8dffb0, ashdrake: 0xff6a2a, rimewyrm: 0x9fe8ff, tempest: 0xffe08a };
+export const STONE = { atk: 0xff8a5a, def: 0x7fc4ff, lore: 0xc08aff };
+// What drifts in a region's air: fireflies, spores, embers, snow, rain. One pool of specks follows the camera.
+const MOTES = { drift: [0.25, 0.15, 0, 0.05], rise: [0.2, 0.2, 0.7, 0.05], fall: [0.5, 0.2, -0.9, 0.055], rain: [0.1, 0.05, -9, 0.03] }; // [sway, wander, lift, size]
+class Motes {
+  constructor(scene, n = 150) {
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }), n);
+    this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.p = Array.from({ length: n }, (_, i) => ({ x: hash2(i, 1, 7) * 18 - 9, y: hash2(i, 2, 7) * 5, z: hash2(i, 3, 7) * 18 - 9, ph: i * 2.4 }));
+    this.m = new THREE.Matrix4(); this.c = new THREE.Color(); this.now = new THREE.Color(0);
+    scene.add(this.mesh);
+  }
+  update(dt, t, target, look) {
+    const [hex, how] = look.mote, [sway, wander, lift, size] = MOTES[how], rain = how === 'rain';
+    this.now.lerp(this.c.set(hex), 1 - Math.exp(-dt * 2));
+    this.mesh.material.color.copy(this.now).multiplyScalar(how === 'fall' ? 1.1 : 2.2);
+    this.p.forEach((p, i) => {
+      p.y += lift * dt; p.x += Math.sin(t * 0.7 + p.ph) * sway * dt + (rain ? -2.2 * dt : 0); p.z += Math.cos(t * 0.5 + p.ph * 1.3) * wander * dt;
+      if (p.y > 5) p.y -= 5; if (p.y < 0) p.y += 5; if (p.x < -9) p.x += 18; if (p.x > 9) p.x -= 18;
+      const tw = how === 'drift' ? 0.4 + 0.6 * Math.max(0, Math.sin(t * 1.7 + p.ph)) : 1;
+      this.m.makeScale(size * tw, size * (rain ? 9 : 1) * tw, size * tw).setPosition(target.x + p.x, p.y + 0.2, target.z + p.z);
+      this.mesh.setMatrixAt(i, this.m);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
 
 export class WorldView {
   constructor(run) {
@@ -35,6 +56,8 @@ export class WorldView {
     for (let i = 0; i < 10; i++) { const l = new THREE.PointLight(0xffffff, 0, 7, 1.6); scene.add(l); this.lamps.push(l); }
     this.sources = [];
 
+    this.look = (x, y) => LOOKS[biomeAt(run.world, clamp(x, 0, W - 1), clamp(y, 0, H - 1))];
+    this.motes = new Motes(scene);
     this.buildTerrain();
     this.buildProps();
     this.objs = new Map();
@@ -96,12 +119,13 @@ export class WorldView {
       for (let cy = 0; cy < S; cy++) for (let cx = 0; cx < S; cx++) {
         const gx = tx * S + cx, gy = ty * S + cy;
         // ragged borders: edge cells sometimes take the neighbouring tile's ground
-        let ct = t;
+        let nx = tx, ny = ty;
         const r = hash2(gx, gy, seed);
-        if (cx === 0 && r < 0.4) ct = typeAt(tx - 1, ty); else if (cx === S - 1 && r > 0.6) ct = typeAt(tx + 1, ty);
-        else if (cy === 0 && r < 0.4) ct = typeAt(tx, ty - 1); else if (cy === S - 1 && r > 0.6) ct = typeAt(tx, ty + 1);
+        if (cx === 0 && r < 0.4) nx--; else if (cx === S - 1 && r > 0.6) nx++;
+        else if (cy === 0 && r < 0.4) ny--; else if (cy === S - 1 && r > 0.6) ny++;
+        let ct = typeAt(nx, ny);
         if (ct === T.WATER || t === T.WATER) ct = t;
-        const pal = GROUND[ct];
+        const pal = this.look(nx, ny).ground[ct]; // the neighbour's region too, so regions meet in a ragged line
         c.set(pal[Math.floor(hash2(gx, gy, seed + 5) * 3)]);
         const patch = 0.82 + fbm(gx / 9, gy / 9, seed + 9, 2) * 0.36;
         const dark = ct === T.ROAD && hash2(gx >> 1, gy, seed + 3) < 0.16 ? 0.72 : 1;
@@ -144,11 +168,12 @@ export class WorldView {
       if (!near) continue;
       for (let k = 0; k < 4; k++) {
         const sx = tx + (k & 1) * 0.5 + 0.25, sz = ty + (k >> 1) * 0.5 + 0.25, n = hash2(tx * 2 + (k & 1), ty * 2 + (k >> 1), seed + 77);
-        wv.b(sx, -0.3, sz, 0.5, 0.08, 0.5, n > 0.93 ? 0x3f7fb0 : n > 0.5 ? 0x1d4468 : 0x183a5c);
+        const L = this.look(tx, ty); wv.b(sx, -0.3, sz, 0.5, 0.08, 0.5, L.water[n > 0.93 ? 2 : n > 0.5 ? 1 : 0], L.glow * (n > 0.93 ? 1.4 : n > 0.5 ? 1 : 0.7));
       }
     }
     const water = wv.build(1);
-    if (water.userData.lit) { water.userData.lit.castShadow = false; this.scene.add(water); }
+    if (water.userData.lit) water.userData.lit.castShadow = false;
+    this.scene.add(water);
   }
 
   heightAt(wx, wz) {
@@ -164,28 +189,26 @@ export class WorldView {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = type[idx(x, y)], r = hash2(x, y, seed + 21), r2 = hash2(x, y, seed + 22), r3 = hash2(x, y, seed + 23);
       const at = (dx, dz) => ({ x: x + 0.5 + dx, z: y + 0.5 + dz, y: this.heightAt(x + 0.5 + dx, y + 0.5 + dz) - 0.03 });
+      const L = this.look(x, y), one = (m, k) => (Array.isArray(m) ? vox(m[0], m[1]) : vox(m, k));
       if (t === T.TREES) {
         const n = 1 + (r > 0.35 ? 1 : 0) + (r > 0.8 ? 1 : 0);
         for (let i = 0; i < n; i++) {
           const a = hash2(x * 3 + i, y * 3, seed + 31), b = hash2(x * 3, y * 3 + i, seed + 32), k = hash2(x + i * 7, y, seed + 33);
-          v.put(vox(k < 0.62 ? 'pine' : k < 0.95 ? 'oak' : 'dead', Math.floor(a * 3)), { ...at((a - 0.5) * 0.7, (b - 0.5) * 0.7), s: u * (0.75 + k * 0.6), ry: Math.floor(b * 4) * 1.5708 });
+          v.put(one(L.trees[Math.floor(k * L.trees.length)], Math.floor(a * 3)), { ...at((a - 0.5) * 0.7, (b - 0.5) * 0.7), s: u * (0.75 + k * 0.6), ry: Math.floor(b * 4) * 1.5708 });
         }
-        if (r3 < 0.1) v.put(vox('glowcap'), { ...at(0.3, 0.34), s: u });
+        if (r3 < 0.1) v.put(one(L.small[L.small.length - 1], 0), { ...at(0.3, 0.34), s: u });
       } else if (t === T.ROCK) {
         let n = 0;
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (rockish(x + dx, y + dy)) n++;
         const tall = n >= 9 ? 3 + Math.floor(r * 2) : n >= 7 ? 1 + Math.floor(r * 2) : 0;
-        v.put(vox('mountain', tall + Math.floor(r2 * 3) * 5), { ...at((r2 - 0.5) * 0.2, (r3 - 0.5) * 0.2), s: u * (1.02 + r * 0.16), ry: Math.floor(r3 * 4) * 1.5708 });
+        v.put(vox(L.mountain, tall + Math.floor(r2 * 3) * 5), { ...at((r2 - 0.5) * 0.2, (r3 - 0.5) * 0.2), s: u * (1.02 + r * 0.16), ry: Math.floor(r3 * 4) * 1.5708 });
       } else if (t === T.WATER) {
         let shore = false;
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inside(x + dx, y + dy) && type[idx(x + dx, y + dy)] !== T.WATER) shore = true;
-        if (shore && r < 0.3) { const p = at((r2 - 0.5) * 0.6, (r3 - 0.5) * 0.6); v.put(vox('reed'), { ...p, y: -0.3, s: u }); }
-      } else if (occ[idx(x, y)] < 0 && t !== T.ROAD) {
-        const p = at((r2 - 0.5) * 0.7, (r3 - 0.5) * 0.7);
-        if (r < 0.16) v.put(vox('tuft'), { ...p, s: u });
-        else if (r < 0.2) v.put(vox('bush', Math.floor(r2 * 2)), { ...p, s: u * 0.8 });
-        else if (r < 0.245) v.put(vox('rock', Math.floor(r3 * 2)), { ...p, s: u * 0.8 });
-        else if (r < 0.255 && t === T.DIRT) v.put(vox('dead'), { ...p, s: u * 0.7 });
+        if (shore && r < 0.3 && !L.glow) { const p = at((r2 - 0.5) * 0.6, (r3 - 0.5) * 0.6); v.put(vox('reed'), { ...p, y: -0.3, s: u }); }
+      } else if (occ[idx(x, y)] < 0 && t !== T.ROAD && r < 0.26) {
+        const p = at((r2 - 0.5) * 0.7, (r3 - 0.5) * 0.7), m = L.small[Math.floor(r / 0.26 * L.small.length)];
+        v.put(one(m, Math.floor(r2 * 2)), { ...p, s: u * 0.85 });
       }
     }
     this.scene.add(v.build(1));
@@ -215,7 +238,11 @@ export class WorldView {
       // show the rest of the pack as smaller figures
       o.group.filter((_, i) => i !== o.group.indexOf(key)).slice(0, 2).forEach((k, i) => { const s = foeModel(k, 0.46); s.position.set(i ? 0.38 : -0.38, 0, 0.28 - i * 0.1); g.add(s); });
     } else {
-      g.add(model(kind === 'mine' ? 'mine' : kind, kind === 'mine' ? (o.owned ? 1 : undefined) : undefined));
+      g.add(model(kind, kind === 'mine' ? (o.owned ? 1 : undefined) : kind === 'stone' ? STONE[o.stat] : undefined));
+      if (kind === 'stone' && !o.used) lamp(0, 0.6, 0.3, STONE[o.stat], 4);
+      if (kind === 'gate') lamp(0, 0.7, 0.2, 0x7fe8ff, 6);
+      if (kind === 'archive') lamp(0, 0.6, 0, 0xc9a0ff, 5);
+      if (kind === 'spring') lamp(0, 0.5, 0, 0x9fd8ff, 5);
       if (kind === 'camp') { const f = model('flame'); g.add(f); entry.parts.flame = f; lamp(0, 0.5, 0, 0xff8a30, 7); }
       if (kind === 'keep') { lamp(0, 0.6, 1.2, 0xffb060, 10); lamp(-1.3, 1.2, 0.5, 0xffa040, 4); lamp(1.3, 1.2, 0.5, 0xffa040, 4); }
       if (kind === 'citadel') { lamp(0, 0.8, 1.3, 0xa050ff, 9); lamp(0, 3, 0, 0x9040ff, 6); }
@@ -377,6 +404,7 @@ export class WorldView {
       l.intensity = s.power * (0.86 + Math.sin(t * 9 + s.seed) * 0.07 + Math.sin(t * 23 + s.seed * 3) * 0.05);
       l.distance = 4.5 + s.power * 0.45;
     });
+    this.motes.update(dt, t, this.target, this.look(Math.floor(tx), Math.floor(tz)));
     this.moon.target.position.set(tx, 0, tz);
     this.moon.position.set(tx - 14, 30, tz + 9);
   }

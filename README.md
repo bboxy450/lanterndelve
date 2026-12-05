@@ -3,14 +3,20 @@
 An adventure map with deck-building battles, in 3D pixel art, in your browser.
 
 The Gloom has swallowed the vale. You ride out from the Wardens' Keep with a lantern and ten cards.
-Explore the dark, claim mines, forge and prune your deck, break the three sigils, and put out the
-Gloom King.
+Cross seven lands, claim mines, forge and prune your deck, break the five sigils, and put out the
+Gloom King. A journey is about sixty days and ninety fights.
 
 **[Play it](https://bboxy450.github.io/lanternmarch/)**
 
 ![A battle in the forest](media/battle.png)
 
 ![The adventure map](media/map.png)
+
+![Where the Cinder Marches meet the Rimewaste and the Thunder Steps](media/regions.png)
+
+![A sigil warden's lair, opened as a scene](media/encounter.png)
+
+![A card that asks which](media/choose.png)
 
 ![Three heroes](media/heroes.png)
 
@@ -22,18 +28,26 @@ Gloom King.
 
 ## What is in it
 
-- **An adventure map.** A 40 by 30 tile vale, different for every seed. You have movement for each
-  day, roads are faster, and the fog lifts as you ride. Foes hold the tiles around them: you can step
-  in, but not past.
+- **An adventure map.** 72 by 54 tiles, different for every seed. You have movement for each day,
+  roads are faster, and the fog lifts as you ride. Foes hold the tiles around them: you can step in,
+  but not past. A minimap shows what you have seen; click it to look there.
+- **Seven lands.** The Lantern Vale around your Keep, the Drowned Mire, the Bone Barrows, the Cinder
+  Marches with their lava, the Rimewaste under snow, the Thunder Steps, and the Hollow around the
+  throne. Each has its own ground, trees, weather, battlefield and foes, and the far ones make their
+  foes stronger. Five of them hold a sigil warden; take them in any order.
 - **Time matters.** Days do not heal you: victories restore a little, campfires and the Keep more.
-  Every week foes grow hardier and the Keep offers a new muster, and from the seventh week the Gloom
-  drains you at each dawn.
+  Every week foes grow hardier and the Keep offers a new muster, and from the fifteenth week the
+  Gloom drains you at each dawn.
 - **Places.** Gold and chests, campfires (rest or hone a card), rune forges (upgrade a card), still
   pools (remove a card), mines (gold every day, more from the deep ones), relic altars, watchtowers,
-  wandering merchants, and your Keep for rest, trade and the weekly muster. The best ones are guarded,
-  and what is guarded is worth more.
+  wandering merchants, and your Keep for rest, trade and the weekly muster. Standing stones teach a
+  point of Attack, Defense or Lore. Sunken archives hold rare cards. Moonwells mend you and give the
+  day back, once a week. Waygates, one by the Keep and one near every warden, carry you between any
+  two you have found. The best places are guarded, and what is guarded is worth more.
+- **Every place is a scene.** A visit opens a small diorama of the place in its own land, with whoever
+  guards it standing in front, and the choices listed with what each one costs and gives.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened and Exposed. 87 cards, nearly all with an upgrade, and 17 relics.
+  Block, Might, Weakened and Exposed. 105 cards, nearly all with an upgrade, and 29 relics.
 - **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
   touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
   lightning: Conduct. Chill what is Wet: Frozen, and then Shatter it. Fire on water makes Steam,
@@ -54,6 +68,12 @@ Gloom King.
   every Storm card with a bolt.
 - **The fallen.** A slain foe leaves its bones on the field. Bone Burst spends them to hurt every
   foe for half the dead one's health; Last Rites spends them for Energy and cards.
+- **Cards that do not add up in a straight line.** Maelstrom spends all your Energy and strikes once
+  for each. Fork in the Road, Two-Faced Coin and Prism Flask ask you to choose when you play them.
+  Whetted Edge and Shield Drill grow every time they are played. Ash Tally counts your Exhaust pile,
+  Crescendo gets cheaper with every card before it, Riposte hits as hard as the foe was about to.
+  Wild Surge plays the top of your deck for free. Reaper's Due pays back on a kill and Trophy Hunter
+  pays in gold. Encore brings back the last card you played.
 - **Levels and a hero screen.** Fights give experience. At each level a primary stat rises by itself
   (Attack, Defense or Lore, weighted by who you are) and you choose one of two skills to learn or
   deepen, from Basic to Expert: Vigor, Logistics, Scouting, Estates, Mending. The hero screen shows
@@ -73,7 +93,7 @@ Gloom King.
 - **Three heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm) and the
   Rimeguard (Frost and Water). Each has a deck of their own, finds cards of their elements more
   often, and carries a signature relic that changes those cards.
-- **14 kinds of foe**, three sigil wardens and the Gloom King.
+- **25 kinds of foe**, five sigil wardens and the Gloom King.
 - **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
   colour levels with an ordered dither. Every model is a handful of coloured boxes written in code,
   and the card art is those models photographed. No image or sound files: sound is synthesised too.

@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <title>Lanternmarch</title>
-<meta name="description" content="Lanternmarch: march a lantern across a dark vale, build a deck, break three sigils and face the Gloom King. A 3D pixel-art adventure-map deck-builder that runs in the browser.">
+<meta name="description" content="Lanternmarch: march a lantern across a dark vale, build a deck, cross seven lands, break five sigils and face the Gloom King. A 3D pixel-art adventure-map deck-builder that runs in the browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05070d">
 <meta name="color-scheme" content="dark">
@@ -34,11 +34,12 @@
   <button id="center" class="btn stone">Find hero</button>
   <button id="endday" class="btn">End day</button>
 </div>
+<div id="minimap" class="panel hidden"><canvas width="72" height="54"></canvas><small></small></div>
 <div id="hint" class="hidden">Click to travel. Drag or WASD to look around, wheel to zoom. Space ends the day.</div>
 
 <div id="title">
   <h1>Lantern<br>march</h1>
-  <div class="sub">The Gloom has swallowed the vale. Ride out from the Keep, gather cards and relics, break the three sigils and put out the Gloom King.</div>
+  <div class="sub">The Gloom has swallowed the vale. Ride out from the Keep, gather cards and relics, cross six lands, break the five sigils and put out the Gloom King.</div>
   <button id="continue" class="btn hidden">Continue</button>
   <button id="newgame" class="btn">New Journey</button>
   <div class="keys">An adventure map with deck-building battles · <a href="https://github.com/bboxy450/lanternmarch">source</a></div>

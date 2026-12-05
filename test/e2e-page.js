@@ -16,7 +16,7 @@
   };
   const idle = () => until(() => G.mode === 'map' && !G.lock && !document.querySelector('#modal'), 'the map to be idle');
   const press = (label) => { const b = [...document.querySelectorAll('#modal .btn')].find((e) => e.textContent.includes(label)); check(b, `a "${label}" button`); b.click(); };
-  const W = 40, near = (o) => { let d = Infinity; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) d = Math.min(d, G.cm.dist[(o.y + dy) * W + o.x + dx] ?? Infinity); return d; };
+  const W = 72, near = (o) => { let d = Infinity; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) d = Math.min(d, G.cm.dist[(o.y + dy) * W + o.x + dx] ?? Infinity); return d; };
 
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
@@ -25,7 +25,7 @@
   document.querySelectorAll('#modal .heropick')[1].click(); // the Tidecaller
   await until(() => G.mode === 'map' && !G.lock, 'the journey to start');
   const h = G.run.hero, objs = G.run.world.objects;
-  check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 70 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
+  check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 76 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
   check(document.querySelector('#hp').textContent.includes(`${h.hp}/${h.maxHp}`), 'HUD shows health');
 
   // end the day with the keyboard
@@ -37,11 +37,12 @@
 
   // walk to the nearest pile of gold, over as many days as it takes
   const pile = objs.filter((o) => o.kind === 'gold' && !o.gone && G.cm.dist[o.y * W + o.x] < Infinity).sort((a, b) => G.cm.dist[a.y * W + a.x] - G.cm.dist[b.y * W + b.x])[0];
-  check(pile, 'a reachable pile of gold');
-  const gold0 = h.gold, start = `${h.x},${h.y}`;
-  for (let i = 0; i < 8 && !pile.gone; i++) { await clickTile(pile.x, pile.y); await sleep(200); await until(() => !G.view.walk, 'the walk to end'); if (G.mode !== 'map') break; await idle(); if (!pile.gone) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
-  check(G.mode === 'map' ? pile.gone && h.gold > gold0 : true, 'gold picked up by walking over it');
-  check(`${h.x},${h.y}` !== start, 'the hero moved');
+  if (pile) { // on some maps the first foes stand between the Keep and every coin
+    const gold0 = h.gold, start = `${h.x},${h.y}`;
+    for (let i = 0; i < 8 && !pile.gone; i++) { await clickTile(pile.x, pile.y); await sleep(200); await until(() => !G.view.walk, 'the walk to end'); if (G.mode !== 'map') break; await idle(); if (!pile.gone) window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' })); }
+    check(G.mode === 'map' ? pile.gone && h.gold > gold0 : true, 'gold picked up by walking over it');
+    check(`${h.x},${h.y}` !== start, 'the hero moved');
+  } else console.log('ok no gold in reach before the first fight on this map');
 
   // pick a fight with the nearest weak foes
   if (G.mode === 'map') {
@@ -83,6 +84,14 @@
   check(h.relics.includes('flint') && h.pack.join() === 'whetstone', 'clicking the packed relic wore it and packed the other');
   check(document.querySelector('#modal .slots [data-relic=whetstone]') && document.querySelectorAll('#relics .relic').length === h.relics.length, 'the screen and the top bar follow');
   [...document.querySelectorAll('#modal .btn')].find((b) => b.textContent === 'Close').click();
+
+  // a place opens as a scene with its choices; the minimap names the region
+  G.interact(objs.find((o) => o.kind === 'camp' && !o.gone));
+  await until(() => document.querySelector('#modal .encounter .scene img'), 'the campfire scene');
+  check(document.querySelectorAll('#modal .opt').length === 3 && document.querySelector('#modal .scene small').textContent.length > 3, 'three choices, and the region is named');
+  [...document.querySelectorAll('#modal .opt')].pop().click();
+  await idle();
+  check(!document.querySelector('#minimap').classList.contains('hidden') && document.querySelector('#minimap small').textContent.length > 3, 'the minimap is up and names the region');
 
   // the journey is saved
   const save = JSON.parse(localStorage.getItem('lanternmarch-save'));

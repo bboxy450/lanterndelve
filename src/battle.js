@@ -8,18 +8,18 @@
 import { THREE, gfx, shared, noFog, renderScene, litMaterial } from './gfx.js';
 import { Vox, vox, model } from './models.js';
 import { Combat } from './combat.js';
-import { HEROES, ELEMENTS, cardView, cardText, STATUS, POWERS } from './data.js';
+import { CARDS, HEROES, ELEMENTS, LOOKS, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
 import { Rng, hash2, clamp } from './util.js';
 
+// Where a fight happens. A warden's lair and the throne have arenas of their own; every other fight
+// takes the look of the region it is fought in (LOOKS in data.js).
 const ARENAS = {
-  grass: { ground: [0x3f7040, 0x4a7d44, 0x386838], ring: [0x6f563a, 0x7c6242], props: ['pine', 'oak', 'pine', 'rock', 'bush'], fire: 0xff8a30 },
-  dirt: { ground: [0x6f563a, 0x7c6242, 0x644d33], ring: [0x8a7250, 0x77603f], props: ['dead', 'rock', 'rock', 'dead', 'pine'], fire: 0xff8a30 },
-  road: { ground: [0x7f7262, 0x8f7f68, 0x6a5e50], ring: [0xa08d72, 0x8f7f68], props: ['pillar', 'pillar', 'rock', 'oak', 'pillar'], fire: 0xff9a3a },
   lair: { ground: [0x45424f, 0x514e5c, 0x3a3844], ring: [0x5f5c6c, 0x504e5c], props: ['pillar', 'dead', 'rock', 'pillar', 'mountain'], fire: 0x8dffb0 },
-  throne: { ground: [0x2c2638, 0x352e44, 0x241f2e], ring: [0x41385a, 0x4a4066], props: ['pillar', 'pillar', 'pillar', 'mountain', 'dead'], fire: 0xb264ff },
+  throne: { ground: [0x2c2638, 0x352e44, 0x241f2e], ring: [0x41385a, 0x4a4066], props: ['pillar', 'pillar', 'pillar', 'mountain_hollow', 'dead'], fire: 0xb264ff },
 };
+const arenaOf = (key) => { const L = LOOKS[key] || LOOKS.vale; return ARENAS[key] || { ground: L.ground[0], ring: L.ground[2].slice(0, 2), props: [...L.trees, ...L.trees, L.mountain, 'rock', ...L.small.filter((m) => typeof m === 'string' && m !== 'reed')], fire: L.fire, mote: L.mote }; };
 const SPOTS = { 1: [[3.9, 0.5]], 2: [[2.5, 1.2], [5.6, -0.6]], 3: [[1.3, 1.4], [3.9, -0.9], [6.3, 0.9]] };
 const SIZE = { 1: 1.7, 2: 1.85, 3: 2.05, 4: 2.4, 5: 2.6 };
 const ST_ICON = { deft: ['wind', '#e4ecff'], granite: ['stone', '#a8c070'], well: ['drop', '#4aa8ff'], echo: ['drop', '#9ad0ff'], caller: ['bolt', '#c9a0ff'], keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
@@ -67,11 +67,11 @@ class Sparks {
 }
 
 export class Battle {
-  constructor({ hero, foes, arena = 'grass', week = 0, seed = 1, title = '', onEnd }) {
+  constructor({ hero, foes, arena = 'vale', week = 0, rank = 0, seed = 1, title = '', onEnd }) {
     this.onEnd = onEnd;
-    this.combat = new Combat({ hero, foes, rng: new Rng(seed), week });
+    this.combat = new Combat({ hero, foes, rng: new Rng(seed), week, rank });
     this.time = 0; this.busy = true; this.sel = null; this.hover = null; this.ptr = { x: 0, y: 0 }; this.targetFoe = null; this.shake = 0; this.waits = [];
-    this.buildScene(ARENAS[arena] || ARENAS.grass, seed, hero);
+    this.buildScene(arenaOf(arena), seed, hero);
     this.heroName = HEROES[hero.cls]?.name || 'Warden';
     this.buildDom();
     this.onDown = (e) => this.pointerDown(e); this.onMove = (e) => this.pointerMove(e); this.onUp = (e) => this.pointerUp(e); this.onKey = (e) => this.key(e);
@@ -106,11 +106,11 @@ export class Battle {
     for (let i = 0; i < 16; i++) { // a crowd of scenery along the back and the sides
       const back = i < 11, x = back ? -9.4 + i * 1.88 + r.next() * 0.8 : (i % 2 ? -1 : 1) * (9.2 + r.next() * 2), z = back ? -4.2 + r.next() * 1.2 : -1 + r.next() * 4;
       const name = r.pick(A.props);
-      v.put(vox(name, r.int(5)), { x, y: 0.05, z, s: u * (name === 'mountain' ? 1.6 : name === 'rock' || name === 'bush' ? 1.6 : 1.5 + r.next() * 0.8), ry: r.int(4) * 1.5708 });
+      v.put(vox(name, r.int(5)), { x, y: 0.05, z, s: u * (name.startsWith('mountain') ? 1.6 : name.startsWith('rock') || name.startsWith('bush') ? 1.6 : 1.5 + r.next() * 0.8), ry: r.int(4) * 1.5708 });
     }
     for (let i = 0; i < 70; i++) { // the far country, soft with distance
-      const name = r.pick(A.props), big = name === 'mountain';
-      v.put(vox(big ? 'mountain' : name, r.int(5)), { x: -13 + r.next() * 26, y: 0.05, z: -11.5 + r.next() * 6, s: u * (big ? 1.8 + r.next() * 1.2 : 1.9 + r.next() * 1.3), ry: r.int(4) * 1.5708 });
+      const name = r.pick(A.props), big = name.startsWith('mountain');
+      v.put(vox(name, r.int(5)), { x: -13 + r.next() * 26, y: 0.05, z: -11.5 + r.next() * 6, s: u * (big ? 1.8 + r.next() * 1.2 : 1.9 + r.next() * 1.3), ry: r.int(4) * 1.5708 });
     }
     for (let i = 0; i < 26; i++) v.put(vox(r.chance(0.6) ? 'tuft' : 'rock', r.int(2)), { x: -9.5 + r.next() * 19, y: 0.05, z: r.chance(0.5) ? 2.6 + r.next() * 1.7 : -3 + r.next() * 1.2, s: u * 1.2 });
     scene.add(v.build(1));
@@ -145,7 +145,7 @@ export class Battle {
     };
     this.units = { player: mk('player', 'hero', -3.9, 0.6, 2.0, 1, hero.cls) };
     const spots = SPOTS[c.foes.length];
-    c.foes.forEach((f, i) => { this.units[i] = mk(i, f.model, spots[i][0], spots[i][1], f.def.herald ? 2.0 : SIZE[f.def.tier], -1, f.def.look); });
+    c.foes.forEach((f, i) => { this.units[i] = mk(i, f.model, spots[i][0], spots[i][1], f.def.herald ? 2.0 : f.def.size || SIZE[f.def.tier], -1, f.def.look); });
   }
 
   placeCamera() {
@@ -259,7 +259,7 @@ export class Battle {
       const e = this.cards.get(uid), inst = e.inst, v = cardView(inst);
       const live = c.hand.includes(inst), cost = live ? c.costOf(inst) : v.cost;
       e.querySelector('.text').innerHTML = `<span>${cardText(v, calc)}</span>`;
-      if (v.cost >= 0) e.querySelector('.cost span').textContent = cost;
+      if (v.cost >= 0) e.querySelector('.cost span').textContent = v.x ? 'X' : cost;
       e.classList.toggle('cheap', cost < v.cost);
       e.classList.toggle('off', !!v.unplayable || cost > this.energyShown || !!c.over || (!!v.corpse && !c.fallenFoe()));
     }
@@ -379,11 +379,22 @@ export class Battle {
     }
   }
 
-  playCard(uid, target) {
+  // Play a card. A "Choose one" card first asks which: its options appear over the field.
+  playCard(uid, target, choice) {
     const i = this.combat.hand.findIndex((c) => c.uid === uid);
     if (i < 0 || this.busy) return;
+    const v = cardView(this.combat.hand[i]);
     this.sel = null; this.targetFoe = null; this.dragFree = false; this.dragging = false;
-    this.play(this.combat.playCard(i, target));
+    if (v.choose && choice === undefined) {
+      this.root.querySelector('.chooser')?.remove();
+      const box = el('div', 'chooser panel', `<h4>${v.name}</h4>`), calc = this.calc();
+      v.choose.forEach(([label, fx], k) => { const b = el('button', 'opt', `<span class="tx"><b>${label}</b><small>${cardText({ ...v, fx, choose: null, exhaust: false }, calc)}</small></span>`); b.onclick = (ev) => { ev.stopPropagation(); box.remove(); this.playCard(uid, target, k); }; box.appendChild(b); });
+      const no = el('button', 'opt stone', '<span class="tx"><b>Not now</b></span>'); no.onclick = (ev) => { ev.stopPropagation(); box.remove(); this.layout(); }; box.appendChild(no);
+      box.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      this.root.appendChild(box); this.layout();
+      return;
+    }
+    this.play(this.combat.playCard(i, target, choice || 0));
   }
 
   endTurn() {
@@ -409,7 +420,7 @@ export class Battle {
     if (c.over) {
       this.busy = true; this.refresh();
       await this.wait(c.over === 'win' ? 700 : 1300);
-      if (!this.dead) this.onEnd(c.over, { hp: c.player.hp, turns: c.turn });
+      if (!this.dead) this.onEnd(c.over, { hp: c.player.hp, turns: c.turn, gold: c.bounty });
     }
   }
 
@@ -417,7 +428,7 @@ export class Battle {
     const U = (who) => this.units[who], D = (who) => this.dispOf(who);
     const at = (who, up = 0.6) => this.screen(this.unitPos(U(who), up));
     switch (e.t) {
-      case 'turn': this.energyShown = 3 + (this.combat.has('crown') ? 1 : 0) + (e.n === 1 && this.combat.has('sunshard') ? 1 : 0);
+      case 'turn': this.energyShown = e.energy;
         if (e.n > 1) { this.disp.player.block = this.combat.player.pw.stalwart ? this.disp.player.block : 0; banner('Your turn'); sfx.turn(); }
         this.refresh(); await this.wait(e.n > 1 ? 380 : 500); break;
       case 'draw': this.addCard(e.uid); sfx.draw(); this.refresh(); await this.wait(70); break;
@@ -478,7 +489,8 @@ export class Battle {
       case 'toss': if (this.cards.has(e.uid)) { this.removeCard(e.uid); sfx.draw(); await this.wait(90); } break;
       case 'empower': { const u = U('player'); u.hop = 1; this.sparks.burst(this.unitPos(u, 0.7), 26, { color: 0xc9a0ff, speed: 2.4, up: 3.4, gravity: 2 }); sfx.zap(); this.refresh(); await this.wait(160); break; }
       case 'delayed': { const p = at('player', 1.2); floatText('It falls next turn', p.x, p.y - 30, '#ffb040', true); sfx.buff(); break; }
-      case 'land': banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); break;
+      case 'land': if (e.id === 'meteor') { banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); } else { const p = at('player', 1.2); floatText(CARDS[e.id].name, p.x, p.y - 30, '#9ad0ff', true); sfx.buff(); await this.wait(160); } break;
+      case 'bounty': { const p = at(e.who, 0.9); floatText(`+${e.n} gold`, p.x, p.y - 20, '#f2c14a'); sfx.coin(); break; }
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;
       case 'lose': sfx.lose(); this.units.player.dying = 0.001; banner('You fall', '#ff5a4a'); break;
       default: break;

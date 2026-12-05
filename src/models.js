@@ -340,6 +340,36 @@ def('house', (v) => {
 });
 def('ring', (v, c = 0xffe08a) => { for (let i = 0; i < 12; i++) v.b(Math.cos(i * 0.5236) * 6.4, 0, Math.sin(i * 0.5236) * 6.4, 1.6, 0.5, 1.6, c, 2.4); });
 
+// --- recoloured kin -------------------------------------------------------------------------------
+// A model in other colours: every box is pulled toward `to` (light stays light, dark stays dark) and
+// its glowing parts become `glow`. The far regions' foes and flora are the vale's, changed by the land.
+const mix = (hex, to, k, gain) => {
+  const r = hex >> 16 & 255, g = hex >> 8 & 255, b = hex & 255, l = (r * 0.3 + g * 0.59 + b * 0.11) / 255 * 1.7 * gain;
+  const ch = (c, t) => Math.max(0, Math.min(255, Math.round(c * (1 - k) + t * l * k)));
+  return ch(r, to >> 16 & 255) << 16 | ch(g, to >> 8 & 255) << 8 | ch(b, to & 255);
+};
+const tinted = (name, base, to, k, glow = null, gain = 1) => def(name, (v, arg) => {
+  const pv = Object.create(v);
+  pv.b = (x, y, z, w, h, d, hex, g = 0) => { v.b(x, y, z, w, h, d, g ? glow ?? hex : mix(hex, to, k, gain), g); return pv; };
+  M[base](pv, arg);
+});
+tinted('tarslime', 'slime', 0x3a3040, 0.9, 0xd9a92c); tinted('boghag', 'mage', 0x5a8a3a, 0.65, 0x9dff7a); tinted('graveknight', 'knight', 0xc9c0a0, 0.65, 0x8dffb0);
+tinted('cinderimp', 'bat', 0xd8481e, 0.75, 0xffd060); tinted('magmagolem', 'golem', 0x4a2a22, 0.8, 0xff8a2a); tinted('frosthound', 'wolf', 0xe4eefa, 0.8, 0x9fe8ff, 1.4);
+tinted('rimeknight', 'knight', 0xa8d4ee, 0.7, 0x9fe8ff); tinted('stormcrow', 'bat', 0x4a6ab0, 0.75, 0xffe08a); tinted('thundergolem', 'golem', 0x6a58a0, 0.75, 0xc9a0ff);
+tinted('gloomknight', 'knight', 0x4a3670, 0.8, 0xb264ff); tinted('shade', 'wraith', 0x30224a, 0.85, 0xff4a6a);
+tinted('rimewyrm', 'ashdrake', 0xa8d8f0, 0.85, 0x9fe8ff, 2.6); tinted('tempest', 'mage', 0x5a48a0, 0.7, 0xffe08a);
+tinted('pine_snow', 'pine', 0xf0f6ff, 0.85, null, 1.7); tinted('oak_mire', 'oak', 0x2f6650, 0.6); tinted('pine_mire', 'pine', 0x2a5a4a, 0.5); tinted('dead_ash', 'dead', 0x241a1a, 0.8);
+tinted('mountain_snow', 'mountain', 0xdfe8f4, 0.7, null, 1.4); tinted('mountain_ash', 'mountain', 0x3a2424, 0.8); tinted('mountain_storm', 'mountain', 0x5a5088, 0.6); tinted('mountain_hollow', 'mountain', 0x342a50, 0.8); tinted('mountain_mire', 'mountain', 0x4a5a48, 0.5);
+tinted('rock_snow', 'rock', 0xdfe8f4, 0.6); tinted('rock_ash', 'rock', 0x2c2020, 0.8); tinted('bush_mire', 'bush', 0x2f6650, 0.6); tinted('tuft_dry', 'tuft', 0x9a8450, 0.7); tinted('tuft_snow', 'tuft', 0xcfe0ee, 0.7);
+def('crystal', (v, c = 0xc9a0ff) => { v.b(0, 0, 0, 2.4, 7, 2.4, c, 1.5).b(1.9, 0, 0.9, 1.6, 4.2, 1.6, c, 1.1).b(-1.5, 0, -1, 1.4, 3, 1.4, c, 1.1).b(0, 0, 0, 5, 0.8, 4.4, P.rockD); });
+def('grave', (v, t = 0) => { v.b(0, 0, 0, 3.4, 4.4 + t, 1, P.stone).b(0, 4.4 + t, 0, 2.4, 1, 1, P.stoneL).b(0, 0, 1.8, 3, 0.5, 2.6, 0x4a3a2c); if (t) v.b(0, 2.4, 0.55, 1.6, 0.5, 0.2, P.stoneD); });
+def('emberrock', (v) => { v.b(0, 0, 0, 5, 2.6, 4.4, 0x2a2020).b(0.4, 2.6, 0, 3, 1.4, 2.8, 0x3a2a26).b(0, 1, 2.25, 2.4, 0.5, 0.2, 0xff7a20, 2.6).b(1.2, 2.7, 0.6, 1, 0.3, 1.2, 0xff7a20, 2.2); });
+// --- more places on the map -------------------------------------------------------------------------
+def('stone', (v, c = 0xffd060) => { v.b(0, 0, 0, 8, 1.4, 7, P.stoneD).b(0, 1.4, 0, 4.6, 9, 3.4, P.stone).b(0.4, 10.4, 0, 3.4, 2.6, 3, P.stoneL).b(0, 4.4, 1.75, 1.2, 4.4, 0.3, c, 3).b(0, 6.6, 1.75, 2.8, 1, 0.3, c, 3).sym(4.6, 0, 3, 2, 1.8, 2, P.stoneD); });
+def('gate', (v) => { v.b(0, 0, 0, 14, 1, 6, P.stoneD).sym(5, 1, 0, 2.8, 12, 2.8, P.stone).sym(5, 13, 0, 3.4, 1.2, 3.4, P.stoneL).b(0, 14.2, 0, 13.6, 2.2, 3, P.stoneL).b(0, 16.4, 0, 4, 1.4, 2.4, P.stone).b(0, 1, 0, 7.2, 12, 0.5, 0x7fe8ff, 2).b(0, 4, 0.3, 3, 6, 0.3, 0xdffaff, 2.6); });
+def('archive', (v) => { v.b(0, 0, -1, 14, 1.4, 11, P.stoneD).b(0, 1.4, -1, 12, 0.8, 9, P.stone).sym(5, 2.2, -4.4, 2, 9, 2, P.stoneL).sym(5, 2.2, 1.6, 2, 4.6, 2, P.stone).b(0, 11.2, -4.4, 12.4, 1.6, 2.6, P.stoneL).b(-3, 2.2, 2.6, 2.6, 1.4, 2, P.stoneD).b(0, 2.2, -0.4, 3, 3.6, 2.4, P.wood).b(0, 5.8, -0.4, 3.8, 0.8, 3, 0xc9a0ff, 2.4).b(0, 6.6, -0.4, 0.5, 0.4, 3, P.dark); });
+def('spring', (v) => { v.b(0, 0, 0, 10, 2.4, 10, P.stoneD).b(0, 2.4, 0, 7.4, 0.4, 7.4, 0x9fd8ff, 2).sym(4.2, 2.4, 0, 1.6, 1.2, 10, P.stone).b(0, 2.4, 4.2, 10, 1.2, 1.6, P.stone).b(0, 2.4, -4.2, 10, 1.2, 1.6, P.stone).b(0, 3.6, -4.2, 1.6, 8, 1.6, P.stoneL).b(0, 11.6, -4.2, 4.4, 1.2, 1, 0xdff4ff, 2.2).sym(2.2, 12.8, -4.2, 1.2, 1.6, 1, 0xdff4ff, 2.2); });
+
 // --- little things for card art and relic icons ------------------------------------------------
 def('i:sword', (v) => { v.b(0, 0, 0, 1.6, 3, 1.6, P.wood).b(0, 3, 0, 6, 1.2, 2, P.gold).b(0, 4.2, 0, 2, 10, 1, P.steel).b(0, 14.2, 0, 1, 1.4, 1, P.snow).b(0.4, 5, 0.3, 0.6, 8, 0.6, P.snow); });
 def('i:shield', (v) => { v.b(0, 2, 0, 10, 9, 1.6, P.tunic).b(0, 0, 0, 6, 2, 1.6, P.tunicD).b(0, 4, 0.6, 3, 5, 1.2, P.gold).b(0, 2, 0.2, 10.6, 0.8, 1.8, P.steel).b(0, 10.6, 0.2, 10.6, 0.8, 1.8, P.steel); });
@@ -378,6 +408,11 @@ def('i:cloud', (v) => { v.b(0, 6, 0, 12, 4, 5, 0x6a7088).b(-2.4, 9.4, 0, 6, 3, 4
 def('i:barrel', (v) => { v.b(0, 0, 0, 7, 10, 7, P.woodD).b(0, 1.6, 0, 7.6, 1.2, 7.6, P.iron).b(0, 7.2, 0, 7.6, 1.2, 7.6, P.iron).b(0, 10, 0, 5, 0.8, 5, 0x2a2018).b(0, 10.4, 0, 3.4, 0.6, 3.4, 0xd9a92c, 2).b(3.9, 3.4, 1, 0.6, 3.4, 2, 0xd9a92c, 1.6).b(3.9, 1.6, 2, 0.6, 2, 1.2, 0xd9a92c, 1.6).b(5.4, 0, 2.4, 3.4, 0.5, 3, 0xd9a92c, 1.4); });
 def('i:knife', (v) => { v.b(0, 0, 0, 1.8, 3.6, 1.8, P.woodD).b(0, 3.6, 0, 5, 1.1, 2, P.gold).b(0, 4.7, 0, 2.2, 6.4, 0.9, P.steel).b(0, 11.1, 0, 1.2, 1.8, 0.8, P.snow).b(0.6, 4.7, 0.5, 0.5, 6, 0.2, P.snow); });
 def('i:bones', (v) => { v.b(0, 0, 1.6, 11, 1.6, 1.6, P.bone).sym(5.2, 0, 1.6, 1.4, 2.4, 2.4, P.boneD).b(1, 0.2, -2, 1.6, 1.4, 9, P.boneD).b(-0.6, 1.6, 0, 6.4, 5.2, 5.6, P.bone).b(-0.6, 0.9, 2.2, 3.6, 1.4, 1.2, P.boneD).sym(2, 3.4, 2.8, 1.6, 1.8, 0.4, P.dark).b(-0.6, 2.4, 2.9, 1, 1, 0.3, P.dark); });
+def('i:hood', (v) => { v.b(0, 0, 0, 9, 7, 8, 0x2a2438).b(0, 7, 0, 7, 3, 7, 0x3a3350).b(0, 10, -0.6, 4, 2, 5, 0x2a2438).b(0, 2, 3.8, 5, 4.4, 0.6, P.dark).sym(1.2, 4, 4.2, 1, 1, 0.3, 0xc9a0ff, 4); });
+def('i:helm', (v) => { v.b(0, 0, 0, 9, 7, 8, P.steelD).b(0, 7, 0, 7, 2.4, 6.4, P.steel).b(0, 9.4, 0, 1.4, 2.4, 5, P.red).b(0, 2.6, 4, 6, 1.4, 0.5, P.dark).b(0, 0, 4, 1.4, 5, 0.6, P.steel); });
+def('i:boot', (v) => { v.b(0, 0, 1.6, 5, 3, 9, P.boot).b(0, 3, -1.4, 4.6, 7, 4.4, 0x5a4030).b(0, 9.4, -1.4, 5.4, 1.4, 5, P.gold).b(0, -0.6, 1.6, 5.4, 0.8, 9.4, P.dark); });
+def('i:hourglass', (v) => { v.b(0, 0, 0, 7, 1.4, 7, P.gold).b(0, 10.6, 0, 7, 1.4, 7, P.gold).b(0, 1.4, 0, 5, 3, 5, 0xbfe8ff).b(0, 4.4, 0, 2, 3.2, 2, 0xbfe8ff).b(0, 7.6, 0, 5, 3, 5, 0xbfe8ff).b(0, 1.4, 0, 4, 2, 4, P.flameY, 1.5).sym(3, 1.4, 3, 0.8, 9.2, 0.8, P.woodD).sym(3, 1.4, -3, 0.8, 9.2, 0.8, P.woodD); });
+def('i:bell', (v) => { v.b(0, 0, 0, 1.6, 1.6, 1.6, P.goldD).b(0, 1.6, 0, 8, 2, 8, P.goldD).b(0, 3.6, 0, 6.4, 5, 6.4, P.gold).b(0, 8.6, 0, 4, 2, 4, P.gold).b(0, 10.6, 0, 1.4, 2, 1.4, P.woodD).b(1.2, 4.6, 3.3, 1.2, 3, 0.3, P.flameY, 1.4); });
 def('i:stone', (v) => { v.b(0, 0, 0, 11, 4, 8, 0x6a705a).b(-1, 4, 0, 8, 3.4, 7, 0x8a9070).b(0.6, 7.4, -0.4, 5, 2.6, 5, 0xa8c070).b(-3.4, 4, 3.6, 2, 1.4, 0.5, 0x4a5040).b(2.6, 1.4, 4.1, 3, 1, 0.5, 0x4a5040).b(1.6, 10, -0.4, 2, 1.2, 2, 0xc8dc9a); });
 def('i:wind', (v) => { const c = 0xe4ecff, d = 0xa8b8e0; v.b(-1, 9, 0, 9, 1.4, 1.4, c, 2.6).b(4, 10.4, 0, 1.4, 2.6, 1.4, c, 2.6).b(2.4, 12.4, 0, 2.6, 1.2, 1.4, c, 2.6).b(0, 5.6, 0, 12, 1.4, 1.4, d, 2.2).b(6.4, 4, 0, 1.4, 2.8, 1.4, d, 2.2).b(4.6, 2.6, 0, 2.6, 1.2, 1.4, d, 2.2).b(-3, 2.2, 0, 6, 1.4, 1.4, c, 2.6).b(-6.6, 7.4, 0, 2, 1.2, 1.2, d, 2); });
 

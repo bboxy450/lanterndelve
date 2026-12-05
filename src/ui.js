@@ -4,9 +4,10 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, SLOTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
+import { cardView, cardText, RELICS, SLOTS, LOOKS, FOES, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
-import { model } from './models.js';
+import { model, vox, Vox } from './models.js';
+import { hash2 } from './util.js';
 
 export const $ = (sel) => document.querySelector(sel);
 export function el(tag, cls, html) {
@@ -69,7 +70,7 @@ export function art(name, type = 'relic') {
 export function cardEl(inst, calc) {
   const v = cardView(inst);
   const e = el('div', `card ${v.type} ${v.rarity}${v.upgraded ? ' up' : ''}`);
-  e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.cost}</span></div><div class="name">${v.name}</div>
+  e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.x ? 'X' : v.cost}</span></div><div class="name">${v.name}</div>
 <div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${['starter', 'status', 'token'].includes(v.rarity) ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
   if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
@@ -140,6 +141,47 @@ export function modal({ title, text, build, buttons = [] }) {
     document.body.appendChild(wrap);
   });
 }
+
+// --- encounters: every place on the map opens as a scene -------------------------------------------
+// A small diorama of a place, drawn once: its model on a patch of its region's ground, the region's
+// trees behind it and whoever guards it in front. `what` is a model name or [name, arg].
+const sceneCache = new Map();
+export function sceneArt(what, biome = 'vale', guards = []) {
+  const key = JSON.stringify([what, biome, guards]);
+  if (sceneCache.has(key)) return sceneCache.get(key);
+  const L = LOOKS[biome] || LOOKS.vale, v = new Vox(), [name, arg] = Array.isArray(what) ? what : [what], seed = key.length * 7 + name.charCodeAt(0);
+  for (let z = -4; z <= 4; z++) for (let x = -4; x <= 4; x++) {
+    const n = hash2(x, z, seed), d = Math.hypot(x, z);
+    if (d > 4.4 + n * 0.5) continue;
+    v.b(x * 4, -2 - n * 0.6, z * 4, 4, 2 + n * 0.6, 4, L.ground[d < 1.6 ? 2 : 0][Math.floor(n * 3)]);
+  }
+  v.b(0, -5, 0, 26, 3, 26, 0x4a3c30).b(0, -8, 0, 22, 3, 22, 0x3a3038);
+  [[-12, -11, 1.1], [11, -12, 1.25], [-2, -14, 1], [14, -3, 0.9], [-14, 0, 0.85]].forEach(([x, z, k], i) => { const t = L.trees[i % L.trees.length]; v.put(vox(t, i), { x, z, s: k }); });
+  [[9, 11], [-10, 10], [3, 13]].forEach(([x, z], i) => { const m = L.small[i % L.small.length]; v.put(Array.isArray(m) ? vox(m[0], m[1]) : vox(m, i), { x, z, s: 0.9 }); });
+  v.put(vox(name, arg), { z: -2, s: FOES[name] || name === 'rider' ? 1.2 : 1 });
+  guards.slice(0, 3).forEach((k, i) => v.put(vox(FOES[k].model), { x: [8, -8, 0][i], z: [7, 8, 10][i], s: 0.62, ry: [-0.5, 0.5, 0][i] }));
+  const url = renderIcon(v.build(1 / 16), 176, 176, { bg: 0x14121c, zoom: 1.12 });
+  sceneCache.set(key, url);
+  return url;
+}
+// One layout for every encounter: the scene on the left; a title, a few words and the choices on the
+// right. Each option is { label, detail, icon, color, value, disabled, cls }; resolves to the chosen value.
+export function encounter({ art: picture, where = '', title, text = '', note = '', options }) {
+  return modal({
+    build(p, close) {
+      const s = el('div', 'encounter');
+      s.innerHTML = `<div class="scene"><img src="${picture}" alt="" draggable="false">${where ? `<small>${where}</small>` : ''}</div><div class="body"><h2>${title}</h2><p>${text}</p>${note ? `<div class="note">${note}</div>` : ''}<div class="opts"></div></div>`;
+      const box = s.querySelector('.opts');
+      for (const o of options) {
+        const b = el('button', 'opt ' + (o.cls || ''), `<span class="ic">${icon(o.icon || 'gem', o.disabled ? '#5a5468' : o.color || '#f2c14a', 4)}</span><span class="tx"><b>${o.label}</b>${o.detail ? `<small>${o.detail}</small>` : ''}</span>`);
+        b.disabled = !!o.disabled; b.onclick = () => close(o.value); box.appendChild(b);
+      }
+      p.appendChild(s);
+    },
+  });
+}
+// Who stands guard, as a line for an encounter's note.
+export const foeLine = (group) => group.map((k) => `<b>${FOES[k].name}</b>`).join(', ');
 
 // Pick one card out of a list. Returns its index, or -1 for "skip".
 export function pickCard({ title, text, cards, skip = 'Skip', grid = false }) {
