@@ -221,6 +221,41 @@ some numbers. Only the kinds were taken; every name, number and the element ench
   won 64 of 80, the Duskblade 17 of 20. After the repricing and another step of far-land health
   (32% to 38% a rank): won 54. Ember Warden 13, Tidecaller 12, Rimeguard 17, Duskblade 12 of 20.
 
+## Auto-play (the game plays itself, and says what it saw)
+
+`tools/autoplay.mjs` runs journeys or single battles with no person, logs every action and reports
+on heroes, cards, enchantments, relics and foes. 400 journeys take two minutes.
+
+**What 400 journeys by the built-in player showed, and what was changed:**
+
+- The Bone Colossus killed 6% of the heroes who reached it and cost 23 health; the Mother of Webs, in
+  a land of the same rank, killed none and cost 8. The cause is the one the operator named for our own
+  cards: a land's Might is added to every hit, and Bone Rain hits four times. Bone Rain is now 4 a hit
+  (was 5); the Mother of Webs has 146 health (was 128) and Venom hits for 17 (was 15). After: 4% and
+  20 health against 0% and 11.
+- Heroes over 100 journeys each were Rimeguard 80, Ember Warden 70, Tidecaller 65, Duskblade 55.
+  Duskblade health 68 to 74, Rimeguard 72 to 68. After: 74, 70, 66, 67.
+- The King ends 15% of the journeys that reach him and is where most runs die. Left alone.
+- Regular fights last about three turns. That is why deck size is barely punished (see below).
+
+**A second player: the hosted choice model (Jev), asked one question per decision.**
+
+- Playing battles card by card (240 battles, 4,000 questions, 95 ms each): it won 96% where the
+  built-in player won 98%, and kept less health (74 to 79% against 80 to 87%). It picked the built-in
+  player's first choice 37% of the time. It is not a stronger player; it is a differently biased one.
+- Picking reward cards (24 journeys, 1,883 questions): it won 18 where the built-in rule won 15 on
+  the same seeds, and it almost never declines a card: its decks ended at about 100 cards. A
+  100-card deck winning more often says our fights are too short for a thin deck to matter.
+- What it would not take, reading only the card text: Headlong, Glare, Blood Price, Trophy Hunter and
+  Mend never; Venom Coat 0 of 24, Stone Fist 1 of 41, Thornlash 3 of 64, Spore Cloud 2 of 25. Poison
+  and stuns read as weak on the card even where they play as strong. That is a wording problem to fix.
+- What it took most: Resonance, Deft Hands, Ice Wall, Bone Burst, Updraft, Last Rites.
+
+**How to read the card table:** "vs its heroes" compares a deck holding the card with what the heroes
+who held it win on average, so a Storm card is judged against the Tidecaller. Two cautions stay: cards
+found late sit in winning decks for that reason alone, and the built-in player wastes Trim the Wick
+and Blood Price (it takes Energy it cannot spend), so their low numbers are the player's, not the cards'.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

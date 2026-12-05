@@ -7,7 +7,7 @@
 
 import { THREE, gfx, shared, noFog, renderScene, litMaterial, Motes } from './gfx.js';
 import { Vox, vox, model, FLOATS } from './models.js';
-import { Combat } from './combat.js';
+import { Combat, rankMoves } from './combat.js';
 import { CARDS, HEROES, ELEMENTS, LOOKS, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
@@ -166,10 +166,12 @@ export class Battle {
 <div id="drawpile" class="panel pile">${icon('deck', '#9ad0ff', 3)}<span></span><small>draw</small></div>
 <div id="discardpile" class="panel pile"><small>discard</small><span></span>${icon('deck', '#c8a0a0', 3)}</div>
 <div id="exhaustpile" class="panel pile hidden"><small>exhausted</small><span></span></div>
-<button id="endturn" class="btn" title="Space">End Turn</button>`;
+<button id="endturn" class="btn" title="Space">End Turn</button>
+<button id="autoplay" class="btn stone" title="A: let the built-in player take your turns">Auto</button>`;
     document.body.appendChild(root);
     this.handEl = root.querySelector('#hand');
     root.querySelector('#endturn').onclick = () => this.endTurn();
+    root.querySelector('#autoplay').onclick = (e) => { e.stopPropagation(); this.setAuto(!this.auto); };
     root.querySelector('#drawpile').onclick = () => showDeck('Draw pile', this.combat.draw);
     root.querySelector('#discardpile').onclick = () => showDeck('Discard pile', this.combat.discard);
     root.querySelector('#exhaustpile').onclick = () => showDeck('Exhausted', this.combat.exhaust);
@@ -366,7 +368,17 @@ export class Battle {
 
   deselect() { this.sel = null; this.targetFoe = null; this.dragFree = false; this.dragging = false; this.layout(); this.syncHandText(); }
 
+  // Auto: the built-in player (rankMoves in combat.js, the one the simulations use) plays for you, one
+  // card at a time so you can watch, until you switch it off or the battle ends.
+  setAuto(on) { this.auto = on; const b = this.root.querySelector('#autoplay'); b.classList.toggle('on', on); b.textContent = on ? 'Auto: on' : 'Auto'; }
+  autoStep() {
+    if (!this.auto || this.busy || this.combat.over || this.root.querySelector('.chooser')) return;
+    const m = rankMoves(this.combat)[0];
+    if (m) this.playCard(this.combat.hand[m.i].uid, m.target, m.choice); else this.endTurn();
+  }
+
   key(e) {
+    if ((e.key === 'a' || e.key === 'A') && !document.querySelector('#modal')) { this.setAuto(!this.auto); return; }
     if (this.busy || document.querySelector('#modal')) return;
     if (e.key === 'Escape') this.deselect();
     else if (e.key === ' ' || e.key === 'e' || e.key === 'E') { e.preventDefault(); this.endTurn(); } // Space ends the turn here, as it ends the day on the map
@@ -509,6 +521,7 @@ export class Battle {
     gfx.flash = Math.max(0, gfx.flash - dt * 1.2);
     this.flashLight.intensity = Math.max(0, this.flashLight.intensity - dt * 160);
     this.placeCamera();
+    this.autoStep();
     this.motes.update(dt, t, this.focus, this.weather);
 
     for (const k in this.units) {

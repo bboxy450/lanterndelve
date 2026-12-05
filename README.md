@@ -133,9 +133,35 @@ Gloom King. A journey is about sixty days and ninety fights.
 | Click a card, then a foe | The same, without dragging |
 | `1` to `0` | Pick a card by its place in your hand |
 | `Space` or `E` | End your turn |
+| `A`, or the Auto button | Let the built-in player take your turns in a fight; press again to take over |
 | `Esc` | Put the card back |
 
 Add `?seed=1234` to the address to play a particular map.
+
+## Auto-play, for balancing
+
+The game can play itself. `src/auto.js` rides a whole journey with the same rules the game uses and
+writes down every decision; `tools/autoplay.mjs` runs many and reports.
+
+```sh
+node tools/autoplay.mjs --runs 400            # 400 journeys in about two minutes, a report on stdout
+node tools/autoplay.mjs --runs 40 --log       # also every action, to out/autoplay/<name>.jsonl
+node tools/autoplay.mjs --arena --fights 240  # battles only: mid-journey decks against each land's foes
+node tools/autoplay.mjs --hero dusk --seed 7  # one hero, other seeds
+```
+
+The report gives each hero's win rate, what ends runs, health lost and deaths by land and by kind of
+fight, and for every card: how many decks held it, how often those decks won against what their
+heroes win on average, how often it was played, and its damage and Block a play and per Energy. The
+same for enchantments and relics. A snapshot is in [docs/autoplay-baseline.md](docs/autoplay-baseline.md).
+The action log is one JSON object a line: `fight`, `turn` (hand, energy, foes), `play` (card, target,
+cost, damage, Block, cards drawn, kills), `fought`, `offer` (what was offered, what was taken), `visit`, `end`.
+
+The player is a plain greedy one (`rankMoves` in `src/combat.js`); the Auto button in a fight is the
+same player, so you can watch what the numbers come from. A different player can be put in its place:
+`--jev cards` lets a hosted choice model pick the reward cards and `--jev moves` lets it play the
+battles card by card. It needs a decision-model file (see the top of the tool); the key is read at run
+time and never stored. `--calls` caps what it may ask.
 
 ## Run it
 

@@ -72,6 +72,14 @@
   await until(() => (c.turn === turn0 + 1 && !b.busy) || c.over, 'Space to end the turn');
   check(G.run.day === day0, 'and the day did not end with it');
 
+  // Auto: the built-in player takes a turn on screen, then hands back
+  const plays0 = c.played + c.turn * 100;
+  document.querySelector('#autoplay').click();
+  await until(() => c.played + c.turn * 100 !== plays0 || c.over, 'the Auto player to act');
+  check(document.querySelector('#autoplay').classList.contains('on') || c.over, 'Auto is on and playing');
+  if (!c.over) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+  check(!b.auto, 'and A switches it off');
+
   // finish the fight, take a card
   const result = await G.autoBattle();
   check(result === 'win', 'the opening fight is winnable (got ' + result + ')');

@@ -521,13 +521,15 @@ export class Combat {
   cardsInPlay() { return this.draw.length + this.hand.length + this.discard.length + this.exhaust.length; }
 }
 
-// A plain greedy player, used by the tests and by nothing else: kill what can be killed,
-// block when the incoming hit is big, otherwise spend energy on the best-looking card.
-export function botTurn(c) {
-  let guard = 60;
-  while (!c.over && guard-- > 0) {
+// A plain greedy player: kill what can be killed, block when the incoming hit is big, otherwise spend
+// energy on the best-looking card. `rankMoves` lists every play open right now, best first, as
+// { i, target, choice, score, card, on }; ending the turn is what is left when the list is empty (or
+// when whoever is choosing prefers it). The tests, the auto-player and the Auto button all use it.
+export function rankMoves(c) {
+  const out = [];
+  if (c.over) return out;
+  {
     const incoming = c.living().reduce((s, f) => { const v = c.intentView(f); return s + (v.frozen ? 0 : v.atk * v.times); }, 0);
-    let best = -1, bestScore = 0, bestTarget = 0, bestChoice = 0;
     c.hand.forEach((card, i) => {
       if (!c.canPlay(card)) return;
       const v = cardView(card);
@@ -579,12 +581,14 @@ export function botTurn(c) {
           else if (op === 'selfDmg') s -= n * (c.player.hp < 25 ? 4 : 1.2);
         }
         s /= Math.max(0.5, v.x ? 1 : c.costOf(card));
-        if (s > bestScore) { bestScore = s; best = i; bestTarget = ti; bestChoice = ci; }
+        if (s > 0 && (v.target === 'enemy' || ti === c.living()[0].who)) out.push({ i, target: ti, choice: ci, score: s, card: v.name + (v.choose ? `: ${v.choose[ci][0]}` : ''), on: v.target === 'enemy' ? foe.name : '' });
       }));
     });
-    if (best < 0) break;
-    c.playCard(best, bestTarget, bestChoice);
   }
+  return out.sort((a, b) => b.score - a.score);
+}
+export function botTurn(c) {
+  for (let guard = 60; !c.over && guard > 0; guard--) { const m = rankMoves(c)[0]; if (!m) break; c.playCard(m.i, m.target, m.choice); }
   if (!c.over) c.endTurn();
 }
 

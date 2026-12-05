@@ -180,9 +180,9 @@ export const HEROES = {
     deck: ['slash', 'slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'flare', 'oil'] },
   tide: { name: 'Tidecaller', growth: { atk: 3, def: 3, lore: 4 }, hp: 80, relic: 'stormglass', els: ['water', 'storm', 'air'], blurb: 'Drenches the field, then calls the lightning.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'splash', 'jolt', 'jolt'] },
-  rime: { name: 'Rimeguard', growth: { atk: 3, def: 4, lore: 3 }, hp: 72, relic: 'aegis', els: ['frost', 'water', 'earth'], blurb: 'Stands behind a wall of ice and freezes what comes.',
+  rime: { name: 'Rimeguard', growth: { atk: 3, def: 4, lore: 3 }, hp: 68, relic: 'aegis', els: ['frost', 'water', 'earth'], blurb: 'Stands behind a wall of ice and freezes what comes.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'ward', 'nip', 'splash'] },
-  dusk: { name: 'Duskblade', growth: { atk: 5, def: 2, lore: 3 }, hp: 68, relic: 'sheath', els: ['air', 'oil', 'storm'], blurb: 'Strikes fast and often, and is gone before the answer comes.',
+  dusk: { name: 'Duskblade', growth: { atk: 5, def: 2, lore: 3 }, hp: 74, relic: 'sheath', els: ['air', 'oil', 'storm'], blurb: 'Strikes fast and often, and is gone before the answer comes.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'jab', 'jab', 'palm'] },
 };
 export const STARTER_DECK = HEROES.ember.deck;
@@ -412,8 +412,8 @@ export const FOES = Object.fromEntries([
   // sigil wardens
   F('rimewyrm', 'The Rime Wyrm', [150, 150], 'rimewyrm', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Frost Breath', atk: 17, chill: 2, el: 'frost' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Hail', daze: 2, atk: 6, el: 'frost' }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire', resist: 'frost' }),
   F('tempest', 'The Tempest Seer', [124, 124], 'tempest', 4, [{ n: 'Gather Storm', str: 2, block: 12 }, { n: 'Chain Bolt', atk: 6, times: 3, el: 'storm' }, { n: 'Static Veil', block: 14, weak: 2 }, { n: 'Thunderclap', atk: 20, vuln: 1, el: 'storm' }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'frost', resist: 'storm', size: 2.1 }),
-  F('colossus', 'The Bone Colossus', [140, 140], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 5, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true, weak: 'frost' }),
-  F('broodmother', 'Mother of Webs', [128, 128], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 15, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire' }),
+  F('colossus', 'The Bone Colossus', [140, 140], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 4, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true, weak: 'frost' }),
+  F('broodmother', 'Mother of Webs', [146, 146], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 17, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'fire' }),
   F('ashdrake', 'The Ashen Drake', [152, 152], 'ashdrake', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Inferno', atk: 19, burn: 3, el: 'fire' }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true, weak: 'water', resist: 'fire' }),
   // the end
   F('king', 'The Gloom King', [330, 330], 'king', 5, [
