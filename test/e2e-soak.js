@@ -12,11 +12,16 @@
   const clickTile = async (x, y) => { G.view.follow = false; G.view.centerOn(x, y, true); await sleep(60); const p = G.view.tileScreen(x, y); ptr('pointermove', p.x, p.y); ptr('pointerdown', p.x, p.y); ptr('pointerup', p.x, p.y); };
   const seen = { scenes: new Set(), kinds: new Set(), fights: 0, days: 0, gates: 0, picks: 0 };
   // answer whatever the game is asking until the map is idle again
-  let asked = '', again = 0;
+  let asked = '', again = 0, watched = null;
+  document.querySelector('#autofights').click();
+  if (!G.auto || localStorage.getItem('lanternmarch-auto') !== '1') throw new Error('the Auto fights switch did not turn on');
   const settle = async () => {
     for (let n = 0; n < 3000; n++) {
       if (h.hp <= 0 || G.won) return;
-      if (G.mode === 'battle') { if (G.battle && !G.battle.combat.over) { G.battle.combat.player.hp = G.battle.combat.player.maxHp; seen.fights++; await G.autoBattle(); } await sleep(30); continue; }
+      if (G.mode === 'battle') { // Auto fights is on: the battle plays itself, and this only watches
+        if (G.battle && !G.battle.combat.over) { if (!G.battle.auto) throw new Error('Auto fights is on, but the battle is waiting for a player'); if (G.battle !== watched) { watched = G.battle; seen.fights++; } G.battle.combat.player.hp = G.battle.combat.player.maxHp; }
+        await sleep(30); continue;
+      }
       const m = document.querySelector('#modal');
       if (m) {
         const scene = m.querySelector('.encounter'), opt = m.querySelector('.encounter .opt:not(:disabled)'), pick = m.querySelector('.pick, .relicpick'), btn = [...m.querySelectorAll('.btn:not(:disabled)')].pop();

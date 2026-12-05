@@ -193,7 +193,7 @@ export const POWERS = {
   ember: ['Burning Aura', 'At the start of your turn, apply {n} Burn to every foe.'],
   vigil: ['Vigil', 'At the start of your turn, gain {n} Block.'],
   kindle: ['Kindling', 'Your attacks apply {n} Burn with every hit.'],
-  envenom: ['Venom Coat', 'Your attacks apply {n} Poison with every hit.'],
+  envenom: ['Venom Coat', 'Your attacks apply {n} Poison with every hit. Poison deals its damage every turn, for good.'],
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
@@ -210,7 +210,7 @@ export const POWERS = {
   well: ['Wellspring', 'The first Water card you play each turn gives {n} Energy.'],
   echo: ['Ripple', 'Your next card takes effect twice.'],
   caller: ['Stormcaller', 'Whenever you play a Storm card, a random foe takes {n} Storm damage.'],
-  bramble: ['Bramble Skin', 'When a foe hits you, it gains {n} Poison.'],
+  bramble: ['Bramble Skin', 'When a foe hits you, it gains {n} Poison (damage every turn, for good).'],
   memory: ['Ashen Ledger', 'Whenever a card is Exhausted during your turn, draw {n} card.'],
   resonance: ['Resonance', 'Whenever one of your cards sets off a reaction, draw {n} card.'],
   fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
@@ -241,7 +241,8 @@ export function cardView(inst) {
 // --- enchantments -------------------------------------------------------------------------------------
 // A card in your deck can carry one enchantment, for good. An enchantment is a name and an edit to the
 // card: its cost, its element, its effects, or one of the flags the engine and the card text both read.
-// `fits(card)` says which cards can carry it; `w` is how often it turns up (6 common, 3 uncommon, 1 rare).
+// `fits(card)` says which cards can carry it; `w` is how often it turns up (6 common, 3 uncommon, 1 rare;
+// Eager, which plays a card for nothing at the start of every battle, is rarer still).
 const ops = (c) => [...c.fx, ...(c.choose || []).flatMap(([, fx]) => fx)].map(([op]) => op);
 const HITS = ['dmg', 'dmgAll', 'dmgRandom', 'chain', 'dmgKill', 'dmgUnaware', 'dmgLow', 'leechAll'];
 const hits = (c) => ops(c).some((op) => HITS.includes(op)), blocks = (c) => ops(c).includes('block'), plain = (c) => !c.choose && !c.x && !c.corpse;
@@ -254,11 +255,14 @@ const ELEMENTS_NAME = { fire: 'Fire', water: 'Water', frost: 'Frost', oil: 'Oil'
 export const ENCHANTS = {
   keen: N('Keen', '#ff8a70', 6, 'Deals 3 more damage.', hits, () => ({ addDmg: 3 })),
   stout: N('Stout', '#7fc4ff', 6, 'Gives 3 more Block.', blocks, () => ({ addBlock: 3 })),
-  swift: N('Swift', '#e4ecff', 6, 'Draws a card when played.', (c) => plain(c) && c.type !== 'power', (v) => ({ fx: [...v.fx, ['draw', 1]] })),
-  rooted: N('Rooted', '#a8c070', 6, 'Stays in hand between turns.', (c) => !c.retain && c.type !== 'power', () => ({ retain: true })),
+  swift: N('Swift', '#e4ecff', 6, 'Draws a card when played.', (c) => plain(c), (v) => ({ fx: [...v.fx, ['draw', 1]] })),
+  rooted: N('Rooted', '#a8c070', 6, 'Stays in hand between turns.', (c) => !c.retain, () => ({ retain: true })),
   mounting: N('Mounting', '#ffb040', 6, 'Gains 2 each time it is played this battle.', (c) => (hits(c) || blocks(c)) && !c.ramp && !c.exhaust && plain(c), () => ({ ramp: 2 })),
   piercing: N('Piercing', '#d0d8e8', 6, 'Its damage ignores Block.', (c) => c.type === 'attack' && hits(c), () => ({ pierce: true })),
-  gilded: N('Gilded', '#f2c14a', 6, 'The first time each battle, gain 6 gold.', (c) => c.type !== 'power', () => ({ gilt: 6 })),
+  gilded: N('Gilded', '#f2c14a', 6, 'The first time each battle, gain 6 gold.', () => true, () => ({ gilt: 6 })),
+  deepened: N('Deepened', '#c08aff', 6, 'Its power is 1 stronger.', (c) => c.type === 'power' && c.fx.some(([op, , x]) => op === 'power' && POWERS[x][1].includes('{n}')), (v) => ({ fx: v.fx.map(([op, n, x]) => (op === 'power' ? [op, n + 1, x] : [op, n, x])) })),
+  warded: N('Warded', '#7fc4ff', 6, 'Gives 6 Block when played.', (c) => c.type !== 'attack' && !blocks(c) && plain(c), (v) => ({ fx: [...v.fx, ['block', 6]] })),
+  banked: N('Banked', '#ffb347', 3, 'Next turn, gain 1 Energy.', (c) => c.type !== 'attack' && plain(c) && !ops(c).includes('delay'), (v) => ({ fx: [...v.fx, ['delay', [['energy', 1]]]] })),
   kindled: infuse('Kindled', 'fire', '#ff8a3a', 'burn', 'burnAll', 2, '2 Burn'),
   drenched: infuse('Drenched', 'water', '#4aa8ff', 'wet', 'wetAll', 2, '2 Wet'),
   rimed: infuse('Rimed', 'frost', '#9fe8ff', 'chill', 'chillAll', 2, '2 Chill'),
@@ -271,13 +275,13 @@ export const ENCHANTS = {
   dawnlit: N('Dawnlit', '#ffe08a', 3, 'Starts every battle in your opening hand.', (c) => c.type !== 'status', () => ({ innate: true })),
   cleaving: N('Cleaving', '#ff8a70', 3, 'Half its damage also hits every other foe.', (c) => c.target === 'enemy' && ops(c).includes('dmg') && plain(c), () => ({ cleave: true })),
   ambushing: N('Ambushing', '#b8a0e8', 3, 'Deals double on the first turn of a battle.', (c) => c.type === 'attack' && hits(c), () => ({ opener: true })),
-  leeching: N('Leeching', '#ff5a8a', 3, 'The first time each battle, heal 4 HP.', (c) => c.type !== 'power', () => ({ feed: 4 })),
+  leeching: N('Leeching', '#ff5a8a', 3, 'The first time each battle, heal 4 HP.', () => true, () => ({ feed: 4 })),
   lasting: N('Lasting', '#7fe8ff', 3, 'No longer Exhausts.', (c) => !!c.exhaust && c.id !== 'knife' && !ops(c).includes('heal') && !ops(c).includes('recall'), () => ({ exhaust: false })),
   volatile: N('Volatile', '#ff5a4a', 3, 'Costs 0, and Exhausts.', (c) => costs(c, 1) && !c.exhaust && c.type !== 'power', () => ({ cost: 0, exhaust: true })),
   fickle: N('Fickle', '#c08aff', 3, 'Costs 0, 1 or 2, rolled anew each time it is drawn.', (c) => costs(c, 2) && !c.cheaper, () => ({ fickle: true })),
   sooty: N('Sooty', '#8a8a98', 3, 'Deals double damage, and leaves Soot in your discard pile.', (c) => c.type === 'attack' && hits(c), () => ({ sooty: true })),
   splintered: N('Splintered', '#d0d8e8', 3, 'Strikes twice as often for half the damage: every hit counts for powers that answer hits.', (c) => !c.choose && !c.x && c.fx.some(([op, n]) => op === 'dmg' && n >= 4), (v) => ({ fx: v.fx.map(([op, n, x]) => (op === 'dmg' ? [op, Math.ceil(n / 2), (x || 1) * 2] : [op, n, x])) })),
-  eager: N('Eager', '#ffe08a', 1, 'Plays itself, for free, when a battle begins.', (c) => plain(c) && !c.unplayable && c.id !== 'encore', () => ({ auto: true })),
+  eager: N('Eager', '#ffe08a', 0.3, 'Plays itself, for free, when a battle begins.', (c) => plain(c) && !c.unplayable && c.id !== 'encore', () => ({ auto: true })),
   twinned: N('Twinned', '#7fd0ff', 1, 'The first time each battle, it takes effect twice.', (c) => c.type !== 'power' && plain(c), () => ({ twin: true })),
   mirrored: N('Mirrored', '#dff4ff', 1, 'Each play leaves a plain copy in your discard pile, for this battle.', (c) => c.type !== 'power' && !c.exhaust && plain(c), () => ({ mirror: true })),
 };
@@ -319,11 +323,11 @@ export function cardText(card, calc) {
     else if (op === 'oilAll') out.push(`Apply ${m('oil', n)} Oil to ALL foes.`);
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
-    else if (op === 'freeze') out.push('Freeze the target.');
-    else if (op === 'stun') out.push('Stun the target.');
-    else if (op === 'stunAll') out.push('Stun ALL foes.');
-    else if (op === 'poison') out.push(`Apply <b>${n}</b> Poison.`);
-    else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes.`);
+    else if (op === 'freeze') out.push('Freeze it: it loses its next turn, and the next hit on it deals double.');
+    else if (op === 'stun') out.push('Stun it: it loses its next turn.');
+    else if (op === 'stunAll') out.push('Stun ALL foes: each loses its next turn.');
+    else if (op === 'poison') out.push(`Apply <b>${n}</b> Poison (${n} damage every turn, for good).`);
+    else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes (${n} damage every turn, for good).`);
     else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'chain') out.push(`Deal ${hi(n, d(n))} damage. It leaps to every other foe, losing <b>${x}</b> each leap.`);
     else if (op === 'dmgUnaware') out.push(`Deal ${hi(n, d(n))} damage. Double if the foe is not about to attack.`);
@@ -349,9 +353,9 @@ export function cardText(card, calc) {
     else if (op === 'empowerHand') out.push(`Attacks in your hand deal <b>${n}</b> more for the rest of the battle.`);
     else if (op === 'delay') out.push('Next turn: ' + cardText({ ...card, fx: n, choose: null, exhaust: false, retain: false, grow: 0, ramp: 0, onDiscard: null }, calc));
     else if (op === 'doubleBurn') out.push("Double the target's Burn.");
-    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed.`);
-    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened.`);
-    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weakened to ALL foes.`);
+    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed (it takes 50% more).`);
+    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened (it hits 25% softer).`);
+    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weakened to ALL foes (they hit 25% softer).`);
     else if (op === 'str') out.push(`Gain <b>${n}</b> Might.`);
     else if (op === 'draw') out.push(`Draw <b>${n}</b> ${plural(n, 'card')}.`);
     else if (op === 'energy') out.push(`Gain <b>${n}</b> Energy.`);

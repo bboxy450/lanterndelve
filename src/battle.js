@@ -68,7 +68,7 @@ class Sparks {
 
 export class Battle {
   constructor({ hero, foes, arena = 'vale', week = 0, rank = 0, seed = 1, title = '', onEnd }) {
-    this.onEnd = onEnd;
+    this.onEnd = onEnd; this.onAuto = null; // set once the screen is built, so the first setAuto does not echo back
     this.combat = new Combat({ hero, foes, rng: new Rng(seed), week, rank });
     this.time = 0; this.busy = true; this.sel = null; this.hover = null; this.ptr = { x: 0, y: 0 }; this.targetFoe = null; this.shake = 0; this.waits = [];
     this.buildScene(arenaOf(arena), seed, hero);
@@ -370,7 +370,7 @@ export class Battle {
 
   // Auto: the built-in player (rankMoves in combat.js, the one the simulations use) plays for you, one
   // card at a time so you can watch, until you switch it off or the battle ends.
-  setAuto(on) { this.auto = on; const b = this.root.querySelector('#autoplay'); b.classList.toggle('on', on); b.textContent = on ? 'Auto: on' : 'Auto'; }
+  setAuto(on) { this.auto = on; this.onAuto?.(on); const b = this.root.querySelector('#autoplay'); b.classList.toggle('on', on); b.textContent = on ? 'Auto: on' : 'Auto'; }
   autoStep() {
     if (!this.auto || this.busy || this.combat.over || this.root.querySelector('.chooser')) return;
     const m = rankMoves(this.combat)[0];

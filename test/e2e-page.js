@@ -79,6 +79,7 @@
   check(document.querySelector('#autoplay').classList.contains('on') || c.over, 'Auto is on and playing');
   if (!c.over) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
   check(!b.auto, 'and A switches it off');
+  check(!G.auto && document.querySelector('#autofights').textContent.includes('off'), 'the switch on the map follows the button in the fight');
 
   // finish the fight, take a card
   const result = await G.autoBattle();

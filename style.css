@@ -213,3 +213,4 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 .enchpick { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 190px; } .enchpick .what { font-size: 15px; color: var(--text); text-align: center; } .enchpick .what b { display: block; font: 700 15px 'Silk'; text-transform: uppercase; color: var(--ec); margin-bottom: 3px; }
 /* the Auto toggle sits above End Turn */
 #autoplay { position: absolute; right: 22px; bottom: 214px; font-size: 13px; padding: 8px 14px 9px; } #autoplay.on { background: var(--green); color: #0b2412; }
+#autofights.on { background: var(--green); color: #0b2412; }

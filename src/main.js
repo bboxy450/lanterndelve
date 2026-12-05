@@ -91,6 +91,8 @@ function fight(o, title) {
           }).then(() => resolve(result));
         },
       });
+      if (G.auto) G.battle.setAuto(true);
+      G.battle.onAuto = setAutoFights; // the Auto button in a fight and the switch on the map are one setting
     });
   });
 }
@@ -575,6 +577,12 @@ addEventListener('blur', () => keys.clear());
 
 for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) $('#minimap').addEventListener(ev, (e) => e.stopPropagation());
 $('#minimap').onclick = (e) => { const c = $('#minimap canvas').getBoundingClientRect(); G.view.follow = false; G.view.centerOn(clamp(Math.floor((e.clientX - c.left) / c.width * W), 0, W - 1), clamp(Math.floor((e.clientY - c.top) / c.height * H), 0, H - 1)); };
+// Auto fights: the same switch as the Auto button inside a battle, kept between visits.
+function setAutoFights(on) { G.auto = on; try { localStorage.setItem('lanternmarch-auto', on ? '1' : '0'); } catch { /* play on */ } const b = $('#autofights'); b.textContent = `Auto fights: ${on ? 'on' : 'off'}`; b.classList.toggle('on', on); }
+try { setAutoFights(localStorage.getItem('lanternmarch-auto') === '1'); } catch { setAutoFights(false); }
+$('#autofights').onclick = () => { sfx.click(); setAutoFights(!G.auto); };
+// A way to hand a journey to someone else: the whole state as one string (see the README).
+G.dump = () => JSON.stringify({ version: 1, url: location.href, save: saveRun(G.run), auto: G.auto });
 $('#endday').onclick = () => { sfx.click(); nextDay(); };
 $('#center').onclick = () => { sfx.click(); G.view.follow = true; };
 $('#deck').onclick = () => { sfx.click(); showDeck('Your deck', G.run.hero.deck); };

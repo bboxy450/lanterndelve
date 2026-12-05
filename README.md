@@ -77,7 +77,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   every Storm card with a bolt.
 - **The fallen.** A slain foe leaves its bones on the field. Bone Burst spends them to hurt every
   foe for half the dead one's health; Last Rites spends them for Energy and cards.
-- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 28 of
+- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 31 of
   them. Some change numbers (Keen, Stout, Featherlight, Mounting). Some change when a card works
   (Eager plays itself as a battle begins, Dawnlit starts in your hand, Rooted and Brooding wait, Twinned
   works twice once a battle, Mirrored leaves copies, Windborne plays itself when tossed). Some change
@@ -137,9 +137,21 @@ Gloom King. A journey is about sixty days and ninety fights.
 | `1` to `0` | Pick a card by its place in your hand |
 | `Space` or `E` | End your turn |
 | `A`, or the Auto button | Let the built-in player take your turns in a fight; press again to take over |
+| Auto fights, on the map | The same switch, kept between fights: every battle then plays itself and you choose the rewards |
 | `Esc` | Put the card back |
 
 Add `?seed=1234` to the address to play a particular map.
+
+## Sending a journey to someone
+
+If something looks wrong, open the browser's console on the game's page and run this. It copies the
+whole journey (the map's seed and everything that has changed on it) to the clipboard as one string:
+
+```js
+copy(G.dump ? G.dump() : JSON.stringify({ url: location.href, save: (await import('./src/world.js')).saveRun(G.run) }))
+```
+
+`World.loadRun(JSON.parse(text).save)` in `node` brings it back exactly.
 
 ## Auto-play, for balancing
 

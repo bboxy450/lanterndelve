@@ -388,7 +388,11 @@ ok('enchantments: every one fits some cards, reads as text, and a card takes onl
       assert.notEqual(cardText(v) + v.cost + v.el + v.retain + v.exhaust, cardText(plain) + plain.cost + plain.el + plain.retain + plain.exhaust, `${e.name} ${c.id} reads the same as the plain card`);
     }
   }
-  assert.deepEqual(enchantsFor({ id: 'slash', ench: 'keen' }), [], 'one enchantment a card'); assert.deepEqual(enchantsFor({ id: 'soot' }), []);
+  assert.deepEqual(enchantsFor({ id: 'slash', ench: 'keen' }), [], 'one enchantment a card');
+  for (const c of Object.values(CARDS).filter((x) => x.type === 'power')) assert.ok(enchantsFor({ id: c.id }).length >= 6, `${c.id}: a power has at least six enchantments to be offered, so Eager is not a sure thing`);
+  let eager = 0; for (let s = 1; s <= 400; s++) if (rollEnchants(new Rng(s), { id: 'thornmail' }, 3).includes('eager')) eager++;
+  assert.ok(eager < 60, `Eager is offered on a power ${eager} times in 400`);
+  assert.deepEqual(cardView({ id: 'thornmail', ench: 'deepened' }).fx, [['power', 4, 'thorns']]); assert.deepEqual(enchantsFor({ id: 'soot' }), []);
   const three = rollEnchants(new Rng(3), { id: 'slash' }, 3); assert.equal(new Set(three).size, 3);
   const run = World.newRun(3), n = run.hero.deck.length; const got = World.enchantRandom(run, 2);
   assert.equal(got.length, 2); assert.equal(run.hero.deck.filter((c) => c.ench).length, 2); assert.equal(run.hero.deck.length, n);
@@ -669,7 +673,18 @@ ok('heralds ride by the rules: on open ground, at most 10 tiles a day, never ont
     if (ambushed) found++;
     assert.equal(World.saveRun(World.loadRun(World.saveRun(run))), World.saveRun(run), 'a journey with heralds on the move saves and loads');
   }
-  assert.ok(found >= 8, `a hero who never moves is found on most maps (${found} of 12)`);
+  assert.ok(found >= 11, `a hero who never moves is found (${found} of 12)`);
+});
+ok('no herald is penned in: on 60 maps every one can ride to the Keep, past the foes on the roads', () => {
+  let penned = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = World.newRun(seed), rivals = run.world.objects.filter((o) => o.kind === 'rival'), start = rivals.map((r) => Math.max(Math.abs(r.x - run.hero.x), Math.abs(r.y - run.hero.y)));
+    run.week = 2; // they are hunting
+    for (const o of run.world.objects) if (['gold', 'chest', 'altar'].includes(o.kind)) World.removeObject(run, o); // with nothing to plunder on the way
+    for (let d = 0; d < 30; d++) World.rivalsTurn(run);
+    rivals.forEach((r, i) => { const now = Math.max(Math.abs(r.x - run.hero.x), Math.abs(r.y - run.hero.y)); if (now > 1 && now > start[i] - 20) penned++; assert.equal(run.world.occ[idx(r.x, r.y)], r.id, 'and it never stops on a tile something else stands on'); });
+  }
+  assert.ok(penned <= 4, `${penned} of 180 heralds made no headway in 30 days`);
 });
 ok('heralds seize a mine you own, and it stops paying', () => {
   const run = World.newRun(5), mine = run.world.objects.find((o) => o.kind === 'mine' && !o.gone);

@@ -262,6 +262,32 @@ once played, tossed or left at the end of the turn. Palm Knives makes three (was
 Whirling Steel (rare power, 2) makes every knife hit every foe. Measured over 400 journeys: Duskblade
 71 of 100 (was 67), all four heroes between 66 and 76.
 
+## Heralds that never came (a bug the operator met in play)
+
+A herald could not walk through anything standing on a tile, so the foes posted on every road penned
+heralds in. On 60 maps, with a hero waiting at the Keep and nothing to plunder on the way, 31 of 180
+heralds made no headway in 30 days. A herald now rides past the Gloom's own foes (they are on its
+side), still not through buildings, and stops only on a free tile. After: 180 of 180 arrive.
+
+**Then the operator sent a save (seed 550169390, day 41, four sigils, no herald met).** Replayed from
+its seed, that map's heralds were not penned in. They were busy: in 41 days the three of them took 50
+of the 55 loose treasures on the map and came for a hero waiting at the Keep only on days 22 to 35; a
+hero who moves is harder to find still. A herald now gathers for two weeks and then hunts: it comes for
+you, turns aside only for one of your mines or treasure within four tiles of its road, and plunders ten
+things at most. On the same map all three arrive on days 19 to 22 and 24 of the 55 treasures are left.
+Over 400 bot journeys every herald is met (2.95 a journey) and none wins its fight.
+
+## Eager on powers, and wording
+
+- A power could take only three enchantments, so Eager (plays itself free at the start of every battle)
+  was offered every time. Powers can now take ten: Swift, Rooted, Gilded, Leeching, Featherlight,
+  Dawnlit and three new ones, Deepened (its power is 1 stronger), Warded (6 Block when played) and
+  Banked (1 Energy next turn). Eager's weight went from 1 to 0.3: it is offered on a power 2.5% of the
+  time. The operator's rule for this game: mechanics that break it are welcome; sure things are not.
+- Cards now say what a status is worth: Poison "(2 damage every turn, for good)", a stun "it loses its
+  next turn", Frozen adds "the next hit on it deals double", Weakened "(it hits 25% softer)", Exposed
+  "(it takes 50% more)". The choice model had passed over these cards on their old text.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

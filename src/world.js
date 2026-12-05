@@ -425,7 +425,7 @@ function moveObject(run, o, x, y) {
   o.x = x; o.y = y; occ[idx(x, y)] = o.id;
 }
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-const RIVAL_MOVE = 10;
+const RIVAL_MOVE = 10, HERALD_LOOT = 10, HERALD_REACH = 4; // tiles a day; things one herald will plunder; how far a hunting herald turns aside
 // Every dawn each herald takes its turn: it rides toward what it wants most (you, once the first week
 // is out; otherwise your mines, loose treasure and relic altars), takes what it reaches, and stops
 // beside you if it can. Returns { news: [text], ambush: herald or null, moved: [heralds] }.
@@ -433,23 +433,32 @@ export function rivalsTurn(run) {
   const { type, occ, objects } = run.world, h = run.hero, out = { news: [], ambush: null, moved: [] };
   for (const r of objects) {
     if (r.kind !== 'rival' || r.gone) continue;
-    const open = (x, y) => (passable(type[idx(x, y)]) && (occ[idx(x, y)] < 0 || occ[idx(x, y)] === r.id) && !(x === h.x && y === h.y) ? 1 : Infinity);
+    // A herald rides past the Gloom's own foes (they are on its side) but not through buildings, and it
+    // can only stop where nothing stands. Without this, foes on the roads pen heralds in for good.
+    const free = (i) => occ[i] < 0 || occ[i] === r.id;
+    const open = (x, y) => { const i = idx(x, y), o = objects[occ[i]]; return passable(type[i]) && (free(i) || (o && (o.kind === 'stack' || o.kind === 'rival'))) && !(x === h.x && y === h.y) ? 1 : Infinity; };
     const { dist, prev } = dijkstra(open, r.x, r.y);
-    const beside = (o) => { let best = -1, bd = Infinity; for (const [dx, dy] of DIRS) { const i = inside(o.x + dx, o.y + dy) ? idx(o.x + dx, o.y + dy) : -1; if (i >= 0 && dist[i] < bd) { bd = dist[i]; best = i; } } return [best, bd]; };
+    const beside = (o) => { let best = -1, bd = Infinity; for (const [dx, dy] of DIRS) { const i = inside(o.x + dx, o.y + dy) ? idx(o.x + dx, o.y + dy) : -1; if (i >= 0 && free(i) && dist[i] < bd) { bd = dist[i]; best = i; } } return [best, bd]; };
     let goal = -1, gd = Infinity, target = null;
     const want = (o, tile, d, bias) => { if (tile >= 0 && d + bias < gd) { gd = d + bias; goal = tile; target = o; } };
-    if (run.week >= 2 || cheb(r, h) <= 6) { const [t, d] = beside(h); want(h, t, d, run.week >= 2 ? -8 : 0); }
+    // For two weeks a herald gathers. After that it hunts: it comes for you, and only turns aside for
+    // one of your mines or for treasure lying within a few tiles of its road. It plunders ten things
+    // at most, so the map is not stripped bare before you have seen it.
+    const hunting = run.week >= 2, near = hunting ? HERALD_REACH : Infinity, greedy = r.loot < HERALD_LOOT;
+    if (hunting || cheb(r, h) <= 6) { const [t, d] = beside(h); want(h, t, d, hunting ? -8 : 0); }
     for (const o of objects) {
       if (o.gone) continue;
       if (o.kind === 'mine' && o.owned) { const [t, d] = beside(o); want(o, t, d, -3); }
-      else if (o.kind === 'altar' && !o.used && !o.group) { const [t, d] = beside(o); want(o, t, d, 2); }
-      else if (o.kind === 'gold' || (o.kind === 'chest' && !o.group)) want(o, idx(o.x, o.y), dist[idx(o.x, o.y)], 4);
+      else if (greedy && o.kind === 'altar' && !o.used && !o.group) { const [t, d] = beside(o); if (d <= near) want(o, t, d, hunting ? -100 : 2); }
+      else if (greedy && (o.kind === 'gold' || (o.kind === 'chest' && !o.group))) { const d = dist[idx(o.x, o.y)]; if (d <= near) want(o, idx(o.x, o.y), d, hunting ? -100 : 4); }
     }
     if (goal < 0) continue;
     const path = [];
     for (let i = goal; i >= 0; i = prev[i]) path.push(i);
     path.reverse();
-    const stop = path[Math.min(path.length - 1, RIVAL_MOVE)];
+    let k = Math.min(path.length - 1, RIVAL_MOVE);
+    while (k > 0 && !free(path[k])) k--; // do not stop on a tile something stands on
+    const stop = path[k];
     if (stop !== idx(r.x, r.y)) { moveObject(run, r, stop % W, (stop / W) | 0); out.moved.push(r); }
     const name = HERALDS[r.cls].name;
     if (stop === goal && target !== h) {
