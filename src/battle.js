@@ -22,7 +22,7 @@ const ARENAS = {
 };
 const SPOTS = { 1: [[3.9, 0.5]], 2: [[2.5, 1.2], [5.6, -0.6]], 3: [[1.3, 1.4], [3.9, -0.9], [6.3, 0.9]] };
 const SIZE = { 1: 1.7, 2: 1.85, 3: 2.05, 4: 2.4, 5: 2.6 };
-const ST_ICON = { wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
+const ST_ICON = { keep: ['stone', '#a8c070'], tailwind: ['wind', '#e4ecff'], tide: ['drop', '#4aa8ff'], surge: ['bolt', '#ffe08a'], pyre: ['skull', '#ff8a3a'], resonance: ['star', '#c08aff'], wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
 const whiteMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
 const iceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.85, 1.05), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
 const iceGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -257,8 +257,11 @@ export class Battle {
     const calc = this.calc(), c = this.combat;
     for (const uid of this.hand) {
       const e = this.cards.get(uid), inst = e.inst, v = cardView(inst);
+      const live = c.hand.includes(inst), cost = live ? c.costOf(inst) : v.cost;
       e.querySelector('.text').innerHTML = `<span>${cardText(v, calc)}</span>`;
-      e.classList.toggle('off', !!v.unplayable || v.cost > this.energyShown || !!c.over);
+      if (v.cost >= 0) e.querySelector('.cost span').textContent = cost;
+      e.classList.toggle('cheap', cost < v.cost);
+      e.classList.toggle('off', !!v.unplayable || cost > this.energyShown || !!c.over);
     }
   }
 
@@ -421,7 +424,7 @@ export class Battle {
       case 'shuffle': await this.wait(120); break;
       case 'play': {
         const v = cardView(this.cards.get(e.uid)?.inst || { id: e.id });
-        this.energyShown -= Math.max(0, v.cost); this.removeCard(e.uid, 'play'); sfx.card();
+        this.energyShown -= e.cost ?? Math.max(0, v.cost); this.removeCard(e.uid, 'play'); sfx.card();
         if (e.type !== 'attack') { U('player').hop = 1; this.sparks.burst(this.unitPos(U('player'), 0.6), 14, { color: e.type === 'power' ? 0xc08aff : 0x7fc4ff, speed: 1.6, up: 3, gravity: 2, life: 0.7 }); if (e.type === 'power') sfx.buff(); }
         this.refresh(); await this.wait(140); break;
       }
@@ -462,7 +465,11 @@ export class Battle {
       case 'power': this.disp.player.pw[e.key] = e.now; this.refresh(); break;
       case 'exhaust': if (this.cards.has(e.uid)) this.removeCard(e.uid, 'exhaust'); break;
       case 'junk': { const p = at('player', 1.1); floatText('Soot!', p.x, p.y, '#b4bad2', true); break; }
-      case 'discardHand': for (const uid of [...this.hand]) this.removeCard(uid); await this.wait(200); break;
+      case 'discardHand': for (const uid of [...this.hand]) if (!(e.keep || []).includes(uid)) this.removeCard(uid); await this.wait(200); break;
+      case 'toss': if (this.cards.has(e.uid)) { this.removeCard(e.uid); sfx.draw(); await this.wait(90); } break;
+      case 'empower': { const u = U('player'); u.hop = 1; this.sparks.burst(this.unitPos(u, 0.7), 26, { color: 0xc9a0ff, speed: 2.4, up: 3.4, gravity: 2 }); sfx.zap(); this.refresh(); await this.wait(160); break; }
+      case 'delayed': { const p = at('player', 1.2); floatText('It falls next turn', p.x, p.y - 30, '#ffb040', true); sfx.buff(); break; }
+      case 'land': banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); break;
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;
       case 'lose': sfx.lose(); this.units.player.dying = 0.001; banner('You fall', '#ff5a4a'); break;
       default: break;

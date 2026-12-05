@@ -40,7 +40,7 @@ export const CARDS = Object.fromEntries([
   C('rally', 'Rally', 'skill', 0, 'uncommon', 'horn', [['draw', 2]], { fx: [['draw', 3]] }, { exhaust: true }),
   C('paint', 'War Paint', 'skill', 1, 'uncommon', 'paint', [['str', 2]], { fx: [['str', 3]] }, { exhaust: true }),
   C('glare', 'Glare', 'skill', 0, 'uncommon', 'skull', [['weakAll', 1]], { fx: [['weakAll', 2]] }, { exhaust: true }),
-  C('fan', 'Fan the Flames', 'skill', 1, 'uncommon', 'bellows', [['doubleBurn', 1]], { cost: 0 }, { ...E, exhaust: true, el: 'fire' }),
+  C('fan', 'Fan the Flames', 'skill', 1, 'uncommon', 'bellows', [['doubleBurn', 1]], { cost: 0 }, { ...E, exhaust: true, el: 'air' }),
   C('wick', 'Trim the Wick', 'skill', 1, 'uncommon', 'candle', [['energy', 2]], { fx: [['energy', 3]] }, { exhaust: true }),
   C('mend', 'Mend', 'skill', 1, 'rare', 'heart', [['heal', 6]], { fx: [['heal', 9]] }, { exhaust: true }),
   C('vow', 'Iron Vow', 'skill', 2, 'rare', 'tower', [['block', 22]], { fx: [['block', 30]] }, { exhaust: true }),
@@ -65,6 +65,25 @@ export const CARDS = Object.fromEntries([
   C('icewall', 'Ice Wall', 'skill', 2, 'common', 'tower', [['block', 11], ['chillAll', 1]], { fx: [['block', 14], ['chillAll', 2]] }, { el: 'frost' }),
   C('blizzard', 'Blizzard', 'attack', 2, 'rare', 'flake', [['dmgAll', 5], ['chillAll', 2]], { fx: [['dmgAll', 7], ['chillAll', 3]] }, { el: 'frost' }),
   C('hoarfrost', 'Hoarfrost', 'skill', 1, 'rare', 'flake', [['freeze', 1]], { cost: 0 }, { ...E, el: 'frost', exhaust: true }),
+  // earth holds the hand, air throws it away, water makes it cheap, storm makes it hit harder
+  C('root', 'Take Root', 'skill', 1, 'common', 'stone', [['block', 6], ['keepHand', 1]], { fx: [['block', 9], ['keepHand', 1]] }, { el: 'earth' }),
+  C('stoneguard', 'Stoneguard', 'skill', 1, 'common', 'tower', [['block', 8]], { fx: [['block', 11]] }, { el: 'earth', retain: true }),
+  C('boulder', 'Boulder', 'attack', 2, 'uncommon', 'stone', [['dmg', 10]], { fx: [['dmg', 13]], grow: 5 }, { ...E, el: 'earth', retain: true, grow: 4 }),
+  C('tremor', 'Tremor', 'attack', 1, 'uncommon', 'stone', [['dmgAllPerHand', 2]], { fx: [['dmgAllPerHand', 3]] }, { el: 'earth' }),
+  C('bedrock', 'Bedrock', 'power', 1, 'uncommon', 'tower', [['power', 2, 'keep']], { fx: [['power', 3, 'keep']] }, { el: 'earth' }),
+  C('gust', 'Gust', 'skill', 0, 'common', 'wind', [['discard', 1], ['draw', 2]], { fx: [['discard', 1], ['draw', 3]] }, { el: 'air' }),
+  C('squall', 'Squall', 'attack', 1, 'common', 'wind', [['dmg', 6]], { fx: [['dmg', 8]], onDiscard: [['dmgRandom', 8]] }, { ...E, el: 'air', onDiscard: [['dmgRandom', 6]] }),
+  C('updraft', 'Updraft', 'skill', 1, 'uncommon', 'feather', [['block', 5], ['draw', 1]], { fx: [['block', 7], ['draw', 1]] }, { el: 'air', onDiscard: [['energy', 1], ['draw', 1]] }),
+  C('cyclone', 'Cyclone', 'skill', 1, 'uncommon', 'wind', [['cycle', 1]], { cost: 0 }, { el: 'air' }),
+  C('tailwind', 'Tailwind', 'power', 1, 'rare', 'feather', [['power', 3, 'tailwind']], { fx: [['power', 5, 'tailwind']] }, { el: 'air' }),
+  C('flow', 'Flow', 'skill', 0, 'common', 'wave', [['discount', 1], ['draw', 1]], { fx: [['discount', 2], ['draw', 1]] }, { el: 'water' }),
+  C('hightide', 'High Tide', 'power', 2, 'rare', 'wave', [['power', 1, 'tide']], { cost: 1 }, { el: 'water' }),
+  C('charge', 'Static Charge', 'skill', 1, 'common', 'bolt', [['empowerHand', 3]], { fx: [['empowerHand', 4]] }, { el: 'storm' }),
+  C('overload', 'Overload', 'skill', 0, 'uncommon', 'bolt', [['power', 1, 'surge']], { fx: [['power', 1, 'surge'], ['draw', 1]] }, { el: 'storm', exhaust: true }),
+  C('field', 'Static Field', 'attack', 2, 'rare', 'burst', [['shave', 20]], { fx: [['shave', 30]] }, { el: 'storm', exhaust: true }),
+  C('meteor', 'Meteor', 'attack', 2, 'rare', 'star', [['delay', [['dmgAll', 22], ['burnAll', 3]]]], { fx: [['delay', [['dmgAll', 30], ['burnAll', 4]]]] }, { el: 'fire' }),
+  C('pyre', 'Funeral Pyre', 'power', 1, 'rare', 'skull', [['power', 25, 'pyre']], { fx: [['power', 40, 'pyre']] }, { el: 'fire' }),
+  C('resonance', 'Resonance', 'power', 1, 'uncommon', 'ray', [['power', 1, 'resonance']], { cost: 0 }),
   // junk that foes shuffle into your deck
   C('soot', 'Soot', 'status', -1, 'status', 'fog', [], null, { unplayable: true, ethereal: true }),
 ].map((c) => [c.id, c]));
@@ -76,6 +95,8 @@ export const ELEMENTS = {
   oil: { name: 'Oil', color: '#d9a92c', icon: 'oil', mark: 'Oiled' },
   frost: { name: 'Frost', color: '#9fe8ff', icon: 'flake', mark: 'Chill' },
   storm: { name: 'Storm', color: '#c9a0ff', icon: 'bolt', mark: null },
+  earth: { name: 'Earth', color: '#a8c070', icon: 'stone', mark: null },
+  air: { name: 'Air', color: '#e4ecff', icon: 'wind', mark: null },
 };
 // The reaction table, for the in-game codex. The rules themselves are Combat.touch() in combat.js.
 export const REACTIONS = [
@@ -86,17 +107,21 @@ export const REACTIONS = [
   ['fire', 'water', 'Steam', 'Fire on a Wet foe: both are spent and ALL foes are Weakened.'],
   ['water', 'fire', 'Scald', 'Water on a Burning foe: 2 damage per Burn, and it is left Wet.'],
   ['frost', 'fire', 'Quench', 'Frost puts out Burn. Fire melts Chill, and thaws a Frozen foe into a Wet one.'],
+  ['earth', null, 'Hold', 'Earth cards keep cards in your hand between turns. A held card can grow.'],
+  ['air', null, 'Toss', 'Air cards discard and redraw. Some cards do something when they are tossed away.'],
+  ['water', null, 'Flow', 'Water cards make the next cards cheaper or give Energy.'],
+  ['storm', null, 'Charge', 'Storm cards make the other cards in your hand hit harder.'],
   ['water', null, 'Douse', 'Playing a Water or Frost card puts out your own Burn. Playing a Fire card melts your own Chill.'],
 ];
 
 // Heroes. Each starts with a signature relic that changes the cards of their elements, a deck of their
 // own, and finds cards of their elements more often.
 export const HEROES = {
-  ember: { name: 'Ember Warden', hp: 80, relic: 'lantern', els: ['fire', 'oil'], blurb: 'Soaks foes in oil and sets them alight.',
+  ember: { name: 'Ember Warden', growth: { atk: 4, def: 3, lore: 3 }, hp: 80, relic: 'lantern', els: ['fire', 'oil', 'air'], blurb: 'Soaks foes in oil and sets them alight.',
     deck: ['slash', 'slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'flare', 'oil'] },
-  tide: { name: 'Tidecaller', hp: 70, relic: 'stormglass', els: ['water', 'storm'], blurb: 'Drenches the field, then calls the lightning.',
+  tide: { name: 'Tidecaller', growth: { atk: 3, def: 3, lore: 4 }, hp: 70, relic: 'stormglass', els: ['water', 'storm', 'air'], blurb: 'Drenches the field, then calls the lightning.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'splash', 'jolt', 'jolt'] },
-  rime: { name: 'Rimeguard', hp: 78, relic: 'aegis', els: ['frost', 'water'], blurb: 'Stands behind a wall of ice and freezes what comes.',
+  rime: { name: 'Rimeguard', growth: { atk: 3, def: 4, lore: 3 }, hp: 78, relic: 'aegis', els: ['frost', 'water', 'earth'], blurb: 'Stands behind a wall of ice and freezes what comes.',
     deck: ['slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'ward', 'nip', 'splash'] },
 };
 export const STARTER_DECK = HEROES.ember.deck;
@@ -107,6 +132,12 @@ export const POWERS = {
   vigil: ['Vigil', 'At the start of your turn, gain {n} Block.'],
   kindle: ['Kindling', 'Your attacks apply {n} Burn.'],
   storm: ['Thunderhead', 'At the start of your turn, strike a random foe for {n} Storm damage.'],
+  keep: ['Bedrock', 'At the end of your turn, keep your {n} costliest cards in hand.'],
+  tailwind: ['Tailwind', 'Whenever a card is tossed from your hand, a random foe takes {n} damage.'],
+  tide: ['High Tide', 'The first card you play each turn costs 0.'],
+  surge: ['Overload', 'Your next Attack deals double damage.'],
+  pyre: ['Funeral Pyre', 'When a foe dies, the others take {n}% of its max health.'],
+  resonance: ['Resonance', 'Whenever one of your cards sets off a reaction, draw {n} card.'],
   fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
   stalwart: ['Stalwart', 'Your Block no longer fades between turns.'],
   clarity: ['Clarity', 'Draw {n} more card each turn.'],
@@ -126,8 +157,8 @@ export const STATUS = {
 // The view of a card with its upgrade applied.
 export function cardView(inst) {
   const base = CARDS[inst.id];
-  if (!inst.up || !base.up) return { ...base, upgraded: false };
-  return { ...base, ...base.up, name: base.name + '+', upgraded: true };
+  if (!inst.up || !base.up) return { ...base, upgraded: false, plus: inst.plus || 0 };
+  return { ...base, ...base.up, name: base.name + '+', upgraded: true, plus: inst.plus || 0 };
 }
 
 const plural = (n, w) => (n === 1 ? w : w + 's');
@@ -154,6 +185,15 @@ export function cardText(card, calc) {
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
     else if (op === 'freeze') out.push('Freeze the target.');
+    else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe.`);
+    else if (op === 'dmgAllPerHand') out.push(`Deal <b>${n}</b> damage to ALL foes for each other card in your hand.`);
+    else if (op === 'shave') out.push(`ALL foes lose <b>${n}%</b> of their health (at most 30 each).`);
+    else if (op === 'keepHand') out.push('Keep your hand this turn.');
+    else if (op === 'discount') out.push(n > 1 ? `Your next <b>${n}</b> cards cost 1 less.` : 'Your next card costs 1 less.');
+    else if (op === 'discard') out.push(`Toss <b>${n}</b> card at random.`);
+    else if (op === 'cycle') out.push(`Toss your hand. Draw that many${n ? ' plus ' + n : ''}.`);
+    else if (op === 'empowerHand') out.push(`Attacks in your hand deal <b>${n}</b> more for the rest of the battle.`);
+    else if (op === 'delay') out.push('Next turn: ' + cardText({ ...card, fx: n, exhaust: false, retain: false, grow: 0, onDiscard: null }, calc));
     else if (op === 'doubleBurn') out.push("Double the target's Burn.");
     else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed.`);
     else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened.`);
@@ -164,6 +204,9 @@ export function cardText(card, calc) {
     else if (op === 'heal') out.push(`Heal <b>${n}</b> HP.`);
     else if (op === 'power') out.push(POWERS[x][1].replace('{n}', `<b>${n}</b>`));
   }
+  if (card.onDiscard) out.push('When tossed: ' + cardText({ ...card, fx: card.onDiscard, exhaust: false, retain: false, grow: 0, onDiscard: null }, calc));
+  if (card.retain) out.push('Stays in hand.');
+  if (card.grow) out.push(`Deals <b>${card.grow}</b> more each turn it is held.`);
   if (card.unplayable) out.push('Unplayable.');
   if (card.ethereal) out.push('Fades at end of turn.');
   if (card.exhaust) out.push('Exhaust.');
@@ -217,13 +260,21 @@ export function heraldDef(r) {
 }
 
 // Levels. Each level lets the hero raise one of these.
+// Primary stats: one rises by itself at every level, weighted by the hero (HEROES[cls].growth).
 export const BOONS = {
-  atk: ['Attack', 'Your Attack cards deal 1 more damage.', 'sword'],
-  def: ['Defense', 'Whenever a card gives you Block, gain 1 more.', 'shield'],
-  lore: ['Lore', 'Every Burn, Wet, Oil and Chill you apply is 1 larger.', 'star'],
-  vigor: ['Vigor', 'Raise your max health by 7.', 'heart'],
-  stride: ['Stride', 'Move 2 farther each day.', 'boot'],
+  atk: ['Attack', 'Your Attack cards deal 1 more damage per point.', 'sword'],
+  def: ['Defense', 'Whenever a card gives you Block, gain 1 more per point.', 'shield'],
+  lore: ['Lore', 'Every Burn, Wet, Oil and Chill you apply is 1 larger per point.', 'star'],
 };
+// Secondary skills: at every level you choose one of two to learn or deepen, up to Expert.
+export const SKILLS = {
+  vigor: ['Vigor', '+6 max health per rank.', 'heart'],
+  logistics: ['Logistics', '+2 movement a day per rank.', 'boot'],
+  scouting: ['Scouting', 'See 1 tile farther per rank.', 'eye'],
+  estates: ['Estates', '+6 gold each dawn per rank.', 'coin'],
+  mending: ['Mending', 'Heal 2 more after every victory per rank.', 'up'],
+};
+export const RANKS = ['', 'Basic', 'Advanced', 'Expert'];
 export const xpToNext = (level) => 40 + 20 * level;
 
 // What can be raised at the Keep, and what each building does once it stands.

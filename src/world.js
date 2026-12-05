@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { GROUPS, HEROES, HERALDS, HERALD_RELICS, BOONS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
+import { GROUPS, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 40, H = 30;
@@ -195,7 +195,7 @@ export function newRun(seed, cls = 'ember') {
   const world = genWorld(seed), who = HEROES[cls];
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, level: 1, xp: 0, pending: 0, stats: { atk: 0, def: 0, lore: 0, stride: 0 }, deck: who.deck.map((id) => ({ id, up: false })) },
+    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, level: 1, xp: 0, pending: 0, gains: [], stats: { atk: 0, def: 0, lore: 0 }, skills: { vigor: 0, logistics: 0, scouting: 0, estates: 0, mending: 0 }, deck: who.deck.map((id) => ({ id, up: false })) },
     seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, studied: -1, built: [], seenEvents: [], shop: null,
   };
   run.hero.mp = moveMax(run);
@@ -203,8 +203,8 @@ export function newRun(seed, cls = 'ember') {
   return run;
 }
 
-export const moveMax = (run) => 18 + (run.hero.relics.includes('boots') ? 5 : 0) + 2 * run.hero.stats.stride + (run.built.includes('stables') ? 4 : 0);
-export const sightOf = (run) => 6 + (run.hero.relics.includes('spyglass') ? 3 : 0);
+export const moveMax = (run) => 18 + (run.hero.relics.includes('boots') ? 5 : 0) + 2 * run.hero.skills.logistics + (run.built.includes('stables') ? 4 : 0);
+export const sightOf = (run) => 6 + (run.hero.relics.includes('spyglass') ? 3 : 0) + run.hero.skills.scouting;
 
 export function reveal(run, cx = run.hero.x, cy = run.hero.y, r = sightOf(run)) {
   let news = 0;
@@ -283,18 +283,27 @@ export function removeObject(run, o) {
 
 // --- experience, levels, the Keep, houses ---------------------------------------------------------
 export const xpFor = (o) => (o.kind === 'rival' ? 30 + 10 * o.level : o.kind === 'lair' ? 60 : o.kind === 'citadel' ? 0 : [0, 10, 18, 28][o.tier] || 10);
-// Add experience. Each level gained leaves one boon to choose (hero.pending).
+// Add experience. Each level gained raises one primary stat by itself, weighted by who the hero is
+// (recorded in hero.gains for the level-up screen), and leaves one secondary skill to choose (pending).
 export function gainXp(run, n) {
-  const h = run.hero;
+  const h = run.hero, growth = HEROES[h.cls].growth;
   h.xp += n;
-  while (h.xp >= xpToNext(h.level)) { h.xp -= xpToNext(h.level); h.level++; h.pending++; }
+  while (h.xp >= xpToNext(h.level)) {
+    h.xp -= xpToNext(h.level); h.level++; h.pending++;
+    let r = run.rng.next() * (growth.atk + growth.def + growth.lore), stat = 'lore';
+    for (const k of ['atk', 'def', 'lore']) { r -= growth[k]; if (r <= 0) { stat = k; break; } }
+    h.stats[stat]++; h.gains.push({ level: h.level, stat });
+  }
 }
-export const boonChoices = (run) => run.rng.shuffle(Object.keys(BOONS)).slice(0, 3);
-export function applyBoon(run, key) {
+// Two skills to choose between: any the hero can still deepen.
+export const skillChoices = (run) => run.rng.shuffle(Object.keys(SKILLS).filter((k) => run.hero.skills[k] < 3)).slice(0, 2);
+export function applySkill(run, key) {
   const h = run.hero;
-  if (key === 'vigor') { h.maxHp += 7; h.hp += 7; } else h.stats[key]++;
-  if (key === 'stride') h.mp += 2;
+  h.skills[key]++;
+  if (key === 'vigor') { h.maxHp += 6; h.hp += 6; }
+  if (key === 'logistics') h.mp += 2;
 }
+export const applyBoon = (run, key) => { run.hero.stats[key]++; }; // a primary stat from outside levelling (houses)
 export function build(run, key) {
   const b = BUILDINGS[key];
   if (!b || run.built.includes(key) || run.hero.gold < b.cost) return false;
@@ -382,7 +391,7 @@ export function rivalsTurn(run) {
 
 export function endDay(run) {
   run.day++;
-  const income = run.world.objects.reduce((s, o) => s + (o.kind === 'mine' && o.owned ? mineIncome(o) : 0), 0);
+  const income = run.world.objects.reduce((s, o) => s + (o.kind === 'mine' && o.owned ? mineIncome(o) : 0), 0) + 6 * run.hero.skills.estates;
   run.hero.gold += income;
   run.hero.mp = moveMax(run);
   let newWeek = false;
@@ -409,7 +418,7 @@ export const chestCards = (run, o) => rollCards(run.rng, 3, { lean: lean(run), r
 // Winning lets you catch your breath; breaking a sigil restores half your health.
 export function afterWin(run, o) {
   const h = run.hero, before = h.hp;
-  h.hp = Math.min(h.maxHp, h.hp + (o.kind === 'lair' ? Math.ceil(h.maxHp / 2) : 2) + (h.relics.includes('kit') ? 5 : 0));
+  h.hp = Math.min(h.maxHp, h.hp + (o.kind === 'lair' ? Math.ceil(h.maxHp / 2) : 2) + (h.relics.includes('kit') ? 5 : 0) + 2 * h.skills.mending);
   return h.hp - before;
 }
 export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o.kind === 'citadel' ? 5 : o.tier);

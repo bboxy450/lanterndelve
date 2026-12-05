@@ -7,9 +7,9 @@
 import { initGfx, gfx } from './gfx.js';
 import { WorldView } from './worldview.js';
 import { Battle } from './battle.js';
-import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, boonChoices, applyBoon, build, applyFx, eventFor, transformOf, rivalsTurn, KINDS, T, W, H, idx } from './world.js';
+import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, KINDS, T, W, H, idx } from './world.js';
 import { CARDS, RELICS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
-import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
+import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -125,23 +125,23 @@ function gameOver(won) {
   }).then(() => location.reload());
 }
 
-// Every level gained is a choice of one of three boons.
+// Every level: a primary stat has already risen by itself; now choose one of two skills.
 async function levelUps() {
   const r = G.run, h = r.hero;
   while (h.pending > 0) {
     sfx.win();
-    const keys = boonChoices(r);
-    const key = await modal({ title: `Level ${h.level - h.pending + 1}`, text: 'The road has taught you something. What do you take from it?',
-      build(p, close) { const row = el('div', 'row'); for (const k of keys) { const [name, text, art] = BOONS[k], w = el('div', 'panel relicpick', `<div style="margin:6px 0 2px">${icon(art, '#f2c14a', 7)}</div><h4>${name}${h.stats[k] ? ' ' + (h.stats[k] + 1) : ''}</h4><div>${text}</div>`); w.onclick = () => close(k); row.appendChild(w); } p.appendChild(row); } });
-    applyBoon(r, key); h.pending--; hud();
+    const gain = h.gains.shift() || { level: h.level, stat: 'atk' };
+    const key = await levelUpScreen(r, gain, skillChoices(r));
+    if (key) applySkill(r, key);
+    h.pending--; hud();
   }
 }
 
 function heroSheet() {
-  const r = G.run, h = r.hero, s = h.stats, who = HEROES[h.cls];
-  return modal({ title: `${who.name}, level ${h.level}`, text: `${h.xp} of ${xpToNext(h.level)} experience to the next level. Fights give experience; so do some houses.`,
-    build(p) { p.appendChild(el('div', 'sheet', [['Attack', s.atk, BOONS.atk[1]], ['Defense', s.def, BOONS.def[1]], ['Lore', s.lore, BOONS.lore[1]], ['Stride', s.stride, BOONS.stride[1]], ['Health', `${h.hp}/${h.maxHp}`, 'Fall to zero and the journey ends.'], ['Keep', r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare', 'What you have built at home.']].map(([n, v, t]) => `<b>${n} ${v}</b><span>${t}</span>`).join(''))); },
-    buttons: [{ label: 'Close', cls: 'stone' }] });
+  const r = G.run, h = r.hero, by = {};
+  for (const c of h.deck) { const e = CARDS[c.id].el || 'none'; by[e] = (by[e] || 0) + 1; }
+  const mines = r.world.objects.filter((o) => o.kind === 'mine' && o.owned);
+  return heroScreen(r, `<span>Movement</span><b>${moveMax(r)} a day</b><span>Income</span><b>${mines.reduce((t, o) => t + mineIncome(o), 0) + 6 * h.skills.estates} gold a day</b><span>Deck</span><b>${h.deck.length} cards</b><span>Keep</span><b>${r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare walls'}</b><span>Sigils</span><b>${h.sigils.length} of 3</b><span>Day</span><b>${r.day}, week ${r.week + 1}</b>`);
 }
 
 // A house: a short scene and a choice. Every option costs or risks something.
@@ -470,7 +470,7 @@ $('#sound').onclick = () => { unlockAudio(); setMuted(!audio.muted); hud(); };
 $('#continue').onclick = () => { unlockAudio(); sfx.click(); const run = savedRun(); fade(() => startRun(0, run)); };
 $('#newgame').onclick = async () => { unlockAudio(); sfx.click(); const cls = await pickHero(); if (!cls) return; const s = +params.get('seed') || (Math.random() * 1e9) | 0; fade(() => startRun(s, null, cls)); };
 $('#codex').onclick = () => { sfx.click(); showCodex(); };
-const tips = { level: ['Level', 'Fights give experience. Each level lets you raise Attack, Defense, Lore, Vigor or Stride. Click for your hero.'], hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'] };
+const tips = { level: ['Hero', 'Fights give experience. Each level raises a stat and teaches a skill. Click for your hero.'], hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'] };
 for (const id in tips) { const e = $('#' + id); e.addEventListener('pointermove', (ev) => showTip(`<h4>${tips[id][0]}</h4>${tips[id][1]}`, ev.clientX, ev.clientY)); e.addEventListener('pointerleave', () => showTip(null)); }
 
 // --- main loop ---------------------------------------------------------------------------------------

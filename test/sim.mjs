@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, RELICS, HEROES, HERALDS, EVENTS, BOONS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
+import { CARDS, FOES, GROUPS, RELICS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -204,6 +204,54 @@ ok('signature relics change cards: Lantern, Storm Glass, Rime Aegis', () => {
   assert.equal(c.mod('block', v('slash')), 0, 'attacks are not skills');
 });
 
+console.log('the hand');
+ok('Earth holds: Take Root keeps the hand, Stoneguard stays by itself, a held Boulder grows, Bedrock keeps the costliest', () => {
+  const c = one(['root', 'slash', 'slash', 'boulder'], ['golem'], ['root', 'slash', 'boulder', 'ward']);
+  c.playCard(0); c.endTurn();
+  assert.deepEqual(c.hand.slice(0, 3).map((x) => x.id), ['slash', 'boulder', 'ward'], 'the three cards left were kept'); assert.equal(c.hand.length, 8, 'and five more drawn');
+  const b = c.hand.find((x) => x.id === 'boulder'); assert.equal(b.plus, 4);
+  c.endTurn(); assert.ok(c.hand.includes(b), 'Boulder stays without help'); assert.equal(b.plus, 8);
+  const hp = c.foes[0].hp; c.foes[0].block = 0; c.playCard(c.hand.indexOf(b), 0); assert.equal(c.foes[0].hp, hp - 18, '10 + 8 for two turns held');
+  const d = one(['bedrock', 'heavy', 'slash'], ['golem'], ['bedrock', 'heavy', 'slash', 'ward', 'ward']);
+  d.playCard(0); d.endTurn(); assert.ok(d.hand.some((x) => x.id === 'heavy'), 'the 2-cost card was kept'); invariants(d);
+});
+ok('Air tosses: Gust discards and draws, a tossed Squall strikes, a tossed Updraft pays, Cyclone turns the hand over', () => {
+  const c = one(['gust', 'squall'], ['golem'], ['gust', 'squall']);
+  const hp = c.foes[0].hp; c.playCard(0);
+  assert.equal(c.foes[0].hp, hp - 6, 'the only other card was Squall, and it struck on the way out'); assert.equal(c.hand.length, 2); assert.equal(c.discard.filter((x) => x.id === 'squall').length, 1);
+  const d = one(['cyclone', 'updraft'], ['golem'], ['cyclone', 'updraft', 'ward', 'ward']);
+  const e0 = d.energy; d.playCard(0);
+  assert.equal(d.energy, e0 - 1 + 1, 'Updraft gave its energy back'); assert.equal(d.hand.length, 3 + 1 + 1, 'three tossed, three plus one drawn, and one from Updraft'); invariants(d);
+});
+ok('Water flows: Flow makes the next card cheaper, High Tide makes the first card each turn free', () => {
+  const c = one(['flow', 'heavy', 'slash'], ['golem'], ['flow', 'heavy', 'slash']);
+  const heavy = c.hand.find((x) => x.id === 'heavy'), slash = c.hand.find((x) => x.id === 'slash');
+  c.playCard(0); assert.equal(c.costOf(heavy), 1); assert.equal(c.costOf(slash), 0);
+  c.playCard(c.hand.indexOf(heavy), 0); assert.equal(c.energy, 2); assert.equal(c.costOf(slash), 1, 'the discount was used up');
+  const d = one(['hightide', 'heavy', 'slash'], ['golem'], ['hightide', 'heavy', 'slash']);
+  d.playCard(0); assert.equal(d.energy, 1); d.endTurn();
+  const h2 = d.hand.find((x) => x.id === 'heavy') || d.hand[0], e = d.energy;
+  assert.equal(d.costOf(h2), 0); d.playCard(d.hand.indexOf(h2), 0); assert.equal(d.energy, e); assert.ok(d.hand.every((x) => d.costOf(x) === cardView(x).cost), 'only the first');
+});
+ok('Storm charges: Static Charge adds to attacks in hand for the battle, Overload doubles the next attack', () => {
+  const c = one(['charge', 'slash', 'overload'], ['golem'], ['charge', 'slash', 'ward', 'overload']);
+  const slash = c.hand.find((x) => x.id === 'slash'), hp = c.foes[0].hp;
+  c.playCard(0); assert.equal(slash.plus, 3); assert.equal(c.hand.find((x) => x.id === 'ward').plus, undefined);
+  c.playCard(c.hand.findIndex((x) => x.id === 'overload')); assert.equal(c.previewDamage(cardView(slash), 7, null), 20);
+  c.playCard(c.hand.indexOf(slash), 0); assert.equal(c.foes[0].hp, hp - 20); assert.equal(c.player.pw.surge, undefined, 'one attack only');
+});
+ok('special cards: Static Field, Meteor, Funeral Pyre, Resonance', () => {
+  const c = one(['field', 'meteor'], ['troll', 'troll'], ['field', 'meteor'], { relics: ['sunshard'] });
+  c.foes[0].hp = 50; c.foes[1].hp = 31;
+  c.playCard(0); assert.equal(c.foes[0].hp, 40); assert.equal(c.foes[1].hp, 25); assert.equal(c.exhaust.length, 1);
+  c.playCard(0); assert.equal(c.foes[0].hp, 40, 'nothing yet');
+  c.endTurn(); assert.equal(c.foes[0].hp, 40 - 33 + 1, 'next turn: 22, trolls are weak to fire, and it had 1 Block'); assert.equal(c.foes[1].hp, 0); assert.equal(c.foes[0].st.burn, 3);
+  const d = one(['pyre', 'slash'], ['bat', 'golem'], ['pyre', 'slash']);
+  d.playCard(0); d.foes[0].hp = 5; const g = d.foes[1].hp; d.playCard(0, 0); assert.equal(d.foes[1].hp, g - Math.floor(d.foes[0].maxHp * 0.25));
+  const e = one(['resonance', 'oil', 'flare'], ['golem'], ['resonance', 'oil', 'flare']);
+  e.playCard(0); e.playCard(0, 0); const n = e.hand.length; e.playCard(0, 0); assert.equal(e.hand.length, n - 1 + 1, 'the explosion drew a card');
+});
+
 console.log('levels and rivals in battle');
 ok('stats from levels change cards: Attack, Defense, Lore', () => {
   const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });
@@ -212,15 +260,23 @@ ok('stats from levels change cards: Attack, Defense, Lore', () => {
   c.playCard(0); assert.equal(c.player.block, 7, 'Ward 6 + 1 Defense');
   c.playCard(0, 0); assert.equal(f.st.burn, 4, 'Burn 3 + 1 Lore'); assert.equal(f.hp, hp - 9 - 6, 'Flare is an attack too: 4 + 2');
 });
-ok('experience: 60 to reach level 2, then 80, and each level leaves a boon to choose', () => {
+ok('levels: 60 experience to level 2, then 80; a primary stat rises by itself and a skill is chosen from two', () => {
   const run = World.newRun(3), h = run.hero;
   assert.equal(xpToNext(1), 60);
   World.gainXp(run, 59); assert.equal(h.level, 1); World.gainXp(run, 1); assert.equal(h.level, 2); assert.equal(h.pending, 1); assert.equal(h.xp, 0);
   World.gainXp(run, 80 + 100); assert.equal(h.level, 4); assert.equal(h.pending, 3);
-  const choices = World.boonChoices(run); assert.equal(new Set(choices).size, 3); for (const k of choices) assert.ok(BOONS[k]);
-  const mp = World.moveMax(run), hpMax = h.maxHp;
-  World.applyBoon(run, 'stride'); World.applyBoon(run, 'vigor'); World.applyBoon(run, 'atk');
-  assert.equal(World.moveMax(run), mp + 2); assert.equal(h.maxHp, hpMax + 7); assert.equal(h.stats.atk, 1);
+  assert.equal(h.stats.atk + h.stats.def + h.stats.lore, 3, 'a primary stat rose by itself at each level'); assert.deepEqual(h.gains.map((g) => g.level), [2, 3, 4]);
+  for (const g of h.gains) assert.ok(BOONS[g.stat]);
+  const choices = World.skillChoices(run); assert.equal(new Set(choices).size, 2); for (const k of choices) assert.ok(SKILLS[k]);
+  const mp = World.moveMax(run), hpMax = h.maxHp, sight = World.sightOf(run);
+  World.applySkill(run, 'logistics'); World.applySkill(run, 'vigor'); World.applySkill(run, 'scouting'); World.applySkill(run, 'estates'); World.applySkill(run, 'mending');
+  assert.equal(World.moveMax(run), mp + 2); assert.equal(h.maxHp, hpMax + 6); assert.equal(World.sightOf(run), sight + 1);
+  const gold = h.gold; World.endDay(run); assert.equal(h.gold, gold + 6, 'Estates pays at dawn');
+  h.hp = 10; World.afterWin(run, { kind: 'stack' }); assert.equal(h.hp, 14, '2, and 2 more from Mending');
+  h.skills.vigor = 3; for (let i = 0; i < 30; i++) assert.ok(!World.skillChoices(run).includes('vigor'), 'an Expert skill is not offered again');
+  const tally = { atk: 0, def: 0, lore: 0 }, rime = World.newRun(3, 'rime'); World.gainXp(rime, 2000000); for (const g of rime.hero.gains) tally[g.stat]++;
+  assert.ok(tally.def > tally.atk && tally.def > tally.lore, 'the Rimeguard grows mostly in Defense');
+  const boss = one(['field'], ['king'], ['field']); const k = boss.foes[0].hp; boss.playCard(0); assert.equal(boss.foes[0].hp, k - 30, 'Static Field takes at most 30 from one foe');
 });
 ok('a herald fights like a hero: health and Might by level, relics, moves drawn like cards', () => {
   const def = heraldDef({ cls: 'ash', level: 3, relics: ['whetstone', 'tinshield', 'heartstone'] });
@@ -424,7 +480,8 @@ function journey(seed, log, cls = 'ember') {
     if (c.over === 'lose') { h.hp = 0; return false; }
     h.hp = c.player.hp; World.afterWin(run, o);
     World.gainXp(run, World.xpFor(o));
-    while (h.pending > 0) { World.applyBoon(run, ['atk', 'def', 'vigor'][h.level % 3]); h.pending--; }
+    while (h.pending > 0) { World.applySkill(run, World.skillChoices(run)[0]); h.pending--; }
+    h.gains.length = 0;
     const tier = World.guardTier(o);
     o.group = null;
     if (o.kind === 'citadel') return true;

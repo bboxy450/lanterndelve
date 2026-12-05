@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, CARDS, ELEMENTS, REACTIONS, HEROES } from './data.js';
+import { cardView, cardText, RELICS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model } from './models.js';
 
@@ -44,6 +44,8 @@ const BITS = {
   drop: '...#.......##.....###....#####...######..######..######...####..',
   oil: '..####.....##......##.....####...######..######..######...####..',
   flake: '...##...#..##..#.#.##.#.################.#.##.#.#..##..#...##...',
+  stone: '..####...######.########################.######..##..##.........',
+  wind: '.....##.......########.........#################.......##.....##',
   book: '.######.##....####.##.####....####.##.####....##########.######.',
 };
 export function icon(name, color = '#fff', px = 2) {
@@ -181,6 +183,48 @@ export function showCodex() {
   });
 }
 
+const faces = new Map();
+export function portrait(cls) { if (!faces.has(cls)) faces.set(cls, renderIcon(model('hero', cls), 120, 150, { bg: 0x1a1626, zoom: 1.15 })); return faces.get(cls); }
+const statTile = (key, n) => `<div class="stat">${icon(BOONS[key][2], '#f2c14a', 5)}<b>${n}</b><small>${BOONS[key][0]}</small></div>`;
+
+// The hero screen: who you are, what you have learned and what you carry.
+export function heroScreen(run, extra) {
+  const h = run.hero, who = HEROES[h.cls];
+  return modal({
+    title: who.name,
+    build(p) {
+      const s = el('div', 'heroscreen');
+      s.innerHTML = `<div class="face"><img src="${portrait(h.cls)}" alt=""><div class="lv">Level ${h.level}</div><div class="xpbar wide"><i style="width:${Math.min(100, h.xp / xpToNext(h.level) * 100)}%"></i></div><small>${h.xp} / ${xpToNext(h.level)} experience</small></div>
+<div class="body"><div class="stats4">${statTile('atk', h.stats.atk)}${statTile('def', h.stats.def)}${statTile('lore', h.stats.lore)}<div class="stat">${icon('heart', '#ff5a4a', 5)}<b>${h.hp}/${h.maxHp}</b><small>Health</small></div></div>
+<h4>Skills</h4><div class="skills"></div><h4>Relics</h4><div class="slots"></div><h4>Journey</h4><div class="facts">${extra}</div></div>`;
+      const sk = s.querySelector('.skills'), learned = Object.keys(SKILLS).filter((k) => h.skills[k] > 0);
+      for (const k of learned) { const d = el('div', 'panel skillchip', `${icon(SKILLS[k][2], '#9ad0ff', 3)}<span>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</span>`); tipOn(d, () => `<h4>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</h4>${SKILLS[k][1]}`); sk.appendChild(d); }
+      if (!learned.length) sk.innerHTML = '<span class="none">None yet. Each level teaches one.</span>';
+      const slots = s.querySelector('.slots');
+      for (let i = 0; i < Math.max(12, h.relics.length); i++) { const id = h.relics[i]; if (id) { const r = relicEl(id); r.classList.add('slot'); if (RELICS[id].hero) r.classList.add('sig'); slots.appendChild(r); } else slots.appendChild(el('div', 'panel relic slot empty')); }
+      s.querySelectorAll('.stat').forEach((t, i) => { const k = ['atk', 'def', 'lore'][i]; if (k) tipOn(t, () => `<h4>${BOONS[k][0]}</h4>${BOONS[k][1]}`); });
+      p.appendChild(s);
+    },
+    buttons: [{ label: 'Close', cls: 'stone' }],
+  });
+}
+// The level-up screen: the stat that rose, and a choice of two skills.
+export function levelUpScreen(run, gain, choices) {
+  const h = run.hero, who = HEROES[h.cls];
+  return modal({
+    title: `${who.name} has gained a level`,
+    build(p, close) {
+      const s = el('div', 'levelup');
+      s.innerHTML = `<div class="face"><img src="${portrait(h.cls)}" alt=""></div><div class="body"><p>${who.name} is now a level <b>${gain.level}</b> warden.</p>
+<div class="rise">${icon(BOONS[gain.stat][2], '#f2c14a', 6)}<div><b>+1 ${BOONS[gain.stat][0]}</b><small>${BOONS[gain.stat][1]}</small></div></div><p>${choices.length ? 'Choose a skill to learn:' : 'There is nothing left to learn.'}</p><div class="row"></div></div>`;
+      const row = s.querySelector('.row');
+      for (const k of choices) { const w = el('div', 'panel relicpick', `<div style="margin:4px 0">${icon(SKILLS[k][2], '#9ad0ff', 7)}</div><h4>${RANKS[h.skills[k] + 1]} ${SKILLS[k][0]}</h4><div>${SKILLS[k][1]}</div>`); w.onclick = () => close(k); row.appendChild(w); }
+      if (!choices.length) { const b = el('button', 'btn', 'Onward'); b.onclick = () => close(null); row.appendChild(b); }
+      p.appendChild(s);
+    },
+  });
+}
+
 // Choose who rides out. Resolves with the hero's key.
 export function pickHero() {
   return modal({
@@ -189,7 +233,7 @@ export function pickHero() {
       const row = el('div', 'row heroes');
       for (const [cls, h] of Object.entries(HEROES)) {
         const r = RELICS[h.relic], w = el('div', 'panel heropick');
-        w.innerHTML = `<img src="${renderIcon(model('hero', cls), 120, 150, { bg: 0x1a1626, zoom: 1.15 })}" alt=""><h3>${h.name}</h3>
+        w.innerHTML = `<img src="${portrait(cls)}" alt=""><h3>${h.name}</h3>
 <div class="els">${h.els.map((e) => `<span class="elgem" style="--el:${ELEMENTS[e].color}">${icon(ELEMENTS[e].icon, '#14121c', 2)}</span><i style="color:${ELEMENTS[e].color}">${ELEMENTS[e].name}</i>`).join(' ')}</div>
 <p>${h.blurb}</p><div class="sig">${icon('heart', '#ff5a4a', 2)} <b>${h.hp}</b> health</div><div class="sig"><b>${r.name}.</b> ${r.text}</div>`;
         w.onclick = () => close(cls); row.appendChild(w);

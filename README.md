@@ -14,6 +14,10 @@ Gloom King.
 
 ![Three heroes](media/heroes.png)
 
+![The hero screen](media/hero.png)
+
+![Earth, Air, Water and Storm cards in hand](media/hand.png)
+
 ## What is in it
 
 - **An adventure map.** A 40 by 30 tile vale, different for every seed. You have movement for each
@@ -27,14 +31,21 @@ Gloom King.
   wandering merchants, and your Keep for rest, trade and the weekly muster. The best ones are guarded,
   and what is guarded is worth more.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened and Exposed. 50 cards, each with an upgrade, and 17 relics.
+  Block, Might, Weakened and Exposed. 68 cards, each with an upgrade, and 17 relics.
 - **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
   touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
   lightning: Conduct. Chill what is Wet: Frozen, and then Shatter it. Fire on water makes Steam,
   water on fire Scalds. Foes are weak to some elements and shrug off others, and the elements you
   wield wash over you too. The book in the top bar lists every reaction.
-- **Levels.** Fights give experience. Each level you raise one of Attack, Defense, Lore (larger
-  marks), Vigor or Stride, from three offered.
+- **Elements that shape your hand.** Earth holds cards between turns, and a held Boulder grows. Air
+  tosses cards away and draws new ones, and some cards do something when tossed. Water makes the next
+  cards cheaper. Storm charges the attacks in your hand. Then the specials: a Meteor that lands next
+  turn, a Static Field that takes a fifth of every foe's health, a Funeral Pyre that makes each death
+  hurt the rest, and Resonance, which draws a card whenever you set off a reaction.
+- **Levels and a hero screen.** Fights give experience. At each level a primary stat rises by itself
+  (Attack, Defense or Lore, weighted by who you are) and you choose one of two skills to learn or
+  deepen, from Basic to Expert: Vigor, Logistics, Scouting, Estates, Mending. The hero screen shows
+  your portrait, stats, skills and the relics you carry.
 - **Rival heroes.** Two heralds of the Gloom ride the map as you do. They take loose treasure, plunder
   relic altars, seize your mines, grow a level every week, and from the second week they hunt you.
   In battle a herald draws its moves like cards and carries the relics it has gathered; beat one and
@@ -91,7 +102,7 @@ node test/e2e.mjs https://bboxy450.github.io/lanternmarch/   # the same browser 
 ```
 
 `test/sim.mjs` needs only Node 22 or newer. It checks the content tables, the card rules one by one,
-every element reaction, the three heroes' relics, levels, the heralds' rules on the map and in battle, every house, the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
+every element reaction, holding, tossing, discounts and charges, the three heroes' relics, levels, the heralds' rules on the map and in battle, every house, the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
 checks can fail), 300 generated maps, movement, days, healing and the late-game drain, saving, and
 whole journeys played by a simple bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
 `/Applications`.

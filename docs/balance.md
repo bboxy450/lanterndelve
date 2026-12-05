@@ -77,6 +77,21 @@ it wins 30 of 90, in about 33 days and 33 fights.
 - The Keep's buildings are the gold sink the first study asked for: each costs about what two days of
   mines bring in.
 
+## The hand (after a fifth study, of two action role-playing games' magic)
+
+- Each element now has a job in the hand: Earth holds, Air tosses, Water discounts, Storm charges.
+- Loops are the risk of mixing discounts, cycling and refunds, so only the first six tosses of a turn
+  set anything off, a discount is one energy and is spent by the card that uses it, and the free
+  card of High Tide is the first of the turn only.
+- Percent-of-health effects are capped (Static Field: 20 percent, at most 30 from one foe), or the
+  King would lose 72 health to one card.
+- Delayed and on-death effects read well in a card game; positional surfaces and blessed or cursed
+  variants do not, so states stay as marks on foes.
+- Passive masteries reward one-element decks and starve the reactions, so there are none. Resonance
+  pays for reactions instead.
+- Levelling follows the adventure-map classics: a primary stat rises by itself, weighted by hero, and
+  the player chooses one of two secondary skills. Bot wins after this: 42 of 60.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).
@@ -110,6 +125,11 @@ Event rooms:
 - https://megacrit.com/news/2025-6-12-neowsletter-issue-11/
 - https://www.pcgamesn.com/slay-the-spire-2/events-redesign
 - https://mikehopley.github.io/ftl-event-safety
+
+The hand and special cards:
+- https://divinityoriginalsin2.wiki.fextralife.com/Skills and its school pages
+- https://classic.battle.net/diablo2exp/skills/basics.shtml and the sorceress, assassin and necromancer pages
+- https://diablo2.wiki.fextralife.com/Static+Field and https://diablo2.wiki.fextralife.com/Corpse+Explosion
 
 Adventure maps:
 - https://heroes.thelazy.net/index.php/ (movement, terrain, treasure chest, resource, wandering monster, experience, scouting, creature growth pages)
