@@ -218,6 +218,7 @@ export class WorldView {
       if (kind === 'gate') lamp(0, 0.7, 0.2, 0x7fe8ff, 6);
       if (kind === 'archive') lamp(0, 0.6, 0, 0xc9a0ff, 5);
       if (kind === 'spring') lamp(0, 0.5, 0, 0x9fd8ff, 5);
+      if (kind === 'circle' && !o.used) lamp(0, 0.6, 0, 0xc08aff, 6);
       if (kind === 'camp') { const f = model('flame'); g.add(f); entry.parts.flame = f; lamp(0, 0.5, 0, 0xff8a30, 7); }
       if (kind === 'keep') { lamp(0, 0.6, 1.2, 0xffb060, 10); lamp(-1.3, 1.2, 0.5, 0xffa040, 4); lamp(1.3, 1.2, 0.5, 0xffa040, 4); }
       if (kind === 'citadel') { lamp(0, 0.8, 1.3, 0xa050ff, 9); lamp(0, 3, 0, 0x9040ff, 6); }

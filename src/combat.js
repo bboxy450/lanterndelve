@@ -13,7 +13,7 @@
 import { CARDS, FOES, RELICS, cardView } from './data.js';
 
 // What makes foes harder: [health per region rank, Might per region rank, health per week gone by].
-export const HARD = [0.25, 1.5, 0.06];
+export const HARD = [0.32, 1.5, 0.07];
 const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
 const MARK_EL = { burn: 'fire', wet: 'water', oil: 'oil', chill: 'frost' };
 
@@ -53,7 +53,8 @@ export class Combat {
       return foe;
     });
     let uid = 1;
-    this.draw = rng.shuffle(hero.deck.map((c) => ({ uid: uid++, id: c.id, up: !!c.up })));
+    this.draw = rng.shuffle(hero.deck.map((c) => ({ uid: uid++, id: c.id, up: !!c.up, ...(c.ench ? { ench: c.ench } : {}) })));
+    this.draw.sort((a, b) => (cardView(a).innate ? 1 : 0) - (cardView(b).innate ? 1 : 0)); // Dawnlit cards lie on top, so the opening hand takes them
     this.nextUid = uid;
     this.hand = []; this.discard = []; this.exhaust = [];
     this.discount = 0; this.played = 0; this.keepAll = false; this.delayed = []; this.reacted = 0; this.tossed = 0;
@@ -68,6 +69,12 @@ export class Combat {
     if (skills.armorer) this.player.block += 3 * skills.armorer;
     this.firstDraw = (this.has('map') ? 2 : 0) + (skills.tactics || 0);
     this.startTurn();
+    // Eager cards leap out of the deck and play themselves, once, before your first move
+    for (const card of [...this.hand, ...this.draw].filter((x) => cardView(x).auto)) {
+      if (this.over || !this.living().length) break;
+      if (!this.hand.includes(card)) { this.draw.splice(this.draw.indexOf(card), 1); this.hand.push(card); this.emit({ t: 'draw', uid: card.uid }); }
+      this.cast(card, rng.pick(this.living()).who, 0, true);
+    }
     const knives = (this.has('bandolier') ? 2 : 0) + (this.has('sheath') ? 1 : 0);
     if (knives) this.run(CARDS.palm, [['make', knives, 'knife']], null);
   }
@@ -196,7 +203,9 @@ export class Combat {
   // How much one attack of `base` from card `v` would do to `foe` right now. Used by strike() and by
   // the card text, so what the card says is what happens.
   previewDamage(v, base, foe, mult = 1) {
-    let d = attackDamage(base + (v.plus || 0) + this.mod('dmg', v), this.player, foe);
+    let d = attackDamage(base + (v.plus || 0) + (v.addDmg || 0) + this.mod('dmg', v), this.player, foe);
+    if (v.sooty) d *= 2;
+    if (v.opener && this.turn <= 1) d *= 2;
     if (this.player.pw.surge && v.type === 'attack') d *= 2;
     d *= mult;
     if (!foe) return d;
@@ -219,7 +228,7 @@ export class Combat {
     if (this.over || !this.up(dst)) return 0;
     const dmg = src === p && v ? this.previewDamage(v, base, dst, mult) : attackDamage(base, src, dst);
     if (frozen && src === p) { this.clear(dst, 'frozen'); this.react(dst, 'shatter'); if (this.up(dst)) this.addStatus(dst, 'stun', 1); } // the ice breaks, the daze stays: its turn is still lost
-    const lost = this.hurt(dst, dmg, { src: src.who, kind: el || 'hit' });
+    const lost = this.hurt(dst, dmg, { src: src.who, kind: el || 'hit', pierce: !!(v && v.pierce) });
     if (el === 'storm' && wet && src === p && !this.over) {
       this.react(dst, 'conduct');
       this.clear(dst, 'wet'); // the charge runs off with the water
@@ -240,6 +249,7 @@ export class Combat {
       }
       if (this.hand.length >= 10) return;
       const c = this.draw.pop();
+      if (cardView(c).fickle) c.roll = this.rng.int(3);
       this.hand.push(c);
       this.emit({ t: 'draw', uid: c.uid });
     }
@@ -275,6 +285,7 @@ export class Combat {
   costOf(card) {
     const v = cardView(card);
     if (v.x) return this.energy; // an X card takes whatever is left
+    if (v.fickle && card.roll != null) return Math.max(0, card.roll - this.discount);
     if (v.cost <= 0) return v.cost;
     if (this.player.pw.tide && this.played === 0) return 0;
     return Math.max(0, v.cost - this.discount - (v.cheaper ? this.played : 0));
@@ -300,6 +311,7 @@ export class Combat {
     if (this.has('chime')) this.addBlock(p, 2);
     if (++this.tossed > 6) return; // only the first six tosses of a turn set anything off, so no loop can run away
     if (v.onDiscard && this.living().length) this.run(v, v.onDiscard, this.rng.pick(this.living()));
+    if (v.tossPlay && this.living().length && !v.unplayable && (!v.corpse || this.fallenFoe())) { this.discard.splice(this.discard.indexOf(card), 1); this.hand.push(card); this.emit({ t: 'draw', uid: card.uid }); this.cast(card, this.rng.pick(this.living()).who, 0, true); }
     if (p.pw.tailwind && this.living().length && !this.over) this.hurt(this.rng.pick(this.living()), p.pw.tailwind, { kind: 'air' });
   }
 
@@ -326,12 +338,15 @@ export class Combat {
 
     const gain = (n) => { this.energy += n; this.emit({ t: 'energy', n }); };
     const caller = p.pw.caller, echo = p.pw.echo > 0; // powers this very card grants do not answer it
+    const twin = v.twin && !card.twinned, first = !card.used; card.used = true; if (twin) card.twinned = true;
+    if (first && v.gilt) { this.bounty += v.gilt; this.emit({ t: 'bounty', n: v.gilt, who: 'player' }); }
+    if (first && v.feed) this.heal(p, v.feed);
     if (p.pw.well && v.el === 'water' && !this.welled) { this.welled = true; gain(p.pw.well); }
     if (v.corpse) { const f = this.fallenFoe(); f.corpse = false; this.fallen = f.maxHp; this.emit({ t: 'corpse', who: f.who }); }
     if (echo) { if (--p.pw.echo <= 0) delete p.pw.echo; this.emit({ t: 'power', key: 'echo', now: p.pw.echo || 0 }); }
 
     for (let i = 0; i < times; i++) this.run(v, fx, foe);
-    if (echo && !this.over) { // Ripple: the same card again, on the next foe if the first one fell
+    for (let again = (echo ? 1 : 0) + (twin ? 1 : 0); again > 0 && !this.over; again--) { // Ripple or Twinned: the same card again, on the next foe if the first one fell
       if (v.target === 'enemy' && !foe.alive) foe = this.living()[0];
       this.emit({ t: 'echo' }); for (let i = 0; i < times; i++) this.run(v, fx, foe);
     }
@@ -342,6 +357,8 @@ export class Combat {
     if (this.has('prism') && this.reacted && !this.over) this.addBlock(p, 3);
     if (!this.over) this.addBlock(p, this.mod('blockOnPlay', v));
     if (v.ramp) card.plus = (card.plus || 0) + v.ramp;
+    if (v.sooty) { const junk = { uid: this.nextUid++, id: 'soot', up: false }; this.discard.push(junk); this.cardCount++; this.emit({ t: 'junk', uid: junk.uid }); }
+    if (v.mirror) { this.discard.push({ uid: this.nextUid++, id: card.id, up: card.up }); this.cardCount++; this.emit({ t: 'copy', id: card.id }); }
 
     if (v.type === 'power') { this.cardCount--; this.emit({ t: 'consumed', uid: card.uid }); }
     else if (v.exhaust) this.exhaustCard(card);
@@ -353,13 +370,13 @@ export class Combat {
     const p = this.player;
     for (const [op, n, x] of fx) {
       if (this.over) break;
-      if (op === 'dmg') for (let i = 0; i < (x || 1); i++) this.strike(p, foe, n, v);
+      if (op === 'dmg') for (let i = 0; i < (x || 1); i++) { this.strike(p, foe, n, v); if (v.cleave) for (const f of this.living()) if (f !== foe) this.strike(p, f, Math.floor((n + (v.plus || 0) + (v.addDmg || 0)) / 2) - (v.plus || 0) - (v.addDmg || 0), v); }
       else if (op === 'dmgAll') for (const f of this.living()) this.strike(p, f, n, v);
       else if (op === 'dmgBlock') this.strike(p, foe, p.block, v);
       else if (op === 'dmgPerBurn') this.strike(p, foe, foe.st.burn * n, v);
       else if (op === 'leechAll') { let got = 0; for (const f of this.living()) got += this.strike(p, f, n, v); this.heal(p, got); }
       else if (op === 'selfDmg') this.hurt(p, n, { pierce: true, kind: 'self' });
-      else if (op === 'block') this.addBlock(p, n + (v.plus || 0) + this.mod('block', v));
+      else if (op === 'block') this.addBlock(p, n + (v.plus || 0) + (v.addBlock || 0) + this.mod('block', v));
       else if (op === 'burn') this.addMark(foe, 'burn', n + this.mod('burn', v));
       else if (op === 'burnAll') for (const f of this.living()) this.addMark(f, 'burn', n + this.mod('burn', v));
       else if (op === 'doubleBurn') { if (foe.st.burn) this.addStatus(foe, 'burn', foe.st.burn); }

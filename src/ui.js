@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, SLOTS, LOOKS, FOES, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
+import { cardView, cardText, RELICS, SLOTS, LOOKS, FOES, ENCHANTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model, vox, Vox } from './models.js';
 import { hash2 } from './util.js';
@@ -98,7 +98,7 @@ function backdrop(ctx, w, h, key, seed) {
 }
 const cardArts = new Map();
 export function cardArt(v) {
-  const key = v.id + (v.upgraded ? '+' : '');
+  const key = v.id + (v.upgraded ? '+' : '') + (v.el || '');
   if (cardArts.has(key)) return cardArts.get(key);
   const w = 120, h = 64, cv = document.createElement('canvas'), ctx = cv.getContext('2d'), seed = [...v.id].reduce((s, c) => s * 31 + c.charCodeAt(0), 7) % 9973;
   cv.width = w; cv.height = h;
@@ -121,6 +121,7 @@ export function cardEl(inst, calc) {
 <div class="art"><img src="${cardArt(v)}" alt="" draggable="false"></div><div class="type">${['starter', 'status', 'token'].includes(v.rarity) ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
   if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
+  if (v.ench) { const E = ENCHANTS[v.ench]; e.classList.add('ench'); e.style.setProperty('--ec', E.color); e.insertAdjacentHTML('beforeend', `<div class="rune">${icon('star', '#14121c', 2)}</div>`); tipOn(e.querySelector('.rune'), () => `<h4>${E.name}</h4>${E.text}`); }
   e.dataset.id = inst.id;
   return e;
 }
@@ -234,6 +235,23 @@ export function encounter({ art: picture, where = '', title, text = '', note = '
 }
 // Who stands guard, as a line for an encounter's note.
 export const foeLine = (group) => group.map((k) => `<b>${FOES[k].name}</b>`).join(', ');
+
+// Choose one of a few enchantments for a card: the card is shown as it would be with each. Resolves to the key.
+export function pickEnchant({ title, text, card, options }) {
+  return modal({
+    title, text,
+    build(p, close) {
+      const row = el('div', 'cards');
+      for (const k of options) {
+        const w = el('div', 'pick enchpick'), E = ENCHANTS[k];
+        w.appendChild(cardEl({ ...card, ench: k }));
+        w.insertAdjacentHTML('beforeend', `<div class="what" style="--ec:${E.color}"><b>${E.name}</b>${E.text}</div>`);
+        w.onclick = () => close(k); row.appendChild(w);
+      }
+      p.appendChild(row);
+    },
+  });
+}
 
 // Pick one card out of a list. Returns its index, or -1 for "skip".
 export function pickCard({ title, text, cards, skip = 'Skip', grid = false }) {

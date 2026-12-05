@@ -9,14 +9,14 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const until = async (fn, what, ms = 15000) => { const t = Date.now(); while (!fn()) { if (Date.now() - t > ms) throw new Error('timed out waiting for: ' + what); await sleep(15); } };
   await until(() => G.battle && !G.battle.busy, 'the battle to be ready');
-  const b = G.battle, c = b.combat, { CARDS } = await import('./src/data.js');
-  const play = async (id, up) => {
+  const b = G.battle, c = b.combat, { CARDS, ENCHANTS, enchantsFor } = await import('./src/data.js');
+  const play = async (id, up, ench) => {
     if (c.over) throw new Error('the fight ended before ' + id);
     if (c.hand.length > 5) { b.endTurn(); await until(() => !b.busy, 'the foes to act'); }
     for (const f of c.living()) if (f.hp !== 1) { f.hp = f.maxHp = 9999; b.dispOf(f.who).hp = 9999; }
     c.player.hp = c.player.maxHp = 999; c.energy = 9; b.energyShown = 9;
     if (CARDS[id].corpse && !c.fallenFoe()) c.foes[0].corpse = true;
-    const card = { uid: 5000 + played * 2 + (up ? 1 : 0), id, up }; c.hand.push(card); c.cardCount++; b.addCard(card.uid);
+    const card = { uid: 5000 + played * 2 + (up ? 1 : 0), id, up, ...(ench ? { ench } : {}) }; c.hand.push(card); c.cardCount++; b.addCard(card.uid);
     b.playCard(card.uid, c.living()[0].who);
     if (CARDS[id].choose) {
       const opts = document.querySelectorAll('.chooser .opt:not(.stone)');
@@ -31,6 +31,10 @@
   c.foes[0].hp = 1; await play('slash', false); // someone falls first, so the bones are there to spend
   if (c.foes[0].alive || !b.units[0].bones) throw new Error('a slain foe left no bones on the field');
   for (const id of Object.keys(CARDS)) if (!CARDS[id].unplayable) for (const up of [false, true]) if (!up || CARDS[id].up) await play(id, up);
+  // every enchantment, on the first three cards that can carry it
+  let enchanted = 0;
+  for (const k of Object.keys(ENCHANTS)) for (const id of Object.keys(CARDS).filter((x) => enchantsFor({ id: x }).includes(k)).slice(0, 3)) { await play(id, false, k); enchanted++; }
+  if (!document.querySelector('#hand .card.ench .rune') && !c.hand.some((x) => x.ench)) console.log('note: no enchanted card left in hand to look at');
   b.endTurn(); await until(() => !b.busy, 'the last turn to pass');
-  return `ok: ${played} cards played on screen, ${chosen} through the chooser, ${Object.keys(c.player.pw).length} powers showing`;
+  return `ok: ${played} cards played on screen, ${enchanted} of them enchanted, ${chosen} through the chooser, ${Object.keys(c.player.pw).length} powers showing`;
 })()

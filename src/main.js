@@ -10,8 +10,8 @@ import { clamp } from './util.js';
 import * as World from './world.js';
 import { Battle } from './battle.js';
 import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, biomeAt, applyBoon, SIGILS, BIOME_KEYS, ownedRelics, swapRelic, gainRelic as takeRelic, KINDS, T, W, H, idx } from './world.js';
-import { CARDS, RELICS, SLOTS, BIOMES, LOOKS, LAIRS, ELEMENTS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
-import { $, el, icon, toast, modal, banner, encounter, sceneArt, foeLine, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
+import { CARDS, RELICS, SLOTS, BIOMES, LOOKS, LAIRS, ELEMENTS, ENCHANTS, enchantsFor, rollEnchants, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
+import { $, el, icon, toast, modal, banner, encounter, sceneArt, foeLine, pickEnchant, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -160,6 +160,7 @@ async function house(o, art, where) {
   for (const one of fx) {
     const op = one[0];
     if (op === 'upPick') { if (await upgradeOne(e.title, false)) said.push('a card is upgraded'); }
+    else if (op === 'enchantPick') { if (await enchantOne(e.title, 'The work is quick.', false)) said.push('a card is enchanted'); }
     else if (op === 'removePick') { const i = await pickCard({ title: e.title, text: 'Which card?', cards: h.deck, skip: null, grid: true }); said.push(`${cardView(h.deck.splice(i, 1)[0]).name} is gone`); }
     else if (op === 'dupPick') { const i = await pickCard({ title: e.title, text: 'Which card is copied?', cards: h.deck, skip: null, grid: true }); h.deck.push({ ...h.deck[i] }); said.push(`a second ${cardView(h.deck[i]).name}`); }
     else if (op === 'transformPick') { const i = await pickCard({ title: e.title, text: 'Which card do you hand over?', cards: h.deck, skip: null, grid: true }); const was = cardView(h.deck[i]).name; h.deck[i] = transformOf(r, h.deck[i]); said.push(`${was} becomes ${cardView(h.deck[i]).name}`); }
@@ -237,7 +238,7 @@ async function interact(o, ambush = false) {
     const pack = [...new Set(o.group)].map((f) => FOES[f]);
     if (!(await meet(k === 'lair' ? lead.name : pack.length > 1 ? `${lead.name} and company` : o.group.length > 1 ? `${lead.name}s` : lead.name, k === 'lair' ? WARDENS[o.key] : ROADSIDE[land], pack, lead.model, k === 'lair' ? `<br>Sigils broken: <b>${h.sigils.length} of ${SIGILS}</b>` : ''))) return done();
     if (!(await clearGuard(o, k === 'lair' ? lead.name : ''))) return;
-    if (k === 'lair') { h.sigils.push(o.key); toast(`Sigil broken (${h.sigils.length}/${SIGILS}).`); if (h.sigils.length === SIGILS) toast('The Hollow Throne is unsealed!'); }
+    if (k === 'lair') { await enchantOne('The sigil breaks', 'Its light has nowhere to go, and settles on your deck.'); h.sigils.push(o.key); toast(`Sigil broken (${h.sigils.length}/${SIGILS}).`); if (h.sigils.length === SIGILS) toast('The Hollow Throne is unsealed!'); }
     removeObject(r, o); refresh(); return done();
   }
   if (k === 'citadel') {
@@ -287,8 +288,10 @@ async function interact(o, ambush = false) {
       await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, ownedRelics(h)) }));
       o.used = true; refresh();
     }
+  } else if (k === 'circle') {
+    if ((await ask('Rune Circle', 'Six stones lean in over a slab worn smooth. Lay a card on it and the stones remember a word, and write it there for good.', [{ label: 'Lay a card on the slab', detail: 'Enchant a card: choose one of three enchantments', icon: 'star', color: '#c08aff', value: 1 }, LEAVE])) && (await enchantOne('Rune Circle', 'The stones are listening.'))) { o.used = true; refresh(); }
   } else if (k === 'archive') {
-    const cards = rollCards(r.rng, 3, { lean: lean(r), only: 'rare' }), i = await pickCard({ title: 'Sunken Archive', text: 'Three pages survived the damp. You can carry one out.', cards, skip: 'Leave them' });
+    const cards = rollCards(r.rng, 3, { lean: lean(r), only: 'rare', enchChance: 0.5 }), i = await pickCard({ title: 'Sunken Archive', text: 'Three pages survived the damp. You can carry one out.', cards, skip: 'Leave them' });
     if (i >= 0) { h.deck.push(cards[i]); o.used = true; sfx.buff(); refresh(); }
   } else if (k === 'stone') {
     const [name, text] = BOONS[o.stat];
@@ -368,7 +371,7 @@ async function works() {
         for (const [key, b] of Object.entries(BUILDINGS)) {
           const has = r.built.includes(key);
           g.insertAdjacentHTML('beforeend', `<div><h4>${b.name}${has ? '' : ` · ${b.cost} gold`}</h4><span>${b.text}</span></div>`);
-          const use = { forge: ['Temper (45)', h.gold < 45], library: [r.studied === r.week ? 'Studied this week' : 'Study', r.studied === r.week], exchange: ['Trade (25)', h.gold < 25], stables: ['Standing', true] }[key];
+          const use = { forge: ['Temper (45)', h.gold < 45], library: [r.studied === r.week ? 'Studied this week' : 'Study', r.studied === r.week], exchange: ['Trade (25)', h.gold < 25], stables: ['Standing', true], scriptorium: ['Enchant (70)', h.gold < 70] }[key];
           const btn = el('button', 'btn ' + (has ? 'stone' : ''), has ? use[0] : 'Build'); btn.disabled = has ? use[1] : h.gold < b.cost;
           btn.onclick = () => close([has ? 'use' : 'build', key]); g.appendChild(btn);
         }
@@ -378,6 +381,7 @@ async function works() {
     const [what, key] = a;
     if (what === 'build') { if (build(r, key)) { sfx.buff(); toast(`${BUILDINGS[key].name} built.`); } }
     else if (key === 'forge') { if (await upgradeOne('Forge')) { h.gold -= 45; sfx.coin(); } }
+    else if (key === 'scriptorium') { if (await enchantOne('Scriptorium', 'Seventy gold for the ink.')) { h.gold -= 70; sfx.coin(); } }
     else if (key === 'library') {
       const cards = rollCards(r.rng, 3, { lean: lean(r), rareBoost: 20 }), i = await pickCard({ title: 'Library', text: 'A week of reading. Keep one.', cards, skip: 'Not now' });
       if (i >= 0) { h.deck.push(cards[i]); r.studied = r.week; }
@@ -399,10 +403,21 @@ async function upgradeOne(title, canLeave = true) {
   return true;
 }
 
+// Enchant one card: choose the card, then one of three enchantments that fit it. Resolves true if done.
+async function enchantOne(title, text, canLeave = true) {
+  const r = G.run, list = r.hero.deck.filter((c) => enchantsFor(c).length);
+  if (!list.length) { toast('Every card that can be enchanted already is.'); return false; }
+  const i = await pickCard({ title, text: `${text} Choose a card to enchant.`, cards: list, skip: canLeave ? 'Leave' : null, grid: true });
+  if (i < 0) return false;
+  const k = await pickEnchant({ title, text: 'Three ways it could be written. Choose one: it is for good.', card: list[i], options: rollEnchants(r.rng, list[i], 3) });
+  list[i].ench = k; sfx.buff(); toast(`${cardView(list[i]).name}: ${ENCHANTS[k].text}`);
+  return true;
+}
+
 function makeShop(mult, relics = 2) {
   const r = G.run;
   return {
-    cards: rollCards(r.rng, 5, { rareBoost: 10, lean: lean(r) }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2)) })),
+    cards: rollCards(r.rng, 5, { rareBoost: 10, lean: lean(r), enchChance: 0.2 }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2) * (c.ench ? 1.4 : 1)) })),
     relics: rollRelics(r.rng, relics, ownedRelics(r.hero)).map((id) => ({ id, price: Math.round(180 * mult) })),
     removal: Math.round(75 * mult),
   };
@@ -498,6 +513,7 @@ function describe(o) {
     name = o.kind === 'lair' ? FOES[o.key].name : Object.entries(counts).map(([n, c]) => (c > 1 ? `${c} ${n}s` : n)).join(' + ');
     extra = `<div class="threat" style="color:${['', '#7de08a', '#f2c14a', '#ff8a4a', '#c08aff', '#ff5a4a'][o.tier]}">Threat: ${threatName(o)}</div>`;
   } else if (o.group) extra = `<div class="threat" style="color:#ff8a4a">Guarded · ${threatName(o)}</div>`;
+  if (o.kind === 'circle' && !o.used) extra += '<div class="threat" style="color:#c08aff">Enchants a card</div>';
   if (o.kind === 'stone') extra += `<div class="threat" style="color:#f2c14a">Teaches ${BOONS[o.stat][0]}</div>`;
   if (o.used) extra += '<div class="threat" style="color:#9a93a8">Already used</div>';
   if (o.kind === 'mine' && o.owned) extra += '<div class="threat" style="color:#6fb8ff">Yours</div>';

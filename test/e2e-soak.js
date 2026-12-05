@@ -32,7 +32,7 @@
     }
     throw new Error(`the game never came back to the map (mode ${G.mode}, lock ${G.lock}, dialog "${asked}")`);
   };
-  const SAFE = ['chest', 'camp', 'forge', 'altar', 'tower', 'stone', 'house', 'mine', 'archive', 'spring', 'stack', 'merchant', 'purge', 'gate'];
+  const SAFE = ['chest', 'camp', 'forge', 'altar', 'tower', 'stone', 'house', 'mine', 'archive', 'spring', 'stack', 'merchant', 'purge', 'gate', 'circle'];
   const skip = new Set(), t0 = Date.now();
   let stuck = 0, last = '';
   while (seen.days < 14 && Date.now() - t0 < 150000 && h.hp > 0) {

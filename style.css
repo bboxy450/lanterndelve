@@ -205,3 +205,9 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 @keyframes sheen { from { background-position: 120% 0; } to { background-position: -60% 0; } }
 .card.uncommon:not(.rare) { box-shadow: 0 0 0 calc(var(--w) * 0.02) var(--ink), inset 0 0 0 calc(var(--w) * 0.012) #9aa3b5, inset 0 0 0 calc(var(--w) * 0.03) #15121d, calc(var(--w) * 0.03) calc(var(--w) * 0.04) 0 calc(var(--w) * 0.02) rgba(0, 0, 0, 0.5); }
 .card.up .art { box-shadow: 0 0 0 calc(var(--w) * 0.014) var(--ink), 0 0 0 calc(var(--w) * 0.028) var(--green); }
+/* enchanted cards: a rune in the corner and a slow shimmer in the enchantment's colour */
+.card .rune { position: absolute; left: calc(var(--w) * -0.035); bottom: calc(var(--w) * -0.035); width: calc(var(--w) * 0.16); height: calc(var(--w) * 0.16); background: var(--ec); display: grid; place-items: center; transform: rotate(45deg); box-shadow: 0 0 0 calc(var(--w) * 0.018) var(--ink), 0 0 calc(var(--w) * 0.08) var(--ec); } .card .rune svg { transform: rotate(-45deg); }
+.card.ench .name { color: var(--ec); } .card.ench.up .name { color: var(--green); }
+.card.ench::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, transparent 30%, color-mix(in srgb, var(--ec) 28%, transparent) 50%, transparent 70%); background-size: 100% 300%; animation: rune 4.8s steps(24) infinite; mix-blend-mode: screen; }
+@keyframes rune { from { background-position: 0 120%; } to { background-position: 0 -60%; } }
+.enchpick { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 190px; } .enchpick .what { font-size: 15px; color: var(--text); text-align: center; } .enchpick .what b { display: block; font: 700 15px 'Silk'; text-transform: uppercase; color: var(--ec); margin-bottom: 3px; }

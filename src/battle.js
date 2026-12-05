@@ -252,7 +252,7 @@ export class Battle {
     this.syncHandText();
   }
 
-  calc() { const c = this.combat, t = this.targetFoe != null ? c.foes[this.targetFoe] : null; return { dmg: (n, card) => c.previewDamage(card, n, t), block: (n, card) => n + (card.plus || 0) + c.mod('block', card), mod: (kind, card) => c.mod(kind, card) }; }
+  calc() { const c = this.combat, t = this.targetFoe != null ? c.foes[this.targetFoe] : null; return { dmg: (n, card) => c.previewDamage(card, n, t), block: (n, card) => n + (card.plus || 0) + (card.addBlock || 0) + c.mod('block', card), mod: (kind, card) => c.mod(kind, card) }; }
 
   syncHandText() {
     const calc = this.calc(), c = this.combat;
@@ -491,6 +491,7 @@ export class Battle {
       case 'empower': { const u = U('player'); u.hop = 1; this.sparks.burst(this.unitPos(u, 0.7), 26, { color: 0xc9a0ff, speed: 2.4, up: 3.4, gravity: 2 }); sfx.zap(); this.refresh(); await this.wait(160); break; }
       case 'delayed': { const p = at('player', 1.2); floatText('It falls next turn', p.x, p.y - 30, '#ffb040', true); sfx.buff(); break; }
       case 'land': if (e.id === 'meteor') { banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); } else { const p = at('player', 1.2); floatText(CARDS[e.id].name, p.x, p.y - 30, '#9ad0ff', true); sfx.buff(); await this.wait(160); } break;
+      case 'copy': { const p = at('player', 1.2); floatText('Copied', p.x, p.y - 30, '#dff4ff', true); sfx.draw(); break; }
       case 'bounty': { const p = at(e.who, 0.9); floatText(`+${e.n} gold`, p.x, p.y - 20, '#f2c14a'); sfx.coin(); break; }
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;
       case 'lose': sfx.lose(); this.units.player.dying = 0.001; banner('You fall', '#ff5a4a'); break;

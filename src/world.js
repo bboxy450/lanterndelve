@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { SLOTS, RELICS, GROUPS, BIOMES, LAIRS, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
+import { SLOTS, RELICS, GROUPS, BIOMES, LAIRS, ENCHANTS, enchantsFor, rollEnchants, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 72, H = 54;
@@ -35,6 +35,7 @@ export const KINDS = {
   gate: { name: 'Waygate', block: true, tip: 'Step through to any other waygate you have found.' },
   archive: { name: 'Sunken Archive', block: true, tip: 'Rare cards, for whoever gets past what guards them.' },
   spring: { name: 'Moonwell', block: true, tip: 'Drink once a week: your health mends a little and the day starts over.' },
+  circle: { name: 'Rune Circle', block: true, tip: 'Old stones that still remember how to write on a card. They will do it once.' },
   rival: { name: 'Herald', block: true, zoc: true, tip: 'A rival hero of the Gloom. It rides, gathers and hunts as you do.' },
 };
 
@@ -80,7 +81,7 @@ export const biomeAt = (world, x, y) => BIOME_KEYS[world.biome[idx(x, y)]];
 
 // A map must have room to play in. Poor rolls are thrown back and rolled again from the next seed in a
 // fixed sequence, so one seed always gives one map.
-const NEED = { stack: 34, camp: 9, altar: 6, mine: 5, merchant: 3, rival: 3, house: 12, tower: 5, gate: 5, stone: 4, spring: 4, archive: 3 };
+const NEED = { stack: 34, camp: 9, altar: 6, mine: 5, merchant: 3, rival: 3, house: 12, tower: 5, gate: 5, stone: 4, spring: 4, archive: 3, circle: 5 };
 export function genWorld(seed) {
   for (let k = 0; ; k++) {
     const w = roll(seed, (seed + k * 7919) >>> 0);
@@ -199,6 +200,7 @@ function roll(seed, rolled) {
   scatter('tower', 8, { gap: 4, minDist: 6 });
   scatter('stone', 6, { gap: 4, minDist: 9, make: (o) => { o.stat = rng.pick(['atk', 'def', 'lore']); } });
   scatter('spring', 7, { gap: 4, minDist: 12 });
+  scatter('circle', 8, { gap: 4, minDist: 10, guardChance: 0.4, guardFrom: 2 });
   scatter('stack', 18, { gap: 3, minDist: 7, make: (o) => { o.group = group(o.x, o.y); } });
   scatter('forge', 9, { gap: 3, minDist: 6 });
   scatter('purge', 7, { gap: 3, minDist: 6 });
@@ -394,11 +396,19 @@ export function applyFx(run, fx) {
     else if (op === 'gamble') { h.gold -= a; if (run.rng.chance(0.5)) { h.gold += b; said.push(`you win ${b} gold`); } else said.push(`you lose ${a} gold`); }
     else if (op === 'gambleHp') { if (run.rng.chance(0.5)) { h.maxHp += b; h.hp += b; said.push(`+${b} max HP`); } else { h.hp = Math.max(1, h.hp - a); said.push(`-${a} HP`); } }
     else if (op === 'rivalLevel') { for (const o of run.world.objects) if (o.kind === 'rival' && !o.gone) o.level = Math.max(1, o.level + a); said.push(a > 0 ? 'the heralds grow stronger' : 'the heralds are weakened'); }
+    else if (op === 'enchantRandom') { const got = enchantRandom(run, a); said.push(got.length ? `enchanted: ${got.join(' and ')}` : 'nothing left to enchant'); }
     else if (op === 'reveal') { reveal(run, h.x, h.y, a); said.push('the land around is revealed'); }
     else if (op === 'gambleBoon') { if (run.rng.chance(0.5)) { applyBoon(run, a); said.push(`+1 ${BOONS[a][0]}`); } else { h.hp = Math.max(1, h.hp - b); said.push(`-${b} HP`); } }
     else if (!op.endsWith('Pick')) throw new Error('unknown house effect ' + op);
   }
   return said;
+}
+// Enchant cards without asking which: `n` cards that can still take one, each with an enchantment that
+// fits it. Returns their new names. (Houses, and the test bot; the game asks the player where it can.)
+export function enchantRandom(run, n = 1) {
+  const out = [];
+  for (const card of run.rng.shuffle(run.hero.deck.filter((c) => enchantsFor(c).length)).slice(0, n)) { card.ench = rollEnchants(run.rng, card, 1)[0]; out.push(`${ENCHANTS[card.ench].name} ${CARDS[card.id].name}`); }
+  return out;
 }
 // Which house event a visit gets: not one seen before on this journey, while any remain.
 export function eventFor(run, events) {
@@ -470,14 +480,14 @@ export const goldGain = (run, n) => Math.round(n * (run.hero.relics.includes('id
 // What things are worth. The game (main.js) and the simulated runs (test/sim.mjs) both ask here.
 export const fightGold = (run, tier) => goldGain(run, tier >= 4 ? 70 : run.rng.range(9, 15) * tier);
 export const lean = (run) => HEROES[run.hero.cls].els;
-export const fightCards = (run, tier) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04 });
+export const fightCards = (run, tier) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04, enchChance: tier >= 4 ? 0.5 : 0.04 * tier });
 export const pileGold = (run, o) => goldGain(run, 18 + o.tier * 14 + run.rng.int(12));
 export const chestGold = (run, o) => goldGain(run, (35 + o.tier * 25 + run.rng.int(20)) * (o.rich ? 1.6 : 1));
 export const campHeal = (run) => Math.min(run.hero.maxHp - run.hero.hp, Math.ceil(run.hero.maxHp * 0.4));
 export const GLOOM_WEEK = 14; // week index (the fifteenth week) from which each dawn costs health
 export const mineIncome = (o) => 8 + 6 * o.tier; // deeper mines are better guarded and pay more
 export const removalPrice = (run, base) => base + 25 * run.hero.removals;
-export const chestCards = (run, o) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: 12 * o.tier, rare: o.rich ? 1 : 0 });
+export const chestCards = (run, o) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: 12 * o.tier, rare: o.rich ? 1 : 0, enchChance: o.rich ? 0.4 : 0.1 });
 // Winning lets you catch your breath; breaking a sigil restores half your health.
 export function afterWin(run, o) {
   const h = run.hero, before = h.hp;

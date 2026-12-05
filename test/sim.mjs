@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
+import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -376,6 +376,51 @@ ok('new relics: Shadow Hood, Bandolier, Hourglass, Cleaver, War Banner, Wind Chi
   assert.ok(rk(2).maxHp > rk(0).maxHp * 1.4 && rk(2).st.str === 3 && rk(0).st.str === 0, 'far lands make harder foes');
 });
 
+ok('enchantments: every one fits some cards, reads as text, and a card takes only one', () => {
+  for (const [k, e] of Object.entries(ENCHANTS)) {
+    const fit = Object.values(CARDS).filter((c) => enchantsFor({ id: c.id }).includes(k));
+    assert.ok(fit.length >= 10, `${k} fits ${fit.length} cards`);
+    for (const c of fit) for (const up of [false, true]) {
+      const plain = cardView({ id: c.id, up }), v = cardView({ id: c.id, up, ench: k });
+      assert.ok(v.name.startsWith(e.name + ' ') && v.ench === k, `${k} ${c.id}`);
+      assert.notEqual(cardText(v) + v.cost + v.el + v.retain + v.exhaust, cardText(plain) + plain.cost + plain.el + plain.retain + plain.exhaust, `${e.name} ${c.id} reads the same as the plain card`);
+    }
+  }
+  assert.deepEqual(enchantsFor({ id: 'slash', ench: 'keen' }), [], 'one enchantment a card'); assert.deepEqual(enchantsFor({ id: 'soot' }), []);
+  const three = rollEnchants(new Rng(3), { id: 'slash' }, 3); assert.equal(new Set(three).size, 3);
+  const run = World.newRun(3), n = run.hero.deck.length; const got = World.enchantRandom(run, 2);
+  assert.equal(got.length, 2); assert.equal(run.hero.deck.filter((c) => c.ench).length, 2); assert.equal(run.hero.deck.length, n);
+  const back = World.loadRun(World.saveRun(run)); assert.deepEqual(back.hero.deck, run.hero.deck, 'enchantments are saved');
+  assert.ok(rollCards(new Rng(9), 3, { enchChance: 1 }).every((c) => c.ench && ENCHANTS[c.ench].fits(CARDS[c.id])), 'found cards can come enchanted');
+});
+ok('enchantments in battle: numbers, cost, elements, and the ones that play themselves', () => {
+  const E = (id, ench) => ({ id, ench }), fight = (deck, foes, draw, opts = {}) => one(deck, foes, draw, opts);
+  const c = fight([E('shatter', 'keen'), E('brace', 'stout'), E('heavy', 'light')], ['golem'], ['shatter', 'brace', 'heavy'], { relics: ['sunshard'] }), f = c.foes[0]; const hp = f.hp;
+  const play = (k, id) => { const i = k.hand.findIndex((x) => x.id === id); assert.ok(i >= 0, id); return k.playCard(i, 0); };
+  play(c, 'shatter'); assert.equal(f.hp, hp - 14, 'Keen: 11 and 3'); play(c, 'brace'); assert.equal(c.player.block, 16, 'Stout: 13 and 3'); assert.equal(c.costOf(c.hand.find((x) => x.id === 'heavy')), 1, 'Featherlight');
+  const o = one([E('tar', 'charged'), 'oil'], ['troll'], ['oil', 'tar']); o.foes[0].hp = 70; play(o, 'oil'); play(o, 'tar'); assert.equal(o.foes[0].hp, 70 - 12 - 8, 'a Charged Tar Bomb is Storm: it sets off the Oil, then hits');
+  const k = one([E('slash', 'kindled')], ['troll'], ['slash'], { relics: ['lantern'] }), kt = k.foes[0]; kt.hp = 70; play(k, 'slash');
+  assert.equal(kt.hp, 70 - Math.floor(9 * 1.5), 'a Kindled Slash is a Fire card: the Lantern adds 2, and trolls are weak to fire'); assert.equal(kt.st.burn, 3, '2 Burn, and 1 from the Lantern');
+  const a = new Combat({ hero: hero([E('brace', 'eager'), E('thornmail', 'eager'), E('flare', 'dawnlit'), 'ward', 'ward', 'ward', 'ward', 'ward', 'ward', 'ward', 'ward']), foes: ['golem'], rng: new Rng(5) });
+  assert.equal(a.player.block, 13, 'Eager Brace played itself'); assert.equal(a.player.pw.thorns, 3, 'and so did the Eager power'); assert.equal(a.energy, 3, 'for nothing'); assert.ok(a.hand.some((x) => x.id === 'flare'), 'Dawnlit is in the opening hand'); invariants(a);
+  const t = fight([E('slash', 'twinned'), E('slash', 'mirrored'), E('slash', 'sooty'), E('slash', 'gilded'), E('slash', 'leeching')], ['troll'], ['slash', 'slash', 'slash', 'slash', 'slash']), tf = t.foes[0]; tf.hp = tf.maxHp = 200; t.energy = 9; t.player.hp = 50;
+  const by = (e) => t.hand.findIndex((x) => x.ench === e);
+  t.playCard(by('twinned'), 0); assert.equal(tf.hp, 186, 'twice'); const n = t.cardsInPlay();
+  t.playCard(by('mirrored'), 0); assert.equal(t.cardsInPlay(), n + 1); assert.ok(t.discard.some((x) => x.id === 'slash' && !x.ench), 'a plain copy');
+  t.playCard(by('sooty'), 0); assert.equal(tf.hp, 186 - 7 - 14); assert.ok(t.discard.some((x) => x.id === 'soot'));
+  t.playCard(by('gilded'), 0); assert.equal(t.bounty, 6); t.playCard(by('leeching'), 0); assert.equal(t.player.hp, 54); invariants(t);
+  const w = one([E('slash', 'windborne'), 'gust'], ['troll'], ['gust', 'slash']), wf = w.foes[0]; wf.hp = 70;
+  w.hand = w.hand.filter((x) => x.id === 'gust' || x.id === 'slash'); w.cardCount = w.cardsInPlay(); play(w, 'gust'); assert.equal(wf.hp, 63, 'tossed, it played itself'); assert.equal(w.energy, 3); invariants(w);
+  const p = fight([E('slash', 'piercing'), E('slash', 'cleaving'), E('slash', 'ambushing')], ['troll', 'troll'], ['slash', 'slash', 'slash']); for (const x of p.foes) { x.hp = 80; x.block = 20; }
+  p.playCard(p.hand.findIndex((x) => x.ench === 'piercing'), 0); assert.equal(p.foes[0].hp, 73, 'through Block'); assert.equal(p.foes[0].block, 20);
+  p.foes[0].block = 0; p.foes[1].block = 0; p.playCard(p.hand.findIndex((x) => x.ench === 'cleaving'), 0); assert.equal(p.foes[1].hp, 77, 'half of 7 on the other');
+  const before = p.foes[0].hp; p.playCard(p.hand.findIndex((x) => x.ench === 'ambushing'), 0); assert.equal(p.foes[0].hp, before - 14, 'double on the first turn');
+  const v = fight([E('heavy', 'volatile'), E('mend', 'lasting'), E('whet', 'mounting'), E('heavy', 'fickle')], ['troll'], ['heavy']); assert.equal(cardView(E('heavy', 'volatile')).cost, 0); assert.ok(cardView(E('heavy', 'volatile')).exhaust);
+  assert.ok(!enchantsFor({ id: 'mend' }).includes('lasting'), 'healing still Exhausts'); assert.ok(!enchantsFor({ id: 'whet' }).includes('mounting'), 'a card that already grows does not grow twice');
+  const fk = one([E('heavy', 'fickle')], ['troll'], []); const seen = new Set(); for (let i = 0; i < 40; i++) { const card = { uid: 900 + i, id: 'heavy', up: false, ench: 'fickle' }; fk.draw.push(card); fk.cardCount++; fk.hand.length = 0; fk.cardCount = fk.cardsInPlay(); fk.drawCards(1); seen.add(fk.costOf(card)); }
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+});
+
 console.log('levels and rivals in battle');
 ok('stats from levels change cards: Attack, Defense, Lore', () => {
   const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });
@@ -421,6 +466,7 @@ ok('2000 random fights hold every invariant and end', () => {
     const r = new Rng(s * 2654435761);
     const deck = STARTER_DECK.map((id) => ({ id, up: r.chance(0.3) }));
     for (let i = r.int(14); i > 0; i--) deck.push({ id: r.pick(allCards), up: r.chance(0.4) });
+    for (const c of deck) if (r.chance(0.35)) { const e = rollEnchants(r, c, 1)[0]; if (e) c.ench = e; }
     const relics = Object.keys(RELICS).filter(() => r.chance(0.2));
     const tier = r.pick(Object.keys(GROUPS));
     const stats = { atk: r.int(4), def: r.int(4), lore: r.int(3) };
@@ -671,7 +717,7 @@ function journey(seed, log, cls = 'ember') {
     if (k === 'stack') World.removeObject(run, o);
     else if (k === 'rival') { gain(o.relics.find((id) => !World.ownedRelics(h).includes(id))); World.removeObject(run, o); }
     else if (k === 'house') { const e = World.eventFor(run, EVENTS), opt = e.options.find(([, fx, need]) => (!need || h.gold >= need.gold) && !fx.some(([op]) => op.endsWith('Pick'))); if (opt) World.applyFx(run, opt[1]); o.used = true; }
-    else if (k === 'lair') { h.sigils.push(o.key); World.removeObject(run, o); }
+    else if (k === 'lair') { World.enchantRandom(run, 1); h.sigils.push(o.key); World.removeObject(run, o); }
     else if (k === 'citadel') run.won = true;
     else if (k === 'chest') { if (h.deck.length < 16) h.deck.push(World.chestCards(run, o)[0]); else if (o.id % 2) { h.maxHp += 3; h.hp += 3; } else h.gold += World.chestGold(run, o); World.removeObject(run, o); }
     else if (k === 'camp') { if (h.hp < h.maxHp * 0.6) h.hp += World.campHeal(run); else upgrade(); o.used = true; }
@@ -681,6 +727,7 @@ function journey(seed, log, cls = 'ember') {
     else if (k === 'altar') { gain(rollRelics(run.rng, 2, World.ownedRelics(h))[0]); o.used = true; }
     else if (k === 'tower') { World.reveal(run, o.x, o.y, 10); o.used = true; }
     else if (k === 'stone') { World.applyBoon(run, o.stat); o.used = true; }
+    else if (k === 'circle') { World.enchantRandom(run, 1); o.used = true; }
     else if (k === 'archive') { h.deck.push(rollCards(run.rng, 1, { only: 'rare' })[0]); o.used = true; }
     else if (k === 'spring') { h.hp = Math.min(h.maxHp, h.hp + 10); h.mp = World.moveMax(run); o.at = run.week; }
     else if (k === 'keep') { if (run.keepRested !== run.week && h.hp < h.maxHp * 0.7) { h.hp = h.maxHp; run.keepRested = run.week; } if (run.mustered !== run.week) { upgrade(); run.mustered = run.week; } }

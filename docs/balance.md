@@ -186,6 +186,31 @@ who still ends 17 of the 61 journeys that reach him.
 revealed, worst frame 17 ms, on this machine (Apple GPU, headless Chrome, 1440 by 900). The old 40 by
 30 map measures the same, so the display's refresh is the limit here, not the map.
 
+## Enchantments
+
+The operator asked for card enchantments in the manner of Slay the Spire 2's, and more of them.
+
+**Read:** guides to that game's enchantments (mobalytics.gg, gamerblurb.com, sts2-calculator.pages.dev,
+pcgamesn.com, rutab.net). They agree on the kinds: a flat bonus to damage or Block, a cost cut, a card
+that plays itself as combat starts, a card that replays once a combat, damage that grows with each
+play, a draw on first play, and double-edged ones that pay for power with health. They disagree on
+some numbers. Only the kinds were taken; every name, number and the element enchantments are ours.
+
+- **One a card, for good, and it edits the card.** An enchantment is a name plus a change to the
+  card's cost, element, effects or flags (`ENCHANTS` in data.js). The engine and the card text read
+  the same flags, so an enchanted card says what it does.
+- **Priced by weight:** common ones (weight 6) are worth about a third of an upgrade; uncommon (3)
+  about an upgrade; the three rare ones (1) are Eager, Twinned and Mirrored.
+- **Guards against loops:** healing cards cannot be made Lasting; a card that already grows cannot be
+  Mounting; once-a-battle effects are tied to the card, not the play; a Mirrored copy is plain.
+- **What it cost:** the bot went from winning 44 of 80 to 62 of 80 with about fifteen enchanted
+  cards a journey, so far lands were made tougher to pay for it: health per region rank 25% to 32%,
+  per week 6% to 7%.
+- **Measured (80 bot journeys):** won 53. Ember Warden 13 of 20, Tidecaller 12, Rimeguard 17,
+  Duskblade 11. The Rimeguard is the bot's strongest again: a freeze is now a stun, and the bot
+  stuns well. Lowering her health from 72 to 68 did not move it, so it was put back; the fix, if one
+  is wanted, is in the stun rule, not her health.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

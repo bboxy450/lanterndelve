@@ -22,6 +22,8 @@ Gloom King. A journey is about sixty days and ninety fights.
 
 ![Cards, each with its own picture](media/cards.png)
 
+![Choosing an enchantment at a rune circle](media/enchant.png)
+
 ![The hero screen](media/hero.png)
 
 ![Earth, Air, Water and Storm cards in hand](media/hand.png)
@@ -75,6 +77,14 @@ Gloom King. A journey is about sixty days and ninety fights.
   every Storm card with a bolt.
 - **The fallen.** A slain foe leaves its bones on the field. Bone Burst spends them to hurt every
   foe for half the dead one's health; Last Rites spends them for Energy and cards.
+- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 27 of
+  them. Some change numbers (Keen, Stout, Featherlight, Mounting). Some change when a card works
+  (Eager plays itself as a battle begins, Dawnlit starts in your hand, Rooted and Brooding wait, Twinned
+  works twice once a battle, Mirrored leaves copies, Windborne plays itself when tossed). Some change
+  what a card is: Kindled, Drenched, Rimed, Tarred, Venomed and Charged turn an attack into another
+  element, so it leaves that mark, sets off those reactions and counts for your relics. Some cut both
+  ways (Volatile, Sooty, Fickle). You get them at rune circles on the map, from every broken sigil, at
+  the Keep's Scriptorium, in three of the houses, and already written on some of the cards you find.
 - **Cards that do not add up in a straight line.** Maelstrom spends all your Energy and strikes once
   for each. Fork in the Road, Two-Faced Coin and Prism Flask ask you to choose when you play them.
   Whetted Edge and Shield Drill grow every time they are played. Ash Tally counts your Exhaust pile,

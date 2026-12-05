@@ -218,15 +218,70 @@ export const STATUS = {
 
 // The view of a card with its upgrade applied.
 export function cardView(inst) {
-  const base = CARDS[inst.id];
-  if (!inst.up || !base.up) return { ...base, upgraded: false, plus: inst.plus || 0 };
-  return { ...base, ...base.up, name: base.name + '+', upgraded: true, plus: inst.plus || 0 };
+  const base = CARDS[inst.id], e = inst.ench && ENCHANTS[inst.ench];
+  const v = !inst.up || !base.up ? { ...base, upgraded: false, plus: inst.plus || 0 } : { ...base, ...base.up, name: base.name + '+', upgraded: true, plus: inst.plus || 0 };
+  return e ? { ...v, ...e.edit(v), ench: inst.ench, name: `${e.name} ${v.name}` } : v;
+}
+
+// --- enchantments -------------------------------------------------------------------------------------
+// A card in your deck can carry one enchantment, for good. An enchantment is a name and an edit to the
+// card: its cost, its element, its effects, or one of the flags the engine and the card text both read.
+// `fits(card)` says which cards can carry it; `w` is how often it turns up (6 common, 3 uncommon, 1 rare).
+const ops = (c) => [...c.fx, ...(c.choose || []).flatMap(([, fx]) => fx)].map(([op]) => op);
+const HITS = ['dmg', 'dmgAll', 'dmgRandom', 'chain', 'dmgKill', 'dmgUnaware', 'dmgLow', 'leechAll'];
+const hits = (c) => ops(c).some((op) => HITS.includes(op)), blocks = (c) => ops(c).includes('block'), plain = (c) => !c.choose && !c.x && !c.corpse;
+const costs = (c, n) => !c.x && c.cost >= n && (c.up?.cost ?? c.cost) >= n; // costs at least n, upgraded or not
+const N = (name, color, w, text, fits, edit) => ({ name, color, w, text, fits, edit });
+// an element laid over an attack: it becomes that element's card (so relics and reactions see it) and leaves its mark
+const infuse = (name, el, color, one, all, n, what) => N(name, color, 6, `Becomes ${ELEMENTS_NAME[el]}${one ? `, and applies ${what}` : ': it conducts through Wet and sets off Oil'}.`,
+  (c) => c.type === 'attack' && c.el !== el && hits(c) && plain(c), (v) => ({ el, fx: one ? [...v.fx, v.target === 'enemy' ? [one, n] : [all, Math.max(1, n - 1)]] : v.fx }));
+const ELEMENTS_NAME = { fire: 'Fire', water: 'Water', frost: 'Frost', oil: 'Oil', storm: 'Storm', earth: 'Earth', air: 'Air' };
+export const ENCHANTS = {
+  keen: N('Keen', '#ff8a70', 6, 'Deals 3 more damage.', hits, () => ({ addDmg: 3 })),
+  stout: N('Stout', '#7fc4ff', 6, 'Gives 3 more Block.', blocks, () => ({ addBlock: 3 })),
+  swift: N('Swift', '#e4ecff', 6, 'Draws a card when played.', (c) => plain(c) && c.type !== 'power', (v) => ({ fx: [...v.fx, ['draw', 1]] })),
+  rooted: N('Rooted', '#a8c070', 6, 'Stays in hand between turns.', (c) => !c.retain && c.type !== 'power', () => ({ retain: true })),
+  mounting: N('Mounting', '#ffb040', 6, 'Gains 2 each time it is played this battle.', (c) => (hits(c) || blocks(c)) && !c.ramp && !c.exhaust && plain(c), () => ({ ramp: 2 })),
+  piercing: N('Piercing', '#d0d8e8', 6, 'Its damage ignores Block.', (c) => c.type === 'attack' && hits(c), () => ({ pierce: true })),
+  gilded: N('Gilded', '#f2c14a', 6, 'The first time each battle, gain 6 gold.', (c) => c.type !== 'power', () => ({ gilt: 6 })),
+  kindled: infuse('Kindled', 'fire', '#ff8a3a', 'burn', 'burnAll', 2, '2 Burn'),
+  drenched: infuse('Drenched', 'water', '#4aa8ff', 'wet', 'wetAll', 2, '2 Wet'),
+  rimed: infuse('Rimed', 'frost', '#9fe8ff', 'chill', 'chillAll', 2, '2 Chill'),
+  tarred: infuse('Tarred', 'oil', '#d9a92c', 'oil', 'oilAll', 2, '2 Oil'),
+  venomed: infuse('Venomed', 'earth', '#9be07a', 'poison', 'poisonAll', 2, '2 Poison'),
+  charged: infuse('Charged', 'storm', '#c9a0ff', null, null, 0, ''),
+  windborne: N('Windborne', '#e4ecff', 6, 'Becomes Air. When tossed from your hand, it plays itself for free.', (c) => c.el !== 'air' && !c.onDiscard && plain(c) && c.type !== 'power', () => ({ el: 'air', tossPlay: true })),
+  light: N('Featherlight', '#7de08a', 3, 'Costs 1 less.', (c) => costs(c, 1), (v) => ({ cost: Math.max(0, v.cost - 1) })),
+  brooding: N('Brooding', '#a8c070', 3, 'Stays in hand, and gains 3 each turn it is held.', (c) => !c.retain && !c.grow && (hits(c) || blocks(c)) && plain(c), () => ({ retain: true, grow: 3 })),
+  dawnlit: N('Dawnlit', '#ffe08a', 3, 'Starts every battle in your opening hand.', (c) => c.type !== 'status', () => ({ innate: true })),
+  cleaving: N('Cleaving', '#ff8a70', 3, 'Half its damage also hits every other foe.', (c) => c.target === 'enemy' && ops(c).includes('dmg') && plain(c), () => ({ cleave: true })),
+  ambushing: N('Ambushing', '#b8a0e8', 3, 'Deals double on the first turn of a battle.', (c) => c.type === 'attack' && hits(c), () => ({ opener: true })),
+  leeching: N('Leeching', '#ff5a8a', 3, 'The first time each battle, heal 4 HP.', (c) => c.type !== 'power', () => ({ feed: 4 })),
+  lasting: N('Lasting', '#7fe8ff', 3, 'No longer Exhausts.', (c) => !!c.exhaust && c.id !== 'knife' && !ops(c).includes('heal') && !ops(c).includes('recall'), () => ({ exhaust: false })),
+  volatile: N('Volatile', '#ff5a4a', 3, 'Costs 0, and Exhausts.', (c) => costs(c, 1) && !c.exhaust && c.type !== 'power', () => ({ cost: 0, exhaust: true })),
+  fickle: N('Fickle', '#c08aff', 3, 'Costs 0, 1 or 2, rolled anew each time it is drawn.', (c) => costs(c, 2) && !c.cheaper, () => ({ fickle: true })),
+  sooty: N('Sooty', '#8a8a98', 3, 'Deals double damage, and leaves Soot in your discard pile.', (c) => c.type === 'attack' && hits(c), () => ({ sooty: true })),
+  eager: N('Eager', '#ffe08a', 1, 'Plays itself, for free, when a battle begins.', (c) => plain(c) && !c.unplayable && c.id !== 'encore', () => ({ auto: true })),
+  twinned: N('Twinned', '#7fd0ff', 1, 'The first time each battle, it takes effect twice.', (c) => c.type !== 'power' && plain(c), () => ({ twin: true })),
+  mirrored: N('Mirrored', '#dff4ff', 1, 'Each play leaves a plain copy in your discard pile, for this battle.', (c) => c.type !== 'power' && !c.exhaust && plain(c), () => ({ mirror: true })),
+};
+// Which enchantments a card could take: none if it already has one, or is not a real card.
+export const enchantsFor = (card) => (card.ench || !RARITY_WEIGHT[CARDS[card.id].rarity] && CARDS[card.id].rarity !== 'starter' ? [] : Object.keys(ENCHANTS).filter((k) => ENCHANTS[k].fits(CARDS[card.id])));
+// Offer `n` different enchantments for a card, the common ones more often.
+export function rollEnchants(rng, card, n = 3) {
+  const pool = enchantsFor(card), out = [];
+  while (out.length < n && pool.length) {
+    let r = rng.next() * pool.reduce((s, k) => s + ENCHANTS[k].w, 0), i = 0;
+    while (i < pool.length - 1 && (r -= ENCHANTS[pool[i]].w) > 0) i++;
+    out.push(...pool.splice(i, 1));
+  }
+  return out;
 }
 
 const plural = (n, w) => (n === 1 ? w : w + 's');
 // Card rules text. `calc` lets the battle screen show live numbers (Strength, Weak, Vulnerable).
 export function cardText(card, calc) {
-  const d = (n) => (calc ? calc.dmg(n, card) : n), b = (n) => (calc ? calc.block(n, card) : n);
+  const d = (n) => (calc ? calc.dmg(n, card) : n + (card.addDmg || 0)), b = (n) => (calc ? calc.block(n, card) : n + (card.addBlock || 0));
   const m = (kind, n) => { const now = calc ? n + calc.mod(kind, card) : n; return now > n ? `<b class="up">${now}</b>` : `<b>${now}</b>`; };
   const hi = (base, now) => (now > base ? `<b class="up">${now}</b>` : now < base ? `<b class="down">${now}</b>` : `<b>${now}</b>`);
   const out = card.corpse ? ['Spend a fallen foe.'] : [];
@@ -288,6 +343,18 @@ export function cardText(card, calc) {
     else if (op === 'power') out.push(POWERS[x][1].replace('{n}', `<b>${n}</b>`));
   }
   if (card.onDiscard) out.push('When tossed: ' + cardText({ ...card, fx: card.onDiscard, exhaust: false, retain: false, grow: 0, onDiscard: null }, calc));
+  if (card.sooty) out.push('Deals double. Leaves Soot in your discard pile.');
+  if (card.opener) out.push('Deals double on the first turn.');
+  if (card.cleave) out.push('Half its damage also hits every other foe.');
+  if (card.pierce) out.push('Ignores Block.');
+  if (card.twin) out.push('The first time each battle, it takes effect twice.');
+  if (card.gilt) out.push(`The first time each battle, gain <b>${card.gilt}</b> gold.`);
+  if (card.feed) out.push(`The first time each battle, heal <b>${card.feed}</b> HP.`);
+  if (card.mirror) out.push('Leaves a copy in your discard pile.');
+  if (card.tossPlay) out.push('When tossed: it plays itself.');
+  if (card.fickle) out.push('Costs 0 to 2, rolled each time it is drawn.');
+  if (card.innate) out.push('Starts in your opening hand.');
+  if (card.auto) out.push('Plays itself when the battle begins.');
   if (card.ramp) out.push(`Gains <b>${card.ramp}</b> each time it is played this battle.`);
   if (card.cheaper) out.push('Costs 1 less for each card you played this turn.');
   if (card.retain) out.push('Stays in hand.');
@@ -385,6 +452,7 @@ export const BUILDINGS = {
   library: { name: 'Library', cost: 140, text: 'Each week, study one of three cards and keep it.' },
   stables: { name: 'Stables', cost: 100, text: 'Move 4 farther each day.' },
   exchange: { name: 'Exchange', cost: 90, text: 'Trade a card for one of three of the same rarity, 25 gold a time.' },
+  scriptorium: { name: 'Scriptorium', cost: 150, text: 'Enchant a card you choose with one of three enchantments, 70 gold a time.' },
 };
 
 // Houses: small places with a choice inside. Each option is [label, effects, needs].
@@ -412,6 +480,12 @@ export const EVENTS = [
     options: [['Hone yourself on her stories: lose 6 max HP, gain a level', [['maxHp', -6], ['xp', 'level']]], ['Buy her last trinket (90 gold): a relic', [['gold', -90], ['relic', 1]], { gold: 90 }], ['Sit a while: heal 10 HP', [['hp', 10]]]] },
   { id: 'oilman', title: "The Lamp Oiler's Shed", text: 'Barrels stacked to the roof. "Wardens get it at cost. Mind the candle."',
     options: [['Buy a flask (20 gold): add Oil Flask to your deck', [['gold', -20], ['addCard', 'oil']], { gold: 20 }], ['Help him roll barrels: lose the rest of today, gain 40 gold', [['endMove', 1], ['gold', 40]]]] },
+  { id: 'scrivener', title: "The Scrivener's Cell", text: 'Ink that moves on the page. "Every card is a sentence, warden. I can add a word to one of yours."',
+    options: [['Pay 45 gold: enchant a card you choose', [['gold', -45], ['enchantPick', 1]], { gold: 45 }], ['Let her choose: a random card is enchanted', [['enchantRandom', 1]]]] },
+  { id: 'lightningtree', title: 'The Split Oak', text: 'Lightning opened this oak years ago and it has not stopped humming. Your pack hums back.',
+    options: [['Hold your deck to the wood: two random cards are enchanted, and you lose 8 HP', [['hp', -8], ['enchantRandom', 2]]], ['Cut a splinter: gain 1 Lore', [['boon', 'lore']]]] },
+  { id: 'hexwright', title: "The Hexwright's Tent", text: 'Charms on strings, most of them looking back at you. "A blessing and a curse are the same stitch."',
+    options: [['Buy a blessing (60 gold): enchant a card you choose', [['gold', -60], ['enchantPick', 1]], { gold: 60 }], ['Take the free one: a random card is enchanted, and Soot settles in your deck', [['enchantRandom', 1], ['addCard', 'soot']]]] },
   { id: 'cartographer', title: "The Mapmaker's Loft", text: 'Charts pinned over every wall, most of them wrong. "The roads move. I only draw where they were."',
     options: [['Buy her newest chart (35 gold): the land around is revealed', [['gold', -35], ['reveal', 14]], { gold: 35 }], ['Trade stories: gain 20 experience', [['xp', 20]]]] },
   { id: 'duelist', title: 'The Fencing Yard', text: 'A masked duelist salutes with two blades. "First blood. If you bleed, you pay. If I bleed, I teach."',
@@ -525,7 +599,7 @@ export const RARITY_WEIGHT = { common: 60, uncommon: 32, rare: 8 };
 
 // Offer `n` distinct reward cards.
 // `lean` is the hero's elements: their cards turn up more often, other elements less.
-export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean = null, only = null } = {}) {
+export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean = null, only = null, enchChance = 0 } = {}) {
   const w = (c) => (RARITY_WEIGHT[c.rarity] + (c.rarity === 'rare' ? rareBoost : 0)) * (!lean || !c.el ? 1 : lean.includes(c.el) ? 2.2 : 0.45);
   const all = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity] && (!only || c.rarity === only)), rares = all.filter((c) => c.rarity === 'rare');
   const out = [];
@@ -535,7 +609,9 @@ export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean 
     let r = rng.next() * total, pick = pool[0];
     for (const c of pool) { r -= w(c); if (r <= 0) { pick = c; break; } }
     if (out.some((o) => o.id === pick.id)) continue;
-    out.push({ id: pick.id, up: rng.chance(upChance) });
+    const card = { id: pick.id, up: rng.chance(upChance) };
+    if (enchChance && rng.chance(enchChance)) { const e = rollEnchants(rng, card, 1)[0]; if (e) card.ench = e; }
+    out.push(card);
   }
   return out;
 }
