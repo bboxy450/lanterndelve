@@ -57,6 +57,12 @@ export const sfx = {
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, { type: 'triangle', vol: 0.18, delay: i * 0.2 })),
   fight: () => { tone(110, 0.4, { type: 'sawtooth', vol: 0.14, slide: 0.5 }); noise(0.4, { vol: 0.18, freq: 300, slide: 3 }); },
   day: () => [392, 494, 587].forEach((f, i) => tone(f, 0.3, { type: 'triangle', vol: 0.12, delay: i * 0.12 })),
+  boom: () => { noise(0.5, { vol: 0.5, freq: 260, slide: 0.25, q: 0.5 }); tone(70, 0.45, { type: 'sawtooth', vol: 0.3, slide: 0.4 }); noise(0.12, { vol: 0.3, freq: 2400 }); },
+  zap: () => { for (let i = 0; i < 4; i++) tone(1400 - i * 260 + Math.random() * 200, 0.05, { type: 'sawtooth', vol: 0.14, delay: i * 0.04, slide: 0.5 }); noise(0.16, { vol: 0.16, freq: 5200 }); },
+  freeze: () => { [1568, 2093, 2637].forEach((f, i) => tone(f, 0.18, { type: 'triangle', vol: 0.1, delay: i * 0.05 })); noise(0.2, { vol: 0.08, freq: 6400 }); },
+  shatter: () => { noise(0.22, { vol: 0.32, freq: 4800, slide: 0.4 }); [2637, 2093, 1568].forEach((f, i) => tone(f, 0.08, { type: 'triangle', vol: 0.1, delay: i * 0.03 })); },
+  steam: () => noise(0.45, { vol: 0.16, freq: 3600, slide: 0.5, q: 0.4 }),
+  splash: () => noise(0.18, { vol: 0.14, freq: 1100, slide: 2.2, q: 0.6 }),
   heal: () => [659, 784, 988].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.12, delay: i * 0.06 })),
 };
 

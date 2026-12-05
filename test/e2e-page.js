@@ -21,9 +21,11 @@
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
   document.querySelector('#newgame').click();
+  await until(() => document.querySelectorAll('#modal .heropick').length === 3, 'three heroes to choose from');
+  document.querySelectorAll('#modal .heropick')[1].click(); // the Tidecaller
   await until(() => G.mode === 'map' && !G.lock, 'the journey to start');
   const h = G.run.hero, objs = G.run.world.objects;
-  check(h.deck.length === 10 && h.hp === h.maxHp, 'a fresh hero');
+  check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 70 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
   check(document.querySelector('#hp').textContent.includes(`${h.hp}/${h.maxHp}`), 'HUD shows health');
 
   // end the day with the keyboard
@@ -53,7 +55,7 @@
   check(document.querySelectorAll('.intent:not(.hidden)').length === c.living().length, 'every foe shows its intent');
 
   // play one attack by dragging the card onto a foe
-  const atk = c.hand.find((x) => ['slash', 'flare', 'shove'].includes(x.id)), el = b.cards.get(atk.uid), r = el.getBoundingClientRect();
+  const atk = c.hand.find((x) => ['slash', 'splash', 'jolt'].includes(x.id)), el = b.cards.get(atk.uid), r = el.getBoundingClientRect();
   const foe0 = c.living()[0], aim = b.screen(b.unitPos(b.units[foe0.who], 0.5)), hp0 = foe0.hp + foe0.block, e0 = c.energy;
   ptr(el, 'pointerdown', r.left + r.width / 2, r.top + 30); ptr(window, 'pointermove', aim.x, aim.y); await sleep(60);
   check(b.targetFoe === foe0.who, 'dragging over a foe targets it');

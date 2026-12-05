@@ -90,6 +90,22 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 .card .type { font: 400 calc(var(--w) * 0.058) 'Silk'; text-transform: uppercase; color: var(--frame); margin: calc(var(--w) * 0.045) 0 calc(var(--w) * 0.01); filter: brightness(1.35); }
 .card .text { font-size: calc(var(--w) * 0.083); line-height: 1.16; padding: 0 calc(var(--w) * 0.03); flex: 1; display: flex; align-items: center; justify-content: center; }
 .card .text b { font: 700 0.86em 'Silk'; }
+.card.elemental .art { box-shadow: 0 0 0 calc(var(--w) * 0.014) var(--ink), 0 0 0 calc(var(--w) * 0.028) var(--el); }
+.elchip { position: absolute; right: calc(var(--w) * -0.04); top: calc(var(--w) * -0.04); width: calc(var(--w) * 0.19); height: calc(var(--w) * 0.19); background: var(--el); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 0 calc(var(--w) * 0.02) var(--ink), inset 0 calc(var(--w) * -0.02) 0 rgba(0, 0, 0, 0.3), inset 0 calc(var(--w) * 0.016) 0 rgba(255, 255, 255, 0.45); }
+.elchip svg { width: 62%; height: 62%; }
+.elgem { display: inline-flex; width: 24px; height: 24px; background: var(--el); align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--ink), inset 0 -3px 0 rgba(0, 0, 0, 0.3), inset 0 2px 0 rgba(255, 255, 255, 0.45); vertical-align: middle; margin: 0 3px; }
+.codex { display: grid; grid-template-columns: auto auto 1fr; gap: 12px 14px; text-align: left; align-items: center; max-width: 760px; margin: 10px auto; }
+.codex b { font: 700 15px 'Silk'; text-transform: uppercase; color: var(--gold); } .codex .pair { white-space: nowrap; }
+.heroes { align-items: stretch; }
+.heropick { width: 270px; padding: 16px 14px; cursor: pointer; text-align: center; }
+.heropick:hover { border-color: var(--gold); transform: translateY(-6px); }
+.heropick img { width: 180px; height: 225px; image-rendering: pixelated; box-shadow: 0 0 0 3px var(--ink); }
+.heropick h3 { margin: 12px 0 6px; font: 700 19px 'Silk'; color: var(--gold); text-transform: uppercase; }
+.heropick p { margin: 8px 0 10px !important; color: var(--text); font-size: 16px; }
+.heropick .els i { font: 700 13px 'Silk'; font-style: normal; text-transform: uppercase; margin-right: 6px; }
+.heropick .sig { font-size: 15px; color: var(--dim); margin-top: 6px; } .heropick .sig b { color: var(--text); }
+.st.aff { background: #221e2e; box-shadow: 0 0 0 2px var(--edge); } .st.aff small { font: 700 10px 'Silk'; }
 .card .cost { position: absolute; left: calc(var(--w) * -0.05); top: calc(var(--w) * -0.05); width: calc(var(--w) * 0.24); height: calc(var(--w) * 0.24); background: #ffb347; color: #2a1606; font: 700 calc(var(--w) * 0.13) 'Silk'; display: flex; align-items: center; justify-content: center;
   box-shadow: 0 0 0 calc(var(--w) * 0.02) var(--ink), inset 0 calc(var(--w) * -0.025) 0 #c8762a, inset 0 calc(var(--w) * 0.02) 0 #ffe0a0; transform: rotate(45deg); }
 .card .cost span { transform: rotate(-45deg); }

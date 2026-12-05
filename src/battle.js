@@ -7,8 +7,8 @@
 
 import { THREE, gfx, shared, noFog, renderScene, litMaterial } from './gfx.js';
 import { Vox, vox, model } from './models.js';
-import { Combat, attackDamage } from './combat.js';
-import { FOES, cardView, cardText, STATUS, POWERS } from './data.js';
+import { Combat } from './combat.js';
+import { FOES, HEROES, ELEMENTS, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
 import { Rng, hash2, clamp } from './util.js';
@@ -22,8 +22,17 @@ const ARENAS = {
 };
 const SPOTS = { 1: [[3.9, 0.5]], 2: [[2.5, 1.2], [5.6, -0.6]], 3: [[1.3, 1.4], [3.9, -0.9], [6.3, 0.9]] };
 const SIZE = { 1: 1.7, 2: 1.85, 3: 2.05, 4: 2.4, 5: 2.6 };
-const ST_ICON = { str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
+const ST_ICON = { wet: ['drop', '#4aa8ff'], oil: ['oil', '#d9a92c'], chill: ['flake', '#9fe8ff'], frozen: ['flake', '#ffffff'], storm: ['bolt', '#c9a0ff'], str: ['str', '#ff9a5a'], weak: ['weak', '#9ad0ff'], vuln: ['vuln', '#ff7ad0'], burn: ['flame', '#ff9a3a'], thorns: ['thorns', '#9be07a'], ember: ['flame', '#ffd060'], vigil: ['shield', '#9ad0ff'], kindle: ['flame', '#ff6a4a'], fury: ['up', '#ff9a5a'], stalwart: ['shield', '#e0e0ff'], clarity: ['eye', '#c08aff'] };
 const whiteMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3, 3), toneMapped: false });
+const iceMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.85, 1.05), transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false });
+const iceGeo = new THREE.BoxGeometry(1, 1, 1);
+const hex = (c) => parseInt(c.slice(1), 16);
+// How each reaction looks and sounds: [label, colour, sparks, sound]
+const REACT = {
+  explode: ['EXPLOSION', '#ffb040', 70, 'boom'], conduct: ['CONDUCT', '#c9a0ff', 40, 'zap'], freeze: ['FROZEN', '#9fe8ff', 40, 'freeze'], shatter: ['SHATTER', '#e8fbff', 50, 'shatter'],
+  steam: ['STEAM', '#e0e4f0', 36, 'steam'], scald: ['SCALD', '#ffd0b0', 30, 'steam'], quench: ['QUENCHED', '#9fe8ff', 16, 'steam'], thaw: ['THAW', '#7fc8ff', 16, 'steam'],
+  stagger: ['STAGGERED', '#9fe8ff', 20, 'freeze'], immune: ['IMMUNE', '#9a93a8', 0, 'block'],
+};
 
 class Sparks {
   constructor(scene, n = 420) {
@@ -62,7 +71,8 @@ export class Battle {
     this.onEnd = onEnd;
     this.combat = new Combat({ hero, foes, rng: new Rng(seed), week });
     this.time = 0; this.busy = true; this.sel = null; this.hover = null; this.ptr = { x: 0, y: 0 }; this.targetFoe = null; this.shake = 0; this.waits = [];
-    this.buildScene(ARENAS[arena] || ARENAS.grass, seed);
+    this.buildScene(ARENAS[arena] || ARENAS.grass, seed, hero);
+    this.heroName = HEROES[hero.cls]?.name || 'Warden';
     this.buildDom();
     this.onDown = (e) => this.pointerDown(e); this.onMove = (e) => this.pointerMove(e); this.onUp = (e) => this.pointerUp(e); this.onKey = (e) => this.key(e);
     addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('keydown', this.onKey);
@@ -77,7 +87,7 @@ export class Battle {
   }
 
   // --- the arena -------------------------------------------------------------------------------
-  buildScene(A, seed) {
+  buildScene(A, seed, hero) {
     const scene = this.scene = new THREE.Scene(), v = new Vox(), r = new Rng(seed * 31 + 7);
     for (let z = -12; z < -4.5; z += 0.5) for (let x = -13; x < 13; x += 0.5) {
       const n = hash2(Math.round(x * 2), Math.round(z * 2), seed + 11);
@@ -126,10 +136,12 @@ export class Battle {
 
     const c = this.combat;
     const mk = (who, name, x, z, scale, dir) => {
-      const g = model(name); g.scale.setScalar(scale); g.rotation.y = dir * (Math.PI / 2 - 0.6);
+      const g = model(name, who === 'player' ? hero.cls : undefined); g.scale.setScalar(scale); g.rotation.y = dir * (Math.PI / 2 - 0.6);
       g.position.set(x, 0.05, z); scene.add(g);
-      const box = new THREE.Box3().setFromObject(g);
-      return { who, g, home: new THREE.Vector3(x, 0.05, z), scale, dir, height: box.max.y - 0.05, lunge: 0, hop: 0, shake: 0, flash: 0, dying: 0, gone: false, float: ['bat', 'wraith'].includes(name), ph: x * 1.3 };
+      const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
+      const ice = new THREE.Mesh(iceGeo, iceMat); ice.visible = false; scene.add(ice);
+      ice.scale.set(Math.max(size.x, size.z) * 0.86 + 0.3, size.y + 0.25, Math.max(size.x, size.z) * 0.7 + 0.3); ice.position.set(x, 0.05 + ice.scale.y / 2, z);
+      return { who, g, ice, home: new THREE.Vector3(x, 0.05, z), scale, dir, height: box.max.y - 0.05, lunge: 0, hop: 0, shake: 0, flash: 0, dying: 0, gone: false, float: ['bat', 'wraith'].includes(name), ph: x * 1.3 };
     };
     this.units = { player: mk('player', 'hero', -3.9, 0.6, 2.0, 1) };
     const spots = SPOTS[c.foes.length];
@@ -166,14 +178,15 @@ export class Battle {
     this.disp = { player: this.snap(this.combat.player), foes: this.combat.foes.map((f) => this.snap(f)) };
     for (const k of ['player', ...this.combat.foes.map((_, i) => i)]) {
       const u = this.units[k], f = k === 'player' ? null : this.combat.foes[k];
-      u.el = el('div', 'unit', `<div class="hpbar"><i></i><span></span><div class="blk hidden"></div></div><div class="nm">${f ? f.name : 'Lantern-Warden'}</div><div class="sts"></div>`);
+      u.el = el('div', 'unit', `<div class="hpbar"><i></i><span></span><div class="blk hidden"></div></div><div class="nm">${f ? f.name : this.heroName}</div><div class="sts"></div>`);
       root.appendChild(u.el);
       if (f) { u.intent = el('div', 'panel intent'); root.appendChild(u.intent); tipOn(u.intent, () => this.intentTip(k)); }
     }
     this.ring = el('div', 'target-ring hidden'); root.appendChild(this.ring);
     // start empty: the opening events will fill hp, block and hand
-    this.disp.player.block = 0; this.disp.player.st = { str: 0, weak: 0, vuln: 0, burn: 0 }; this.disp.player.pw = {};
-    for (const f of this.disp.foes) f.st = { str: this.combat.foes[f.who].st.str, weak: 0, vuln: 0, burn: 0 };
+    const blank = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0 });
+    this.disp.player.block = 0; this.disp.player.st = blank(); this.disp.player.pw = {};
+    for (const f of this.disp.foes) f.st = { ...blank(), str: this.combat.foes[f.who].st.str };
     this.energyShown = 0;
     this.refresh();
   }
@@ -183,7 +196,8 @@ export class Battle {
 
   intentTip(i) {
     const f = this.combat.foes[i], v = this.combat.intentView(f), parts = [];
-    if (v.atk) parts.push(`Attacks for <b>${v.atk}</b>${v.times > 1 ? ` x ${v.times}` : ''}.`);
+    if (this.dispOf(i).st.frozen) parts.push('<b>Frozen:</b> it will lose this turn and do this on the next.');
+    if (v.atk) parts.push(`Attacks for <b>${v.atk}</b>${v.times > 1 ? ` x ${v.times}` : ''}${v.el ? ' with ' + ELEMENTS[v.el].name : ''}.`);
     if (v.block) parts.push(`Gains <b>${v.block}</b> Block.`);
     if (v.buff) parts.push('Strengthens or heals.');
     if (v.debuff) parts.push('Hexes you.');
@@ -212,14 +226,21 @@ export class Battle {
         const [ic, col] = ST_ICON[key], s = el('div', 'st', icon(ic, col, 2) + `<span style="color:${col}">${n}</span>`);
         tipOn(s, () => `<h4>${info[0]}</h4>${info[1].replace('{n}', `<b>${n}</b>`)}`); sts.appendChild(s);
       };
-      for (const key of ['str', 'weak', 'vuln', 'burn']) add(key, d.st[key], STATUS[key]);
+      for (const key of ['str', 'weak', 'vuln', 'burn', 'wet', 'oil', 'chill', 'frozen']) add(key, d.st[key], STATUS[key]);
+      const def = u.who === 'player' ? null : FOES[c.foes[u.who].key];
+      for (const [aff, sign, word] of [['weak', '+', 'takes 50% more'], ['resist', '-', 'takes half and shrugs off the mark of']]) if (def && def[aff]) {
+        const E = ELEMENTS[def[aff]], chip = el('div', 'st aff', icon(E.icon, E.color, 2) + `<small style="color:${E.color}">${sign === '+' ? 'x1.5' : 'x0.5'}</small>`);
+        tipOn(chip, () => `<h4>${aff === 'weak' ? 'Weak to' : 'Resists'} ${E.name}</h4>It ${word} ${E.name}.`); sts.appendChild(chip);
+      }
+      u.ice.visible = d.alive && d.st.frozen > 0;
       for (const key in d.pw) add(key, d.pw[key], POWERS[key]);
       if (u.intent) {
         u.intent.classList.toggle('hidden', !d.alive || !!c.over);
         if (d.alive && c.foes[u.who].alive) {
           const v = c.intentView(c.foes[u.who]);
           let h = '';
-          if (v.atk) h += icon('sword', '#ff8a70', 3) + `<span>${v.atk}${v.times > 1 ? 'x' + v.times : ''}</span>`;
+          if (d.st.frozen) h += icon('flake', '#ffffff', 3);
+          if (v.atk) h += icon(v.el ? ELEMENTS[v.el].icon : 'sword', v.el ? ELEMENTS[v.el].color : '#ff8a70', 3) + `<span>${v.atk}${v.times > 1 ? 'x' + v.times : ''}</span>`;
           if (v.block) h += icon('shield', '#9ad0ff', 3);
           if (v.buff) h += icon('up', '#9be07a', 3);
           if (v.debuff) h += icon('skull', '#c08aff', 3);
@@ -230,7 +251,7 @@ export class Battle {
     this.syncHandText();
   }
 
-  calc() { const p = this.combat.player, t = this.targetFoe != null ? this.combat.foes[this.targetFoe] : null; return { dmg: (n) => attackDamage(n, p, t), block: (n) => n }; }
+  calc() { const c = this.combat, t = this.targetFoe != null ? c.foes[this.targetFoe] : null; return { dmg: (n, card) => c.previewDamage(card, n, t), block: (n, card) => n + c.mod('block', card), mod: (kind, card) => c.mod(kind, card) }; }
 
   syncHandText() {
     const calc = this.calc(), c = this.combat;
@@ -410,11 +431,11 @@ export class Battle {
         d.hp = e.hp; d.block = e.block;
         if (e.soaked) { floatText(e.n ? `${e.soaked}` : 'Blocked', p.x - 30, p.y - 10, '#9ad0ff', true); this.sparks.burst(pos, 8, { color: 0x7fc4ff, speed: 3 }); if (!e.n) sfx.block(); }
         if (e.n) {
-          const burn = e.kind === 'burn';
-          floatText(`${e.n}`, p.x + (Math.random() - 0.5) * 30, p.y, burn ? '#ffb040' : e.who === 'player' ? '#ff5a4a' : '#fff');
+          const burn = e.kind === 'burn' || e.kind === 'blast' || e.kind === 'fire', tint = ELEMENTS[e.kind]?.color || (e.kind === 'steam' ? '#e0e4f0' : null);
+          floatText(`${e.n}`, p.x + (Math.random() - 0.5) * 30, p.y, burn ? '#ffb040' : tint || (e.who === 'player' ? '#ff5a4a' : '#fff'));
           u.shake = 1; u.flash = 0.1;
-          this.sparks.burst(pos, Math.min(40, 8 + e.n * 2), { color: burn ? 0xff8a2a : e.who === 'player' ? 0xff4a3a : 0xffd9a0, speed: 4.5, up: 3 });
-          this.flashLight.position.copy(pos).z += 1.5; this.flashLight.color.setHex(burn ? 0xff8a2a : 0xfff0d0); this.flashLight.intensity = 30;
+          this.sparks.burst(pos, Math.min(40, 8 + e.n * 2), { color: burn ? 0xff8a2a : tint ? hex(tint) : e.who === 'player' ? 0xff4a3a : 0xffd9a0, speed: 4.5, up: 3 });
+          this.flashLight.position.copy(pos).z += 1.5; this.flashLight.color.setHex(burn ? 0xff8a2a : tint ? hex(tint) : 0xfff0d0); this.flashLight.intensity = 30;
           if (e.who === 'player') { gfx.flash = 0.28; this.shake = 0.3; sfx.hurt(); } else { this.shake = Math.min(0.25, 0.05 + e.n * 0.012); if (burn) sfx.burn(); else sfx.hit(); }
         }
         this.refresh(); await this.wait(e.kind === 'burn' ? 260 : 170); break;
@@ -422,8 +443,16 @@ export class Battle {
       case 'block': { const d = D(e.who), p = at(e.who, 0.5); d.block = e.now; floatText(`+${e.n}`, p.x - 40, p.y, '#9ad0ff', true); this.sparks.burst(this.unitPos(U(e.who), 0.5), 10, { color: 0x7fc4ff, speed: 1.5, up: 2.5, gravity: 3 }); sfx.block(); this.refresh(); await this.wait(110); break; }
       case 'status': {
         const d = D(e.who); d.st[e.key] = e.now;
-        if (e.n > 0) { const p = at(e.who, 1.0), [, col] = ST_ICON[e.key]; floatText(`+${e.n} ${STATUS[e.key][0]}`, p.x, p.y - 20, col, true); (e.key === 'str' ? sfx.buff : e.key === 'burn' ? sfx.burn : sfx.debuff)(); if (e.key === 'burn') this.sparks.burst(this.unitPos(U(e.who), 0.3), 10, { color: 0xff8a2a, speed: 1, up: 3.5, gravity: 1, life: 0.8 }); }
+        if (e.n > 0) { const p = at(e.who, 1.0), [, col] = ST_ICON[e.key]; floatText(e.key === 'frozen' ? 'Frozen' : `+${e.n} ${STATUS[e.key][0]}`, p.x, p.y - 20, col, true); (e.key === 'str' ? sfx.buff : e.key === 'burn' ? sfx.burn : e.key === 'wet' ? sfx.splash : sfx.debuff)(); if (e.key === 'burn') this.sparks.burst(this.unitPos(U(e.who), 0.3), 10, { color: 0xff8a2a, speed: 1, up: 3.5, gravity: 1, life: 0.8 }); }
         this.refresh(); if (e.n > 0) await this.wait(90); break;
+      }
+      case 'react': {
+        const [label, col, sparks, sound] = REACT[e.kind] || [e.kind, '#fff', 10, 'buff'], u = U(e.who), p = at(e.who, 1.05), pos = this.unitPos(u, 0.5), big = e.kind === 'explode';
+        floatText(label, p.x, p.y - 44, col);
+        if (sparks) this.sparks.burst(pos, sparks, { color: hex(col), speed: big ? 7 : 4, up: big ? 5 : e.kind === 'steam' || e.kind === 'scald' ? 4 : 3, gravity: e.kind === 'steam' || e.kind === 'scald' ? -1 : 8, life: big ? 0.9 : 0.7, size: big ? 0.16 : 0.1, spread: u.height * 0.5 });
+        this.flashLight.position.copy(pos).z += 1.5; this.flashLight.color.setHex(hex(col)); this.flashLight.intensity = big ? 70 : 30;
+        if (big) this.shake = 0.5; else if (e.kind === 'shatter' || e.kind === 'conduct') this.shake = 0.25;
+        (sfx[sound] || sfx.buff)(); await this.wait(big ? 300 : 220); break;
       }
       case 'heal': { const d = D(e.who), p = at(e.who, 0.7); d.hp = e.hp; floatText(`+${e.n}`, p.x, p.y, '#7de08a'); this.sparks.burst(this.unitPos(U(e.who), 0.4), 12, { color: 0x7de08a, speed: 1, up: 3, gravity: 1, life: 0.9 }); sfx.heal(); this.refresh(); await this.wait(160); break; }
       case 'die': { const u = U(e.who); D(e.who).alive = false; u.dying = 0.001; u.flash = 0.15; this.sparks.burst(this.unitPos(u, 0.5), 60, { color: 0xd8d0ff, speed: 5, up: 4, life: 0.9, size: 0.13, spread: u.height * 0.6 }); sfx.die(); this.refresh(); await this.wait(380); break; }

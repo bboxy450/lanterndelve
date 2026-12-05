@@ -7,9 +7,9 @@
 import { initGfx, gfx } from './gfx.js';
 import { WorldView } from './worldview.js';
 import { Battle } from './battle.js';
-import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, KINDS, T, W, H, idx } from './world.js';
+import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, KINDS, T, W, H, idx } from './world.js';
 import { CARDS, RELICS, FOES, CARD_PRICE, rollCards, rollRelics, cardView } from './data.js';
-import { $, el, icon, toast, modal, pickCard, pickRelic, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
+import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -42,8 +42,8 @@ const SAVE = 'lanternmarch-save';
 const save = () => { try { if (G.mode === 'map' && G.run.hero.hp > 0 && !G.won) localStorage.setItem(SAVE, saveRun(G.run)); } catch { /* storage full or blocked: play on */ } };
 const savedRun = () => { try { const s = localStorage.getItem(SAVE); return s ? loadRun(s) : null; } catch { return null; } };
 
-function startRun(seed, loaded = null) {
-  G.run = loaded || newRun(seed); G.view = new WorldView(G.run); G.mode = 'map'; G.lock = false; G.won = false;
+function startRun(seed, loaded = null, cls = 'ember') {
+  G.run = loaded || newRun(seed, cls); G.view = new WorldView(G.run); G.mode = 'map'; G.lock = false; G.won = false;
   G.cm = costMap(G.run);
   $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden');
   hud();
@@ -59,6 +59,7 @@ function hud() {
   $('#move').innerHTML = `${icon('boot', '#6fb8ff', 3)}<div class="mpbar"><i style="width:${Math.max(0, h.mp / moveMax(r) * 100)}%"></i></div>`;
   $('#sigils').innerHTML = ['colossus', 'broodmother', 'ashdrake'].map((k, i) => `<span class="sigil ${h.sigils.includes(k) ? 'on' : ''}">${icon('gem', ['#8dffb0', '#c070ff', '#ff6a2a'][i], 3)}</span>`).join('');
   $('#deck').innerHTML = `${icon('deck', '#9ad0ff', 3)}<span>${h.deck.length}</span>`;
+  $('#codex').innerHTML = icon('book', '#c9a0ff', 3);
   $('#sound').innerHTML = icon(audio.muted ? 'mute' : 'sound', audio.muted ? '#7a7488' : '#e9e2d0', 3);
   const rel = $('#relics'); rel.innerHTML = '';
   for (const id of h.relics) rel.appendChild(relicEl(id));
@@ -120,7 +121,7 @@ function gameOver(won) {
     text: won ? 'The Gloom King is broken and the vale sees a dawn again.' : 'The vale stays in shadow. Another warden will take up the lantern.',
     build(p) { p.appendChild(el('div', 'stats', `<span>Days marched</span><b>${r.day}</b><span>Battles fought</span><b>${r.stats.fights}</b><span>Sigils broken</span><b>${h.sigils.length}/3</b><span>Cards in deck</span><b>${h.deck.length}</b><span>Gold gathered</span><b>${r.stats.gold}</b><span>Map seed</span><b>${r.seed}</b>`)); },
     buttons: [{ label: 'New Journey', value: 1 }],
-  }).then(() => fade(() => startRun((Math.random() * 1e9) | 0)));
+  }).then(() => location.reload());
 }
 
 // Fight whatever guards `o`. Resolves true if the way is clear.
@@ -224,7 +225,7 @@ async function upgradeOne(title) {
 function makeShop(mult, relics = 2) {
   const r = G.run;
   return {
-    cards: rollCards(r.rng, 5, { rareBoost: 10 }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2)) })),
+    cards: rollCards(r.rng, 5, { rareBoost: 10, lean: lean(r) }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2)) })),
     relics: rollRelics(r.rng, relics, r.hero.relics).map((id) => ({ id, price: Math.round(180 * mult) })),
     removal: Math.round(75 * mult),
   };
@@ -374,8 +375,9 @@ $('#center').onclick = () => { sfx.click(); G.view.follow = true; };
 $('#deck').onclick = () => { sfx.click(); showDeck('Your deck', G.run.hero.deck); };
 $('#sound').onclick = () => { unlockAudio(); setMuted(!audio.muted); hud(); };
 $('#continue').onclick = () => { unlockAudio(); sfx.click(); const run = savedRun(); fade(() => startRun(0, run)); };
-$('#newgame').onclick = () => { unlockAudio(); sfx.click(); const s = +params.get('seed') || (Math.random() * 1e9) | 0; fade(() => startRun(s)); };
-const tips = { hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'] };
+$('#newgame').onclick = async () => { unlockAudio(); sfx.click(); const cls = await pickHero(); if (!cls) return; const s = +params.get('seed') || (Math.random() * 1e9) | 0; fade(() => startRun(s, null, cls)); };
+$('#codex').onclick = () => { sfx.click(); showCodex(); };
+const tips = { hp: ['Health', 'Fall to zero and the journey ends. Each victory restores a little; camps and the Keep restore more. Days alone do not.'], gold: ['Gold', 'Spend it at the Keep and with merchants.'], day: ['Day', 'Each week foes grow hardier and the Keep offers a new muster. From the seventh week the Gloom drains you each dawn.'], move: ['Movement', 'How far you can still travel today. Roads are faster.'], sigils: ['Sigils', 'Defeat the three sigil wardens to unseal the Hollow Throne.'], deck: ['Deck', 'Click to look through your cards.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'] };
 for (const id in tips) { const e = $('#' + id); e.addEventListener('pointermove', (ev) => showTip(`<h4>${tips[id][0]}</h4>${tips[id][1]}`, ev.clientX, ev.clientY)); e.addEventListener('pointerleave', () => showTip(null)); }
 
 // --- main loop ---------------------------------------------------------------------------------------
@@ -416,11 +418,12 @@ document.fonts.ready.then(() => {
   G.fadeTo = 1;
   if (savedRun()) $('#continue').classList.remove('hidden');
   if (params.has('battle')) { // straight into a fight, for screenshots and tests
-    startRun(+params.get('seed') || 3);
+    startRun(+params.get('seed') || 3, null, params.get('hero') || 'ember');
     const o = { id: 1, kind: params.get('arena') || 'stack', tier: 2, group: params.get('battle').split(','), x: 0, y: 0 };
-    G.run.hero.relics = (params.get('relics') || '').split(',').filter(Boolean);
+    G.run.hero.relics.push(...(params.get('relics') || '').split(',').filter(Boolean));
+    if (params.get('deck')) G.run.hero.deck = params.get('deck').split(',').map((id) => ({ id, up: false }));
     clearGuard(o, '').then((won) => { if (won) toast('Test battle won.'); });
-  } else if (params.has('play')) startRun(+params.get('seed') || 3);
+  } else if (params.has('play')) startRun(+params.get('seed') || 3, null, params.get('hero') || 'ember');
   requestAnimationFrame(frame);
   window.ready = true;
 });

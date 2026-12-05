@@ -16,7 +16,8 @@ print the table again.
 | Sigil warden | 40.3 | 4 of 169 |
 | The Gloom King | 68.3 | 16 of 54 |
 
-The bot wins 38 of 60 journeys, in about 35 days and 33 fights. A hero has 76 health.
+Those figures are from before elements and heroes were added, when the bot won 38 of 60. With them
+it wins 30 of 90, in about 33 days and 33 fights.
 
 ## Rules of thumb we follow
 
@@ -47,6 +48,22 @@ The bot wins 38 of 60 journeys, in about 35 days and 33 fights. A hero has 76 he
   week, and a shop that restocks weekly.
 - One decision should carry the attrition game: at a campfire you rest or you upgrade, never both.
 
+## Elements (added after a third study, of element-combination systems)
+
+- Setup then payoff, both visible: a mark sits on the foe where you can see it, and the reaction is
+  immediate. Oil then fire, and wet then frost, are the two that players reach for first.
+- Order matters: Fire onto Wet makes Steam (Weakens all), Water onto Burn Scalds (2 damage per Burn).
+- Reactions spend the marks, so nothing is a permanent multiplier. Conduct spends the Wet.
+- Freeze is the strongest effect against one to three foes. It stops a common foe for one action, an
+  attack breaks it (double damage, but the foe then acts), wardens and the King only stagger, and
+  nothing can be frozen twice in a row.
+- Marks cut both ways: foes burn and chill the hero, and the hero's own Water, Frost and Fire cards
+  clear those marks, so the cancel rules are defensive plays and not only lost setup.
+- Small numbers: 4 per Oil, 2 per Burn, doubles and halves. Card arithmetic stays readable.
+- Bot wins by hero over 90 journeys: Ember Warden 10 of 30, Tidecaller 7 of 30, Rimeguard 13 of 30
+  (health 80, 70 and 78; the Rime Aegis was cut from +2 to +1 Block after the Rimeguard won 16 of
+  20). The bot does not plan combinations, so it undersells the Ember Warden and the Tidecaller.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).
@@ -64,6 +81,13 @@ Deck-builders:
 - https://saschb2b.github.io/game-mechanics/games/slay-the-spire/design-tensions
 - https://metabot.gg/en/slay-the-spire-2/guides/scaling-vs-front-loaded-damage
 - https://www.thegamer.com/slay-the-spire-a20-tips-help/
+
+Elements:
+- https://en.wikipedia.org/wiki/Magicka and https://lparchive.org/Magicka/Tutorial%201
+- https://divinityoriginalsin2.wiki.fextralife.com/Environmental+Effects
+- https://gamerant.com/genshin-impact-elemental-reactions-guide/
+- https://www.theloadout.com/genshin-impact/tcg-elemental-reactions
+- https://www.ludo.guide/guide/into-the-breach/game-mechanics
 
 Adventure maps:
 - https://heroes.thelazy.net/index.php/ (movement, terrain, treasure chest, resource, wandering monster, experience, scouting, creature growth pages)

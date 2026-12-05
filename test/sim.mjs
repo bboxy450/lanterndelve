@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, RELICS, STARTER_DECK, cardView, cardText, rollCards, rollRelics } from '../src/data.js';
+import { CARDS, FOES, GROUPS, RELICS, HEROES, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -83,10 +83,10 @@ ok('Block soaks damage and fades next turn; Stalwart keeps it', () => {
   d.playCard(0); d.playCard(0); d.endTurn(); assert.equal(d.player.block, 6);
 });
 ok('Burn hurts through Block at turn start, then drops by one', () => {
-  const c = fightOf(['oil', 'ward', 'ward', 'ward', 'ward'], ['golem'], { draw: ['oil'] });
+  const c = fightOf(['flare', 'ward', 'ward', 'ward', 'ward'], ['golem'], { draw: ['flare'] });
   const hp = c.foes[0].hp; c.foes[0].block = 50; c.foes[0].intent = { n: 'Brace', block: 12 };
-  c.playCard(0, 0); assert.equal(c.foes[0].st.burn, 5);
-  c.endTurn(); assert.equal(c.foes[0].hp, hp - 5); assert.equal(c.foes[0].st.burn, 4);
+  c.playCard(0, 0); assert.equal(c.foes[0].st.burn, 3); assert.equal(c.foes[0].hp, hp, 'the hit itself was blocked');
+  c.endTurn(); assert.equal(c.foes[0].hp, hp - 3); assert.equal(c.foes[0].st.burn, 2);
 });
 ok('Powers leave the deck, Exhaust cards go to the exhaust pile, Soot fades', () => {
   const c = fightOf(['vigil', 'rally', 'ward', 'ward', 'ward', 'ward', 'ward'], ['spore'], { draw: ['vigil', 'rally'] });
@@ -118,6 +118,92 @@ ok('a dead fight stays dead: no action changes it', () => {
   assert.equal(JSON.stringify([c.player, c.foes, c.hand.length, c.energy]), snap);
 });
 
+console.log('elements');
+const one = (deck, foes, draw, opts = {}) => { const c = fightOf(deck.concat(['ward', 'ward', 'ward', 'ward', 'ward']), foes, { draw, ...opts }); for (const f of c.foes) { f.block = 0; f.intent = { n: 'Wait', block: 1 }; } return c; };
+ok('every hero has a real deck, a signature relic of their own, and elements that exist', () => {
+  for (const [cls, h] of Object.entries(HEROES)) {
+    for (const id of h.deck) assert.ok(CARDS[id], `${cls}: ${id}`);
+    assert.ok(RELICS[h.relic].hero && RELICS[h.relic].mods.length, cls);
+    for (const el of h.els) assert.ok(ELEMENTS[el], el);
+    assert.ok(hasModel('hero'), cls);
+  }
+  for (let s = 1; s < 100; s++) for (const id of rollRelics(new Rng(s), 20, [], { warden: true })) assert.ok(!RELICS[id].hero, 'signature relics are never found');
+  for (const c of Object.values(CARDS)) if (c.el) assert.ok(ELEMENTS[c.el], c.id);
+  for (const r of REACTIONS) assert.ok(ELEMENTS[r[0]] && (r[1] === null || ELEMENTS[r[1]]));
+});
+ok('Explosion: Fire on Oil deals 4 per Oil to the target and 2 per Oil to the others, and spends the Oil', () => {
+  const c = one(['oil', 'flare'], ['golem', 'golem'], ['oil', 'flare']);
+  const [a, b] = c.foes, ha = a.hp, hb = b.hp;
+  c.playCard(0, 0); assert.equal(a.st.oil, 3);
+  c.playCard(0, 0);
+  assert.equal(a.st.oil, 0); assert.equal(a.hp, ha - 12 - 4); assert.equal(b.hp, hb - 6); assert.equal(a.st.burn, 3);
+});
+ok('Explosion also happens when Oil lands on a Burning foe, and Storm sets Oil off too', () => {
+  const c = one(['flare', 'oil'], ['golem'], ['flare', 'oil']);
+  const hp = c.foes[0].hp; c.playCard(0, 0); c.playCard(0, 0);
+  assert.equal(c.foes[0].hp, hp - 4 - 12); assert.equal(c.foes[0].st.oil, 0); assert.equal(c.foes[0].st.burn, 3);
+  const d = one(['oil', 'jolt'], ['troll'], ['oil', 'jolt']);
+  const h2 = d.foes[0].hp; d.playCard(0, 0); d.playCard(0, 0); assert.equal(d.foes[0].hp, h2 - 12 - 6);
+});
+ok('Conduct: Storm on a Wet foe is doubled, half arcs to the others, and the Wet is spent', () => {
+  const c = one(['splash', 'jolt'], ['troll', 'troll'], ['splash', 'jolt']);
+  const [a, b] = c.foes, ha = a.hp, hb = b.hp;
+  c.playCard(0, 0); c.playCard(0, 0);
+  assert.equal(a.hp, ha - 5 - 12); assert.equal(b.hp, hb - 6); assert.equal(a.st.wet, 0);
+});
+ok('Freeze: Frost on Wet (or Water on Chill) stops a foe for a turn; Shatter doubles the next attack', () => {
+  const c = one(['splash', 'nip', 'slash'], ['wolf'], ['splash', 'nip']);
+  const f = c.foes[0]; f.intent = { n: 'Bite', atk: 7 };
+  c.playCard(0, 0); c.playCard(0, 0);
+  assert.equal(f.st.frozen, 1); assert.equal(f.st.wet, 0, 'the water became ice');
+  c.endTurn(); assert.equal(c.player.hp, 72, 'the frozen wolf did not bite'); assert.equal(f.st.frozen, 0); assert.equal(f.intent.n, 'Bite', 'its intent waits');
+  const d = one(['nip', 'splash', 'slash'], ['troll'], ['nip', 'splash', 'slash']);
+  const t = d.foes[0]; d.playCard(0, 0); d.playCard(0, 0); assert.equal(t.st.frozen, 1);
+  const hp = t.hp; d.playCard(0, 0); assert.equal(t.hp, hp - 14); assert.equal(t.st.frozen, 0);
+  d.freeze(t); assert.equal(t.st.frozen, 0, 'fresh from the ice it cannot be frozen again'); assert.equal(t.st.weak, 1);
+  d.endTurn(); d.freeze(t); assert.equal(t.st.frozen, 1, 'but after it has acted it can');
+});
+ok('Wardens and the King cannot be frozen, only staggered', () => {
+  const c = one(['hoarfrost'], ['king'], ['hoarfrost']);
+  c.playCard(0, 0); assert.equal(c.foes[0].st.frozen, 0); assert.equal(c.foes[0].st.weak, 2);
+});
+ok('Steam: Fire on Wet spends both and Weakens all foes; Scald: Water on Burn deals 2 per Burn; Frost quenches; Fire melts Chill', () => {
+  const c = one(['splash', 'flare'], ['troll', 'troll'], ['splash', 'flare']);
+  c.playCard(0, 0); c.playCard(0, 0);
+  assert.equal(c.foes[0].st.wet, 0); assert.equal(c.foes[0].st.burn, 3, 'the hit made steam, then the flame caught'); assert.equal(c.foes[0].st.weak, 1); assert.equal(c.foes[1].st.weak, 1);
+  const d = one(['flare', 'splash'], ['troll'], ['flare', 'splash']);
+  const hd = d.foes[0].hp; d.playCard(0, 0); d.playCard(0, 0); assert.equal(d.foes[0].st.burn, 0); assert.equal(d.foes[0].st.wet, 2); assert.equal(d.foes[0].hp, hd - 6 - 6 - 5, 'flare 4x1.5, scald 2x3, splash 5');
+  const e = one(['flare', 'nip', 'flare'], ['golem'], ['flare', 'nip', 'flare']);
+  e.playCard(0, 0); e.playCard(0, 0); assert.equal(e.foes[0].st.burn, 0); assert.equal(e.foes[0].st.chill, 2);
+  e.playCard(0, 0); assert.equal(e.foes[0].st.chill, 0); assert.equal(e.foes[0].st.burn, 3);
+});
+ok('Chill takes 1 off each attack per stack and fades; foes are weak to and resist elements', () => {
+  const c = one(['nip'], ['bat'], ['nip']);
+  const f = c.foes[0]; c.playCard(0, 0); f.intent = { n: 'Nip', atk: 3, times: 2 };
+  assert.equal(c.intentView(f).atk, 1); c.endTurn(); assert.equal(c.player.hp, 70); assert.equal(f.st.chill, 1);
+  const v = (id) => cardView({ id });
+  const d = one(['flare'], ['troll', 'drakeling'], ['flare']);
+  assert.equal(d.previewDamage(v('flare'), 4, d.foes[0]), 6, 'trolls hate fire'); assert.equal(d.previewDamage(v('flare'), 4, d.foes[1]), 2, 'drakelings shrug it off');
+  d.playCard(0, 1); assert.equal(d.foes[1].st.burn, 0, 'and cannot be set alight');
+});
+ok('your own elements wash over you: Water and Frost put out your Burn, Fire melts your Chill', () => {
+  const c = one(['splash', 'flare'], ['golem'], ['splash', 'flare']);
+  c.player.st.burn = 4; c.player.st.chill = 2;
+  c.playCard(0, 0); assert.equal(c.player.st.burn, 0); assert.equal(c.player.st.chill, 2);
+  c.playCard(0, 0); assert.equal(c.player.st.chill, 0);
+});
+ok('signature relics change cards: Lantern, Storm Glass, Rime Aegis', () => {
+  const v = (id) => cardView({ id });
+  const a = one(['flare'], ['golem'], ['flare'], { relics: ['lantern'] });
+  const hp = a.foes[0].hp; a.playCard(0, 0); assert.equal(a.foes[0].hp, hp - 6); assert.equal(a.foes[0].st.burn, 4);
+  const b = one(['jolt', 'splash'], ['golem'], ['jolt', 'splash'], { relics: ['stormglass'] });
+  assert.equal(b.previewDamage(v('jolt'), 6, b.foes[0]), 4, 'golems resist storm: (6+3)/2');
+  b.playCard(1, 0); assert.equal(b.player.block, 2);
+  const c = one(['nip'], ['golem'], ['ward', 'nip'], { relics: ['aegis'] });
+  c.playCard(0); assert.equal(c.player.block, 7); c.playCard(0, 0); assert.equal(c.foes[0].st.chill, 3);
+  assert.equal(c.mod('block', v('slash')), 0, 'attacks are not skills');
+});
+
 console.log('combat invariants under random play');
 const allCards = Object.values(CARDS).filter((c) => c.rarity !== 'status').map((c) => c.id);
 ok('2000 random fights hold every invariant and end', () => {
@@ -126,7 +212,7 @@ ok('2000 random fights hold every invariant and end', () => {
     const r = new Rng(s * 2654435761);
     const deck = STARTER_DECK.map((id) => ({ id, up: r.chance(0.3) }));
     for (let i = r.int(14); i > 0; i--) deck.push({ id: r.pick(allCards), up: r.chance(0.4) });
-    const relics = Object.keys(RELICS).filter(() => r.chance(0.25));
+    const relics = Object.keys(RELICS).filter(() => r.chance(0.2));
     const tier = r.pick(Object.keys(GROUPS));
     const c = new Combat({ hero: hero(deck, relics), foes: r.pick(GROUPS[tier]), rng: r, week: r.int(5) });
     invariants(c);
@@ -217,6 +303,7 @@ ok('winning restores a little, a broken sigil restores half, removal gets dearer
   h.hp = 20; World.afterWin(run, { kind: 'stack' }); assert.equal(h.hp, 22);
   h.relics.push('kit'); World.afterWin(run, { kind: 'stack' }); assert.equal(h.hp, 29);
   h.relics.pop(); World.afterWin(run, { kind: 'lair' }); assert.equal(h.hp, 29 + h.maxHp / 2);
+  assert.deepEqual(h.relics, ['lantern'], 'the Ember Warden rides out with her lantern');
   assert.equal(World.removalPrice(run, 75), 75); h.removals = 2; assert.equal(World.removalPrice(run, 75), 125);
 });
 ok('a saved journey loads back identical, and A -> B -> A does not drift', () => {
@@ -231,15 +318,16 @@ ok('a saved journey loads back identical, and A -> B -> A does not drift', () =>
   assert.equal(back.world.occ[idx(stack.x, stack.y)], -1, 'a beaten foe no longer blocks after loading');
   assert.equal(back.rng.next(), run.rng.next(), 'the dice continue from the same place');
   assert.equal(World.saveRun(World.loadRun(World.saveRun(World.newRun(42)))), World.saveRun(World.newRun(42)));
-  assert.throws(() => World.loadRun('{"v":1}'), /version/);
+  assert.throws(() => World.loadRun('{"v":2}'), /version/);
+  for (const cls in HEROES) { const r = World.newRun(9, cls); assert.equal(World.saveRun(World.loadRun(World.saveRun(r))), World.saveRun(r), cls); }
 });
 
 // --- a whole journey, played by a simple bot ----------------------------------------------------------
 // It shares every rule with the game (world.js, combat.js); only the choices are its own.
 const tally = process.argv.includes('--runs') ? {} : null;
-function journey(seed, log) {
-  const run = World.newRun(seed), h = run.hero, rng = new Rng(seed + 99);
-  const power = () => h.deck.filter((c) => !STARTER_DECK.includes(c.id)).length + h.deck.filter((c) => c.up).length * 1.5 + h.relics.length * 2.5;
+function journey(seed, log, cls = 'ember') {
+  const run = World.newRun(seed, cls), h = run.hero, rng = new Rng(seed + 99), START = HEROES[cls].deck;
+  const power = () => Math.max(0, h.deck.length - 10) + h.deck.filter((c) => c.up).length * 1.5 + (h.relics.length - 1) * 2.5;
   const ready = (tier, slack) => h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier];
   const fight = (o) => {
     const c = new Combat({ hero: h, foes: o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week });
@@ -326,17 +414,19 @@ function journey(seed, log) {
     else if (steps.length === best.steps.length && best.target) visit(best.target);
     if (h.gold >= 140 && h.deck.length < 18) { h.gold -= 70; h.deck.push(rollCards(run.rng, 1, { rareBoost: 10 })[0]); } // stand-in for shopping
   }
-  if (log) console.log(`  seed ${seed}: ${run.won ? 'WON ' : h.hp <= 0 ? 'died' : 'lost'} day ${run.day} fights ${run.stats.fights} sigils ${h.sigils.length} deck ${h.deck.length} relics ${h.relics.length} power ${power().toFixed(0)}`);
-  return { won: !!run.won, dead: h.hp <= 0, day: run.day, fights: run.stats.fights, sigils: h.sigils.length };
+  if (log) console.log(`  ${cls} seed ${seed}: ${run.won ? 'WON ' : h.hp <= 0 ? 'died' : 'lost'} day ${run.day} fights ${run.stats.fights} sigils ${h.sigils.length} deck ${h.deck.length} relics ${h.relics.length} power ${power().toFixed(0)}`);
+  return { cls, won: !!run.won, dead: h.hp <= 0, day: run.day, fights: run.stats.fights, sigils: h.sigils.length };
 }
 
 console.log('journeys');
 const nRuns = process.argv.includes('--runs') ? +process.argv[process.argv.indexOf('--runs') + 1] : 24;
 ok(`${nRuns} simulated journeys finish, and the game can be both won and lost`, () => {
   const res = [];
-  for (let s = 1; s <= nRuns; s++) res.push(journey(s * 101, process.argv.includes('--runs')));
+  const classes = Object.keys(HEROES);
+  for (let s = 1; s <= nRuns; s++) res.push(journey(s * 101, process.argv.includes('--runs'), classes[s % classes.length]));
   const won = res.filter((r) => r.won), avg = (a, f) => (a.length ? (a.reduce((t, r) => t + f(r), 0) / a.length).toFixed(1) : '-');
   if (tally) for (const t in tally) console.log(`      tier ${t}: ${tally[t].n} fights, ${(tally[t].lost / Math.max(1, tally[t].n - tally[t].died)).toFixed(1)} hp lost per win, ${tally[t].died} deaths, mean week ${(tally[t].week / tally[t].n).toFixed(1)}`);
+  console.log('      ' + classes.map((c) => `${c} ${won.filter((r) => r.cls === c).length}/${res.filter((r) => r.cls === c).length}`).join(', '));
   console.log(`      won ${won.length}/${res.length}, died ${res.filter((r) => r.dead).length}; winners took ${avg(won, (r) => r.day)} days and ${avg(won, (r) => r.fights)} fights; average sigils ${avg(res, (r) => r.sigils)}`);
   assert.ok(res.every((r) => r.won || r.dead || r.day >= 150), 'every journey ends');
   assert.ok(won.length >= 1, 'a plain bot can win at least once');

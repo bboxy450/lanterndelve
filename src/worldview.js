@@ -40,7 +40,7 @@ export class WorldView {
     this.objs = new Map();
     for (const o of run.world.objects) if (!o.gone) this.addObject(o);
 
-    this.hero = model('rider');
+    this.hero = model('rider', run.hero.cls);
     this.hero.scale.setScalar(0.8);
     scene.add(this.hero);
     this.heroLamp = { pos: new THREE.Vector3(), color: 0xffb060, power: 9, hero: true, seed: 1 };

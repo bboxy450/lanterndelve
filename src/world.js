@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { GROUPS, STARTER_DECK, rollCards } from './data.js';
+import { GROUPS, HEROES, rollCards } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 40, H = 30;
@@ -187,11 +187,11 @@ export function footprint(o) {
 
 // --- a run: the hero on a world --------------------------------------------------------------
 
-export function newRun(seed) {
-  const world = genWorld(seed);
+export function newRun(seed, cls = 'ember') {
+  const world = genWorld(seed), who = HEROES[cls];
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { x: world.start.x, y: world.start.y, hp: 76, maxHp: 76, gold: 60, mp: 0, sigils: [], relics: [], removals: 0, deck: STARTER_DECK.map((id) => ({ id, up: false })) },
+    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, deck: who.deck.map((id) => ({ id, up: false })) },
     seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, shop: null,
   };
   run.hero.mp = moveMax(run);
@@ -294,14 +294,15 @@ export const goldGain = (run, n) => Math.round(n * (run.hero.relics.includes('id
 
 // What things are worth. The game (main.js) and the simulated runs (test/sim.mjs) both ask here.
 export const fightGold = (run, tier) => goldGain(run, tier >= 4 ? 70 : run.rng.range(9, 15) * tier);
-export const fightCards = (run, tier) => rollCards(run.rng, 3, { rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04 });
+export const lean = (run) => HEROES[run.hero.cls].els;
+export const fightCards = (run, tier) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04 });
 export const pileGold = (run, o) => goldGain(run, 18 + o.tier * 14 + run.rng.int(12));
 export const chestGold = (run, o) => goldGain(run, (35 + o.tier * 25 + run.rng.int(20)) * (o.rich ? 1.6 : 1));
 export const campHeal = (run) => Math.min(run.hero.maxHp - run.hero.hp, Math.ceil(run.hero.maxHp * 0.4));
 export const GLOOM_WEEK = 6; // week index (the seventh week) from which each dawn costs health
 export const mineIncome = (o) => 8 + 6 * o.tier; // deeper mines are better guarded and pay more
 export const removalPrice = (run, base) => base + 25 * run.hero.removals;
-export const chestCards = (run, o) => rollCards(run.rng, 3, { rareBoost: 12 * o.tier, rare: o.rich ? 1 : 0 });
+export const chestCards = (run, o) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: 12 * o.tier, rare: o.rich ? 1 : 0 });
 // Winning lets you catch your breath; breaking a sigil restores half your health.
 export function afterWin(run, o) {
   const h = run.hero, before = h.hp;
@@ -312,13 +313,13 @@ export const guardTier = (o) => (o.kind === 'lair' ? 4 : o.kind === 'citadel' ? 
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 2, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, shop: run.shop,
+  return JSON.stringify({ v: 3, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, shop: run.shop,
     seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, gone, group, used, owned, shop }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, shop: shop ?? null })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
-  if (d.v !== 2) throw new Error('unknown save version');
-  const run = newRun(d.seed);
+  if (d.v !== 3) throw new Error('unknown save version');
+  const run = newRun(d.seed, d.hero.cls);
   run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;
   for (const s of d.objects) {

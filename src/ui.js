@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, CARDS } from './data.js';
+import { cardView, cardText, RELICS, CARDS, ELEMENTS, REACTIONS, HEROES } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model } from './models.js';
 
@@ -41,6 +41,10 @@ const BITS = {
   star: '...##......##...########.######...####...######..##..##.##....##',
   eye: '..........####...######.##.##.####.##.##.######...####..........',
   x: '##....##.##..##...####.....##.....####...##..##.##....##........',
+  drop: '...#.......##.....###....#####...######..######..######...####..',
+  oil: '..####.....##......##.....####...######..######..######...####..',
+  flake: '...##...#..##..#.#.##.#.################.#.##.#.#..##..#...##...',
+  book: '.######.##....####.##.####....####.##.####....##########.######.',
 };
 export function icon(name, color = '#fff', px = 2) {
   const bits = BITS[name] || BITS.gem;
@@ -64,6 +68,7 @@ export function cardEl(inst, calc) {
   e.innerHTML = `<div class="cost"><span>${v.cost < 0 ? '' : v.cost}</span></div><div class="name">${v.name}</div>
 <div class="art"><img src="${art(v.art, v.type)}" alt="" draggable="false"></div><div class="type">${v.rarity === 'starter' || v.rarity === 'status' ? '' : v.rarity + ' '}${v.type}</div><div class="text"><span>${cardText(v, calc)}</span></div>`;
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
+  if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
   e.dataset.id = inst.id;
   return e;
 }
@@ -158,6 +163,40 @@ export function pickRelic({ title, text, relics, skip = null }) {
       p.appendChild(row);
     },
     buttons: skip ? [{ label: skip, cls: 'stone', value: null }] : [],
+  });
+}
+
+// The reaction table, readable at any time.
+export function showCodex() {
+  const gem = (el) => (el ? `<span class="elgem" style="--el:${ELEMENTS[el].color}">${icon(ELEMENTS[el].icon, '#14121c', 2)}</span>` : '');
+  return modal({
+    title: 'Elements',
+    text: 'Cards of an element leave its mark: Fire leaves Burn, Water leaves Wet, Oil leaves Oil, Frost leaves Chill. Storm leaves nothing and sets things off. When an element touches a mark, they react.',
+    build(p) {
+      const t = el('div', 'codex');
+      for (const [a, b, name, text] of REACTIONS) t.insertAdjacentHTML('beforeend', `<div class="pair">${gem(a)}${gem(b)}</div><b>${name}</b><span>${text}</span>`);
+      p.appendChild(t);
+    },
+    buttons: [{ label: 'Close', cls: 'stone' }],
+  });
+}
+
+// Choose who rides out. Resolves with the hero's key.
+export function pickHero() {
+  return modal({
+    title: 'Who carries the lantern?',
+    build(p, close) {
+      const row = el('div', 'row heroes');
+      for (const [cls, h] of Object.entries(HEROES)) {
+        const r = RELICS[h.relic], w = el('div', 'panel heropick');
+        w.innerHTML = `<img src="${renderIcon(model('hero', cls), 120, 150, { bg: 0x1a1626, zoom: 1.15 })}" alt=""><h3>${h.name}</h3>
+<div class="els">${h.els.map((e) => `<span class="elgem" style="--el:${ELEMENTS[e].color}">${icon(ELEMENTS[e].icon, '#14121c', 2)}</span><i style="color:${ELEMENTS[e].color}">${ELEMENTS[e].name}</i>`).join(' ')}</div>
+<p>${h.blurb}</p><div class="sig">${icon('heart', '#ff5a4a', 2)} <b>${h.hp}</b> health</div><div class="sig"><b>${r.name}.</b> ${r.text}</div>`;
+        w.onclick = () => close(cls); row.appendChild(w);
+      }
+      p.appendChild(row);
+    },
+    buttons: [{ label: 'Back', cls: 'stone', value: null }],
   });
 }
 

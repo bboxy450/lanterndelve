@@ -12,6 +12,8 @@ Gloom King.
 
 ![The adventure map](media/map.png)
 
+![Three heroes](media/heroes.png)
+
 ## What is in it
 
 - **An adventure map.** A 40 by 30 tile vale, different for every seed. You have movement for each
@@ -25,8 +27,15 @@ Gloom King.
   wandering merchants, and your Keep for rest, trade and the weekly muster. The best ones are guarded,
   and what is guarded is worth more.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened, Exposed, and Burn, which eats through Block. 38 cards, each with an
-  upgrade, and 14 relics.
+  Block, Might, Weakened and Exposed. 50 cards, each with an upgrade, and 17 relics.
+- **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
+  touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
+  lightning: Conduct. Chill what is Wet: Frozen, and then Shatter it. Fire on water makes Steam,
+  water on fire Scalds. Foes are weak to some elements and shrug off others, and the elements you
+  wield wash over you too. The book in the top bar lists every reaction.
+- **Three heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm) and the
+  Rimeguard (Frost and Water). Each has a deck of their own, finds cards of their elements more
+  often, and carries a signature relic that changes those cards.
 - **14 kinds of foe**, three sigil wardens and the Gloom King.
 - **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
   colour levels with an ordered dither. Every model is a handful of coloured boxes written in code,
@@ -70,7 +79,7 @@ node test/e2e.mjs https://bboxy450.github.io/lanternmarch/   # the same browser 
 ```
 
 `test/sim.mjs` needs only Node 22 or newer. It checks the content tables, the card rules one by one,
-the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
+every element reaction, the three heroes' relics, the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
 checks can fail), 300 generated maps, movement, days, healing and the late-game drain, saving, and
 whole journeys played by a simple bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
 `/Applications`.
@@ -82,7 +91,7 @@ Everything is plain JavaScript modules and one stylesheet. Read it, change it, r
 | Path | Contents |
 | --- | --- |
 | `index.html`, `style.css` | The page and all its styling |
-| `src/data.js` | Every card, foe, foe group and relic, as data |
+| `src/data.js` | Every card, foe, foe group, relic, element, reaction and hero, as data |
 | `src/combat.js` | The battle rules. No DOM: state in, events out |
 | `src/world.js` | The adventure map: generation, movement, days, rewards, saving. No DOM |
 | `src/gfx.js` | The renderer and the pixel-art post-processing |
@@ -97,14 +106,16 @@ Everything is plain JavaScript modules and one stylesheet. Read it, change it, r
 | `vendor/` | three.js r170 and two pixel fonts, with their licenses |
 
 To add a card, add a line to `CARDS` in `src/data.js`. If it needs a new effect, add the op to
-`playCard` in `src/combat.js` and its sentence to `cardText`. To add a foe, add a line to `FOES`, a
+`playCard` in `src/combat.js` and its sentence to `cardText`. Reactions live in one function,
+`Combat.touch()`; a hero is one entry in `HEROES` plus a relic with `mods`. To add a foe, add a line to `FOES`, a
 model in `src/models.js`, and put it in a group in `GROUPS`.
 
 ## Limits
 
 - Tested in desktop Chrome. Touch input uses the same pointer events but has not been tried on a
   phone, and small screens are only roughly laid out.
-- Balance was tuned against a simple bot (it wins about 6 journeys in 10) and from reading how the
+- Balance was tuned against a simple bot (it wins about a third of its journeys, and plays the
+  elements badly) and from reading how the
   genre's best games pace damage, healing and rewards. No person has finished a full journey yet.
 - No formal (TLA+) model of the battle state machine yet; the invariants are checked by random play
   in `test/sim.mjs`.
