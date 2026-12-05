@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, RELICS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
+import { CARDS, FOES, GROUPS, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -393,6 +393,28 @@ ok('winning restores a little, a broken sigil restores half, removal gets dearer
   assert.deepEqual(h.relics, ['lantern'], 'the Ember Warden rides out with her lantern');
   assert.equal(World.removalPrice(run, 75), 75); h.removals = 2; assert.equal(World.removalPrice(run, 75), 125);
 });
+ok('relics are worn by slot: a full slot packs the newcomer, the hero screen swaps, the signature stays', () => {
+  for (const r of Object.values(RELICS)) assert.ok(SLOTS[r.slot], `${r.id} has a slot`);
+  const run = World.newRun(3), h = run.hero, hp = h.maxHp;
+  assert.equal(World.gainRelic(run, 'whetstone'), true); assert.equal(World.gainRelic(run, 'flint'), false, 'one weapon at a time');
+  assert.deepEqual([h.relics, h.pack], [['lantern', 'whetstone'], ['flint']]);
+  assert.ok(!rollRelics(new Rng(1), 30, World.ownedRelics(h)).some((id) => id === 'flint' || id === 'whetstone'), 'a packed relic is still owned');
+  const before = h.relics;
+  World.swapRelic(run, 'flint'); assert.deepEqual([h.relics, h.pack], [['lantern', 'flint'], ['whetstone']]);
+  assert.deepEqual(before, ['lantern', 'whetstone'], 'a battle under way keeps the list it began with');
+  World.swapRelic(run, 'lantern'); assert.ok(h.relics.includes('lantern'), 'the signature relic never comes off');
+  World.swapRelic(run, 'flint'); assert.deepEqual([h.relics, h.pack], [['lantern'], ['whetstone', 'flint']]);
+  // charms: two fit, the third waits; Heartstone gives its health only while worn and cannot be milked
+  World.gainRelic(run, 'heartstone'); assert.deepEqual([h.maxHp, h.hp], [hp + 12, hp + 12]);
+  World.gainRelic(run, 'idol'); assert.equal(World.gainRelic(run, 'charm'), false);
+  World.swapRelic(run, 'charm'); assert.ok(h.pack.includes('heartstone') && h.relics.includes('charm'), 'the oldest charm makes room');
+  assert.deepEqual([h.maxHp, h.hp], [hp, hp]);
+  h.hp = 10; World.swapRelic(run, 'heartstone'); assert.deepEqual([h.maxHp, h.hp], [hp + 12, 10], 'wearing it again does not heal');
+  assert.equal(World.goldGain(run, 100), 100, 'the Idol was pushed out, so it no longer pays');
+  const m = World.moveMax(run); World.gainRelic(run, 'boots'); assert.equal(World.moveMax(run), m + 5); World.swapRelic(run, 'boots'); assert.equal(World.moveMax(run), m);
+  for (const [slot, [, n]] of Object.entries(SLOTS)) assert.ok(h.relics.filter((id) => RELICS[id].slot === slot).length <= n, `${slot} holds at most ${n}`);
+  const back = World.loadRun(World.saveRun(run)); assert.deepEqual([back.hero.relics, back.hero.pack], [h.relics, h.pack]);
+});
 ok('a saved journey loads back identical, and A -> B -> A does not drift', () => {
   const run = World.newRun(42);
   const stack = run.world.objects.find((o) => o.kind === 'stack' && !o.gone);
@@ -486,18 +508,18 @@ function journey(seed, log, cls = 'ember') {
     o.group = null;
     if (o.kind === 'citadel') return true;
     h.gold += World.fightGold(run, tier);
-    if (o.kind === 'lair') gain(rollRelics(run.rng, 3, h.relics, { warden: true })[0]);
+    if (o.kind === 'lair') gain(rollRelics(run.rng, 3, World.ownedRelics(h), { warden: true })[0]);
     const cards = World.fightCards(run, tier).sort((a, b) => 'cur'.indexOf(CARDS[b.id].rarity[0]) - 'cur'.indexOf(CARDS[a.id].rarity[0]));
     if (h.deck.length < 14 || (h.deck.length < 20 && CARDS[cards[0].id].rarity !== 'common')) h.deck.push(cards[0]);
     return true;
   };
   const upgrade = () => { const c = h.deck.find((x) => !x.up && CARDS[x.id].up && !STARTER_DECK.includes(x.id)) || h.deck.find((x) => !x.up && CARDS[x.id].up); if (c) c.up = true; };
-  const gain = (id) => { if (!id) return; h.relics.push(id); if (id === 'heartstone') { h.maxHp += 12; h.hp += 12; } };
+  const gain = (id) => { if (id) World.gainRelic(run, id); };
   const visit = (o) => { // mirrors main.js interact(), without the dialogs
     if (o.group && !fight(o)) return;
     const k = o.kind;
     if (k === 'stack') World.removeObject(run, o);
-    else if (k === 'rival') { gain(o.relics.find((id) => !h.relics.includes(id))); World.removeObject(run, o); }
+    else if (k === 'rival') { gain(o.relics.find((id) => !World.ownedRelics(h).includes(id))); World.removeObject(run, o); }
     else if (k === 'house') { const e = World.eventFor(run, EVENTS), opt = e.options.find(([, fx, need]) => (!need || h.gold >= need.gold) && !fx.some(([op]) => op.endsWith('Pick'))); if (opt) World.applyFx(run, opt[1]); o.used = true; }
     else if (k === 'lair') { h.sigils.push(o.key); World.removeObject(run, o); }
     else if (k === 'citadel') run.won = true;
@@ -506,7 +528,7 @@ function journey(seed, log, cls = 'ember') {
     else if (k === 'forge') { upgrade(); o.used = true; }
     else if (k === 'purge') { const i = h.deck.findIndex((x) => x.id === 'slash' && !x.up); if (i >= 0) h.deck.splice(i, 1); o.used = true; }
     else if (k === 'mine') { o.owned = true; o.seized = false; }
-    else if (k === 'altar') { gain(rollRelics(run.rng, 2, h.relics)[0]); o.used = true; }
+    else if (k === 'altar') { gain(rollRelics(run.rng, 2, World.ownedRelics(h))[0]); o.used = true; }
     else if (k === 'tower') { World.reveal(run, o.x, o.y, 10); o.used = true; }
     else if (k === 'keep') { if (run.keepRested !== run.week && h.hp < h.maxHp * 0.7) { h.hp = h.maxHp; run.keepRested = run.week; } if (run.mustered !== run.week) { upgrade(); run.mustered = run.week; } }
   };

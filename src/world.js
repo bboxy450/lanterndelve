@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { GROUPS, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
+import { SLOTS, RELICS, GROUPS, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 40, H = 30;
@@ -195,7 +195,7 @@ export function newRun(seed, cls = 'ember') {
   const world = genWorld(seed), who = HEROES[cls];
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], removals: 0, level: 1, xp: 0, pending: 0, gains: [], stats: { atk: 0, def: 0, lore: 0 }, skills: { vigor: 0, logistics: 0, scouting: 0, estates: 0, mending: 0 }, deck: who.deck.map((id) => ({ id, up: false })) },
+    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], pack: [], removals: 0, level: 1, xp: 0, pending: 0, gains: [], stats: { atk: 0, def: 0, lore: 0 }, skills: { vigor: 0, logistics: 0, scouting: 0, estates: 0, mending: 0 }, deck: who.deck.map((id) => ({ id, up: false })) },
     seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, studied: -1, built: [], seenEvents: [], shop: null,
   };
   run.hero.mp = moveMax(run);
@@ -203,6 +203,38 @@ export function newRun(seed, cls = 'ember') {
   return run;
 }
 
+// Relics. `hero.relics` are worn and work; `hero.pack` holds the ones there was no free slot for.
+// Both arrays are replaced, never changed in place: a battle keeps the list it started with.
+export const ownedRelics = (h) => [...h.relics, ...h.pack];
+const wornIn = (h, slot) => h.relics.filter((id) => RELICS[id].slot === slot);
+function don(run, id) {
+  const h = run.hero;
+  h.pack = h.pack.filter((x) => x !== id); h.relics = [...h.relics, id];
+  if (id === 'heartstone') h.maxHp += 12;
+  if (id === 'spyglass') reveal(run);
+}
+function doff(run, id) {
+  const h = run.hero;
+  h.relics = h.relics.filter((x) => x !== id); h.pack = [...h.pack, id];
+  if (id === 'heartstone') { h.maxHp -= 12; h.hp = Math.min(h.hp, h.maxHp); }
+}
+// A found relic is worn if its slot has room, else packed. Returns true when it was worn.
+export function gainRelic(run, id) {
+  const h = run.hero, slot = RELICS[id].slot, room = wornIn(h, slot).length < SLOTS[slot][1];
+  if (room) { don(run, id); if (id === 'heartstone') h.hp += 12; if (id === 'boots') h.mp += 5; }
+  else h.pack = [...h.pack, id];
+  return room;
+}
+// The hero screen's one move: a worn relic goes to the pack, a packed one is worn (pushing out the
+// oldest in a full slot). The signature relic never comes off.
+export function swapRelic(run, id) {
+  const h = run.hero, slot = RELICS[id].slot;
+  if (h.relics.includes(id)) { if (slot !== 'sig') doff(run, id); return; }
+  if (!h.pack.includes(id)) return;
+  const worn = wornIn(h, slot);
+  if (worn.length >= SLOTS[slot][1]) doff(run, worn[0]);
+  don(run, id);
+}
 export const moveMax = (run) => 18 + (run.hero.relics.includes('boots') ? 5 : 0) + 2 * run.hero.skills.logistics + (run.built.includes('stables') ? 4 : 0);
 export const sightOf = (run) => 6 + (run.hero.relics.includes('spyglass') ? 3 : 0) + run.hero.skills.scouting;
 
@@ -329,7 +361,7 @@ export function applyFx(run, fx) {
     else if (op === 'addCard') { h.deck.push({ id: a, up: false }); said.push(`${CARDS[a].name} joins your deck`); }
     else if (op === 'addRarity') { const c = rollCards(run.rng, 1, { lean: lean(run), only: a })[0]; h.deck.push(c); said.push(`${CARDS[c.id].name} joins your deck`); }
     else if (op === 'upRandom') { const list = run.rng.shuffle(h.deck.filter((c) => !c.up && CARDS[c.id].up)).slice(0, a); for (const c of list) c.up = true; said.push(list.length ? `${list.map((c) => CARDS[c.id].name).join(' and ')} upgraded` : 'nothing left to upgrade'); }
-    else if (op === 'relic') { const id = rollRelics(run.rng, 1, h.relics)[0]; if (id) { h.relics.push(id); if (id === 'heartstone') { h.maxHp += 12; h.hp += 12; } said.push('relic:' + id); } }
+    else if (op === 'relic') { const id = rollRelics(run.rng, 1, ownedRelics(h))[0]; if (id) { gainRelic(run, id); said.push('relic:' + id); } }
     else if (op === 'gamble') { h.gold -= a; if (run.rng.chance(0.5)) { h.gold += b; said.push(`you win ${b} gold`); } else said.push(`you lose ${a} gold`); }
     else if (op === 'gambleHp') { if (run.rng.chance(0.5)) { h.maxHp += b; h.hp += b; said.push(`+${b} max HP`); } else { h.hp = Math.max(1, h.hp - a); said.push(`-${a} HP`); } }
     else if (op === 'rivalLevel') { for (const o of run.world.objects) if (o.kind === 'rival' && !o.gone) o.level += a; said.push('the heralds grow stronger'); }
@@ -425,12 +457,12 @@ export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 5, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
+  return JSON.stringify({ v: 6, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
     seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, kind, x, y, gone, group, used, owned, seized, shop, level, relics, loot }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, seized: !!seized, shop: shop ?? null, ...(kind === 'rival' ? { x, y, level, relics, loot } : {}) })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
-  if (d.v !== 5) throw new Error('unknown save version');
+  if (d.v !== 6) throw new Error('unknown save version');
   const run = newRun(d.seed, d.hero.cls);
   run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.studied = d.studied; run.built = d.built; run.seenEvents = d.seenEvents; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;

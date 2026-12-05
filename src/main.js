@@ -7,8 +7,8 @@
 import { initGfx, gfx } from './gfx.js';
 import { WorldView } from './worldview.js';
 import { Battle } from './battle.js';
-import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, KINDS, T, W, H, idx } from './world.js';
-import { CARDS, RELICS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
+import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, ownedRelics, swapRelic, gainRelic as takeRelic, KINDS, T, W, H, idx } from './world.js';
+import { CARDS, RELICS, SLOTS, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
 import { $, el, icon, toast, modal, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
@@ -96,7 +96,7 @@ async function spoils(tier, { relic = false } = {}) {
   const r = G.run, h = r.hero;
   const gold = fightGold(r, tier);
   h.gold += gold; r.stats.gold += gold; sfx.coin(); hud();
-  if (relic) await gainRelic(await pickRelic({ title: 'Spoils of the Warden', text: 'The sigil breaks and its light mends half your wounds. Choose a relic.', relics: rollRelics(r.rng, 3, h.relics, { warden: true }) }));
+  if (relic) await gainRelic(await pickRelic({ title: 'Spoils of the Warden', text: 'The sigil breaks and its light mends half your wounds. Choose a relic.', relics: rollRelics(r.rng, 3, ownedRelics(h), { warden: true }) }));
   const cards = fightCards(r, tier);
   const i = await pickCard({ title: 'Victory', text: `You found ${icon('coin', '#f2c14a', 2)} <b>${gold}</b> gold. Add a card to your deck?`, cards });
   if (i >= 0) { h.deck.push(cards[i]); toast(`${cardView(cards[i]).name} joins your deck.`); }
@@ -105,12 +105,9 @@ async function spoils(tier, { relic = false } = {}) {
 
 async function gainRelic(id) {
   if (!id) return;
-  const h = G.run.hero;
-  h.relics.push(id);
-  if (id === 'heartstone') { h.maxHp += 12; h.hp += 12; }
-  if (id === 'boots') h.mp += 5;
-  if (id === 'spyglass') { reveal(G.run); G.view.syncVisibility(); }
-  toast(`Relic: ${RELICS[id].name}`); sfx.buff(); hud();
+  const worn = takeRelic(G.run, id);
+  G.view.syncVisibility();
+  toast(worn ? `Relic: ${RELICS[id].name}` : `${RELICS[id].name} goes in your pack: the ${SLOTS[RELICS[id].slot][0].toLowerCase()} slot is full.`); sfx.buff(); hud();
 }
 
 function gameOver(won) {
@@ -141,7 +138,9 @@ function heroSheet() {
   const r = G.run, h = r.hero, by = {};
   for (const c of h.deck) { const e = CARDS[c.id].el || 'none'; by[e] = (by[e] || 0) + 1; }
   const mines = r.world.objects.filter((o) => o.kind === 'mine' && o.owned);
-  return heroScreen(r, `<span>Movement</span><b>${moveMax(r)} a day</b><span>Income</span><b>${mines.reduce((t, o) => t + mineIncome(o), 0) + 6 * h.skills.estates} gold a day</b><span>Deck</span><b>${h.deck.length} cards</b><span>Keep</span><b>${r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare walls'}</b><span>Sigils</span><b>${h.sigils.length} of 3</b><span>Day</span><b>${r.day}, week ${r.week + 1}</b>`);
+  const facts = () => `<span>Movement</span><b>${moveMax(r)} a day</b><span>Income</span><b>${mines.reduce((t, o) => t + mineIncome(o), 0) + 6 * h.skills.estates} gold a day</b><span>Deck</span><b>${h.deck.length} cards</b><span>Keep</span><b>${r.built.length ? r.built.map((b) => BUILDINGS[b].name).join(', ') : 'bare walls'}</b><span>Sigils</span><b>${h.sigils.length} of 3</b><span>Day</span><b>${r.day}, week ${r.week + 1}</b>`;
+  // relics change hands only on the road, never in the middle of a fight
+  return heroScreen(r, facts, G.mode === 'map' && !G.lock ? (id) => { swapRelic(r, id); G.view.syncVisibility(); sfx.click(); hud(); save(); } : null);
 }
 
 // A house: a short scene and a choice. Every option costs or risks something.
@@ -156,7 +155,7 @@ async function house(o) {
     else if (op === 'removePick') { const i = await pickCard({ title: e.title, text: 'Which card?', cards: h.deck, skip: null, grid: true }); said.push(`${cardView(h.deck.splice(i, 1)[0]).name} is gone`); }
     else if (op === 'dupPick') { const i = await pickCard({ title: e.title, text: 'Which card is copied?', cards: h.deck, skip: null, grid: true }); h.deck.push({ ...h.deck[i] }); said.push(`a second ${cardView(h.deck[i]).name}`); }
     else if (op === 'transformPick') { const i = await pickCard({ title: e.title, text: 'Which card do you hand over?', cards: h.deck, skip: null, grid: true }); const was = cardView(h.deck[i]).name; h.deck[i] = transformOf(r, h.deck[i]); said.push(`${was} becomes ${cardView(h.deck[i]).name}`); }
-    else for (const line of applyFx(r, [one])) { if (line.startsWith('relic:')) { toast(`Relic: ${RELICS[line.slice(6)].name}`); sfx.buff(); } else said.push(line); }
+    else for (const line of applyFx(r, [one])) { if (line.startsWith('relic:')) { G.view.syncVisibility(); toast(`Relic: ${RELICS[line.slice(6)].name}${r.hero.pack.includes(line.slice(6)) ? ' (in your pack)' : ''}`); sfx.buff(); } else said.push(line); }
   }
   if (said.length) toast(said.join(' · '));
   sfx.coin(); o.used = true; hud();
@@ -187,7 +186,7 @@ async function interact(o) {
   if (o.used) { toast('Nothing more to find here.'); return done(); }
 
   if (k === 'rival') {
-    const name = HERALDS[o.cls].name, loot = o.relics.filter((id) => !h.relics.includes(id));
+    const name = HERALDS[o.cls].name, loot = o.relics.filter((id) => !ownedRelics(h).includes(id));
     if (!(await clearGuard(o, name))) return;
     if (loot.length) await gainRelic(await pickRelic({ title: `Spoils of the ${name}`, text: 'It carried what it plundered. Take one.', relics: loot }));
     toast(`The ${name} is unhorsed for good.`);
@@ -236,7 +235,7 @@ async function interact(o) {
   } else if (k === 'mine') {
     if (!o.owned) { o.owned = true; o.seized = false; sfx.coin(); toast(`Mine claimed: +${mineIncome(o)} gold each day.`); refresh(); } else toast('Your miners are hard at work.');
   } else if (k === 'altar') {
-    await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, h.relics) }));
+    await gainRelic(await pickRelic({ title: 'Relic Altar', text: 'Two relics rest on the stone. One may leave with you.', relics: rollRelics(r.rng, 2, ownedRelics(h)) }));
     o.used = true; refresh();
   } else if (k === 'tower') {
     reveal(r, o.x, o.y, 9); o.used = true; v.syncVisibility(); sfx.buff(); toast('You see for miles.'); refresh();
@@ -311,7 +310,7 @@ function makeShop(mult, relics = 2) {
   const r = G.run;
   return {
     cards: rollCards(r.rng, 5, { rareBoost: 10, lean: lean(r) }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2)) })),
-    relics: rollRelics(r.rng, relics, r.hero.relics).map((id) => ({ id, price: Math.round(180 * mult) })),
+    relics: rollRelics(r.rng, relics, ownedRelics(r.hero)).map((id) => ({ id, price: Math.round(180 * mult) })),
     removal: Math.round(75 * mult),
   };
 }
@@ -328,7 +327,7 @@ async function shop(s, title, text) {
         p.appendChild(row);
         const row2 = el('div', 'row');
         s.relics.forEach((it, i) => {
-          if (it.sold || h.relics.includes(it.id)) return;
+          if (it.sold || ownedRelics(h).includes(it.id)) return;
           const rl = RELICS[it.id], w = el('div', 'panel relicpick', `<img src="${art(rl.art)}" alt=""><h4>${rl.name}</h4><div>${rl.text}</div>${price(it.price)}`);
           w.onclick = () => close(['relic', i]); row2.appendChild(w);
         });
@@ -495,6 +494,7 @@ function frame(now) {
 
 G.interact = (o) => interact(o); // test hook: visit a map object directly
 // Test hook (tools/e2e.mjs): play the current battle with the first playable card until it ends.
+G.takeRelic = gainRelic; // for the browser test
 G.autoBattle = async () => {
   const tick = () => new Promise((r) => setTimeout(r, 30));
   while (G.battle && !G.battle.combat.over) {

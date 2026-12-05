@@ -324,29 +324,31 @@ export const GROUPS = {
 };
 
 // Relics: passive trinkets. `hook` is read by combat.js and world code.
-const R = (id, name, text, art, extra = {}) => ({ id, name, text, art, ...extra });
+// What a hero wears: slot -> [name, how many it holds, icon]. Worn relics work; the rest wait in the pack.
+export const SLOTS = { sig: ['Signature', 1, 'star'], head: ['Head', 1, 'helm'], weapon: ['Weapon', 1, 'sword'], offhand: ['Off hand', 1, 'shield'], charm: ['Charm', 2, 'gem'], belt: ['Belt', 3, 'pouch'], feet: ['Feet', 1, 'boot'] };
+const R = (slot, id, name, text, art, extra = {}) => ({ id, slot, name, text, art, ...extra });
 export const RELICS = Object.fromEntries([
-  R('whetstone', "Warden's Whetstone", 'Start each battle with 1 Might.', 'sword'),
-  R('tinshield', 'Tin Shield', 'Start each battle with 9 Block.', 'shield'),
-  R('sunshard', 'Sun Shard', 'Gain 1 extra Energy on your first turn.', 'star'),
-  R('emberbag', 'Bag of Embers', 'Start each battle by applying 3 Burn to every foe.', 'fire'),
-  R('kit', "Healer's Kit", 'Heal 5 more HP after every battle.', 'heart'),
-  R('spyglass', 'Spyglass', 'See 3 tiles farther on the map.', 'eye'),
-  R('boots', 'Swift Boots', 'Move 5 farther each day.', 'feather'),
-  R('idol', 'Golden Idol', 'Find 30% more gold.', 'coin'),
-  R('charm', 'Thorn Charm', 'Start each battle with 3 Thorns.', 'thorn'),
-  R('map', "Scout's Map", 'Draw 2 extra cards on your first turn.', 'eye'),
-  R('heartstone', 'Heartstone', 'Raise your max HP by 12.', 'heart'),
-  R('crown', 'Crown Shard', 'Gain 1 extra Energy every turn. Foes start with 1 Might.', 'crown', { warden: true }),
-  R('censer', 'Censer', 'Whenever you Exhaust a card, gain 3 Block.', 'candle'),
-  R('anvil', 'Pocket Anvil', 'Cards you find after battle are sometimes upgraded.', 'hammer'),
-  R('flint', 'Flint and Steel', 'Explosions deal 50% more damage.', 'burst'),
-  R('rod', 'Copper Rod', 'Conducted lightning arcs to the others at full strength.', 'bolt'),
-  R('pick', 'Ice Pick', 'Shattering a Frozen foe deals triple damage instead of double.', 'flake'),
+  R('weapon', 'whetstone', "Warden's Whetstone", 'Start each battle with 1 Might.', 'sword'),
+  R('offhand', 'tinshield', 'Tin Shield', 'Start each battle with 9 Block.', 'shield'),
+  R('charm', 'sunshard', 'Sun Shard', 'Gain 1 extra Energy on your first turn.', 'star'),
+  R('belt', 'emberbag', 'Bag of Embers', 'Start each battle by applying 3 Burn to every foe.', 'fire'),
+  R('belt', 'kit', "Healer's Kit", 'Heal 5 more HP after every battle.', 'heart'),
+  R('belt', 'spyglass', 'Spyglass', 'See 3 tiles farther on the map.', 'eye'),
+  R('feet', 'boots', 'Swift Boots', 'Move 5 farther each day.', 'feather'),
+  R('charm', 'idol', 'Golden Idol', 'Find 30% more gold.', 'coin'),
+  R('charm', 'charm', 'Thorn Charm', 'Start each battle with 3 Thorns.', 'thorn'),
+  R('belt', 'map', "Scout's Map", 'Draw 2 extra cards on your first turn.', 'eye'),
+  R('charm', 'heartstone', 'Heartstone', 'Raise your max HP by 12.', 'heart'),
+  R('head', 'crown', 'Crown Shard', 'Gain 1 extra Energy every turn. Foes start with 1 Might.', 'crown', { warden: true }),
+  R('offhand', 'censer', 'Censer', 'Whenever you Exhaust a card, gain 3 Block.', 'candle'),
+  R('belt', 'anvil', 'Pocket Anvil', 'Cards you find after battle are sometimes upgraded.', 'hammer'),
+  R('weapon', 'flint', 'Flint and Steel', 'Explosions deal 50% more damage.', 'burst'),
+  R('weapon', 'rod', 'Copper Rod', 'Conducted lightning arcs to the others at full strength.', 'bolt'),
+  R('weapon', 'pick', 'Ice Pick', 'Shattering a Frozen foe deals triple damage instead of double.', 'flake'),
   // signature relics: one per hero, never found on the road. `mods` change cards by element or type.
-  R('lantern', "Wardens' Lantern", 'Your Fire cards deal 2 more damage and apply 1 more Burn.', 'lantern', { hero: true, mods: [{ el: 'fire', dmg: 2, burn: 1 }] }),
-  R('stormglass', 'Storm Glass', 'Your Storm cards deal 3 more damage. Playing a Water card grants 2 Block.', 'bolt', { hero: true, mods: [{ el: 'storm', dmg: 3 }, { el: 'water', blockOnPlay: 2 }] }),
-  R('aegis', 'Rime Aegis', 'Your Skills grant 1 more Block. Your Frost cards apply 1 more Chill.', 'shield', { hero: true, mods: [{ type: 'skill', block: 1 }, { el: 'frost', chill: 1 }] }),
+  R('sig', 'lantern', "Wardens' Lantern", 'Your Fire cards deal 2 more damage and apply 1 more Burn.', 'lantern', { hero: true, mods: [{ el: 'fire', dmg: 2, burn: 1 }] }),
+  R('sig', 'stormglass', 'Storm Glass', 'Your Storm cards deal 3 more damage. Playing a Water card grants 2 Block.', 'bolt', { hero: true, mods: [{ el: 'storm', dmg: 3 }, { el: 'water', blockOnPlay: 2 }] }),
+  R('sig', 'aegis', 'Rime Aegis', 'Your Skills grant 1 more Block. Your Frost cards apply 1 more Chill.', 'shield', { hero: true, mods: [{ type: 'skill', block: 1 }, { el: 'frost', chill: 1 }] }),
 ].map((r) => [r.id, r]));
 
 export const RARITY_WEIGHT = { common: 60, uncommon: 32, rare: 8 };

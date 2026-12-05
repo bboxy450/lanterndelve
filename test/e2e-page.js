@@ -72,6 +72,18 @@
   check(h.deck.length === 11, 'the reward card joined the deck');
   check(G.run.stats.fights === 1 && h.hp > 0, 'the fight was counted');
 
+  // the hero screen: a second weapon goes to the pack, and a click swaps it in
+  G.takeRelic('whetstone'); G.takeRelic('flint');
+  check(h.pack.join() === 'flint', 'the second weapon went to the pack');
+  document.querySelector('#level').click();
+  await until(() => document.querySelector('#modal .doll'), 'the hero screen');
+  const doll = document.querySelector('#modal .doll');
+  check(doll.querySelectorAll('.slot').length === 10 && doll.querySelector('[data-slot=weapon] img') && doll.querySelector('[data-slot=sig].sig img'), 'ten slots around the portrait, weapon and signature filled');
+  document.querySelector('#modal .slots [data-relic=flint]').click();
+  check(h.relics.includes('flint') && h.pack.join() === 'whetstone', 'clicking the packed relic wore it and packed the other');
+  check(document.querySelector('#modal .slots [data-relic=whetstone]') && document.querySelectorAll('#relics .relic').length === h.relics.length, 'the screen and the top bar follow');
+  [...document.querySelectorAll('#modal .btn')].find((b) => b.textContent === 'Close').click();
+
   // the journey is saved
   const save = JSON.parse(localStorage.getItem('lanternmarch-save'));
   check(save && save.day === G.run.day && save.hero.deck.length === 11, 'autosave is current');

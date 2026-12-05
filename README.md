@@ -45,7 +45,9 @@ Gloom King.
 - **Levels and a hero screen.** Fights give experience. At each level a primary stat rises by itself
   (Attack, Defense or Lore, weighted by who you are) and you choose one of two skills to learn or
   deepen, from Basic to Expert: Vigor, Logistics, Scouting, Estates, Mending. The hero screen shows
-  your portrait, stats, skills and the relics you carry.
+  your portrait, stats and skills, with what you wear set around the portrait: one head, weapon,
+  off hand and feet slot, two charms, three on the belt, and your signature relic. Only worn relics
+  work. A relic that finds its slot full waits in the pack; click it to wear it in place of another.
 - **Rival heroes.** Two heralds of the Gloom ride the map as you do. They take loose treasure, plunder
   relic altars, seize your mines, grow a level every week, and from the second week they hunt you.
   In battle a herald draws its moves like cards and carries the relics it has gathered; beat one and

@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
+import { cardView, cardText, RELICS, SLOTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model } from './models.js';
 
@@ -46,6 +46,8 @@ const BITS = {
   flake: '...##...#..##..#.#.##.#.################.#.##.#.#..##..#...##...',
   stone: '..####...######.########################.######..##..##.........',
   wind: '.....##.......########.........#################.......##.....##',
+  helm: '..####...######.##################.##.####....####....##........',
+  pouch: '..#..#.....##.....####...######.################.######...####..',
   book: '.######.##....####.##.####....####.##.####....##########.######.',
 };
 export function icon(name, color = '#fff', px = 2) {
@@ -75,10 +77,10 @@ export function cardEl(inst, calc) {
   return e;
 }
 
-export function relicEl(id) {
+export function relicEl(id, note = '') {
   const r = RELICS[id], e = el('div', 'panel relic');
   e.innerHTML = `<img src="${art(r.art)}" alt="">`;
-  tipOn(e, () => `<h4>${r.name}</h4>${r.text}`);
+  tipOn(e, () => `<h4>${r.name}</h4>${r.text}${note}`);
   return e;
 }
 
@@ -187,22 +189,51 @@ const faces = new Map();
 export function portrait(cls) { if (!faces.has(cls)) faces.set(cls, renderIcon(model('hero', cls), 120, 150, { bg: 0x1a1626, zoom: 1.15 })); return faces.get(cls); }
 const statTile = (key, n) => `<div class="stat">${icon(BOONS[key][2], '#f2c14a', 5)}<b>${n}</b><small>${BOONS[key][0]}</small></div>`;
 
-// The hero screen: who you are, what you have learned and what you carry.
-export function heroScreen(run, extra) {
+// The hero screen: who you are, what you have learned, what you wear and what waits in the pack.
+// `facts()` is the journey table; `swap(id)` wears or packs a relic (null where that is not allowed).
+export function heroScreen(run, facts, swap) {
   const h = run.hero, who = HEROES[h.cls];
   return modal({
     title: who.name,
     build(p) {
       const s = el('div', 'heroscreen');
-      s.innerHTML = `<div class="face"><img src="${portrait(h.cls)}" alt=""><div class="lv">Level ${h.level}</div><div class="xpbar wide"><i style="width:${Math.min(100, h.xp / xpToNext(h.level) * 100)}%"></i></div><small>${h.xp} / ${xpToNext(h.level)} experience</small></div>
+      const hint = (t) => (swap ? `<div class="hint">${t}</div>` : '');
+      const draw = () => {
+        showTip(null);
+        s.innerHTML = `<div class="face"><div class="doll"><img src="${portrait(h.cls)}" alt=""></div><div class="lv">Level ${h.level}</div><div class="xpbar wide"><i style="width:${Math.min(100, h.xp / xpToNext(h.level) * 100)}%"></i></div><small>${h.xp} / ${xpToNext(h.level)} experience</small></div>
 <div class="body"><div class="stats4">${statTile('atk', h.stats.atk)}${statTile('def', h.stats.def)}${statTile('lore', h.stats.lore)}<div class="stat">${icon('heart', '#ff5a4a', 5)}<b>${h.hp}/${h.maxHp}</b><small>Health</small></div></div>
-<h4>Skills</h4><div class="skills"></div><h4>Relics</h4><div class="slots"></div><h4>Journey</h4><div class="facts">${extra}</div></div>`;
-      const sk = s.querySelector('.skills'), learned = Object.keys(SKILLS).filter((k) => h.skills[k] > 0);
-      for (const k of learned) { const d = el('div', 'panel skillchip', `${icon(SKILLS[k][2], '#9ad0ff', 3)}<span>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</span>`); tipOn(d, () => `<h4>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</h4>${SKILLS[k][1]}`); sk.appendChild(d); }
-      if (!learned.length) sk.innerHTML = '<span class="none">None yet. Each level teaches one.</span>';
-      const slots = s.querySelector('.slots');
-      for (let i = 0; i < Math.max(12, h.relics.length); i++) { const id = h.relics[i]; if (id) { const r = relicEl(id); r.classList.add('slot'); if (RELICS[id].hero) r.classList.add('sig'); slots.appendChild(r); } else slots.appendChild(el('div', 'panel relic slot empty')); }
-      s.querySelectorAll('.stat').forEach((t, i) => { const k = ['atk', 'def', 'lore'][i]; if (k) tipOn(t, () => `<h4>${BOONS[k][0]}</h4>${BOONS[k][1]}`); });
+<h4>Skills</h4><div class="skills"></div><h4>Pack</h4><div class="slots"></div><h4>Journey</h4><div class="facts">${facts()}</div></div>`;
+        const sk = s.querySelector('.skills'), learned = Object.keys(SKILLS).filter((k) => h.skills[k] > 0);
+        for (const k of learned) { const d = el('div', 'panel skillchip', `${icon(SKILLS[k][2], '#9ad0ff', 3)}<span>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</span>`); tipOn(d, () => `<h4>${RANKS[h.skills[k]]} ${SKILLS[k][0]}</h4>${SKILLS[k][1]}`); sk.appendChild(d); }
+        if (!learned.length) sk.innerHTML = '<span class="none">None yet. Each level teaches one.</span>';
+        // worn: every slot sits at its place around the portrait
+        const doll = s.querySelector('.doll');
+        for (const [slot, [name, n, ic]] of Object.entries(SLOTS)) {
+          const worn = h.relics.filter((id) => RELICS[id].slot === slot);
+          for (let i = 0; i < n; i++) {
+            const id = worn[i], sig = slot === 'sig';
+            const d = id ? relicEl(id, sig ? '<div class="hint">Your signature relic never comes off.</div>' : hint(`${name}. Click to put it in the pack.`)) : el('div', 'panel relic empty', icon(ic, '#5a5272', 3));
+            d.classList.add('slot'); d.dataset.slot = slot; d.style.gridArea = slot + i;
+            if (sig) d.classList.add('sig');
+            if (!id) tipOn(d, () => `<h4>${name}</h4>Nothing worn here.`);
+            else if (swap && !sig) { d.classList.add('can'); d.onclick = () => { swap(id); draw(); }; }
+            doll.appendChild(d);
+          }
+        }
+        // packed: owned, but doing nothing until worn
+        const pack = s.querySelector('.slots');
+        for (let i = 0; i < Math.max(6, h.pack.length); i++) {
+          const id = h.pack[i];
+          if (!id) { pack.appendChild(el('div', 'panel relic slot empty')); continue; }
+          const slot = RELICS[id].slot, full = h.relics.filter((x) => RELICS[x].slot === slot), out = full.length >= SLOTS[slot][1] ? ` in place of ${RELICS[full[0]].name}` : '';
+          const d = relicEl(id, `<div class="hint">${SLOTS[slot][0]}. Not worn, so it does nothing.${swap ? ` Click to wear it${out}.` : ''}</div>`);
+          d.classList.add('slot', 'packed'); d.dataset.relic = id;
+          if (swap) { d.classList.add('can'); d.onclick = () => { swap(id); draw(); }; }
+          pack.appendChild(d);
+        }
+        s.querySelectorAll('.stat').forEach((t, i) => { const k = ['atk', 'def', 'lore'][i]; if (k) tipOn(t, () => `<h4>${BOONS[k][0]}</h4>${BOONS[k][1]}`); });
+      };
+      draw();
       p.appendChild(s);
     },
     buttons: [{ label: 'Close', cls: 'stone' }],
