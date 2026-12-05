@@ -53,7 +53,7 @@
   check(document.querySelectorAll('.intent:not(.hidden)').length === c.living().length, 'every foe shows its intent');
 
   // play one attack by dragging the card onto a foe
-  const atk = c.hand.find((x) => x.id === 'strike' || x.id === 'bash'), el = b.cards.get(atk.uid), r = el.getBoundingClientRect();
+  const atk = c.hand.find((x) => ['slash', 'flare', 'shove'].includes(x.id)), el = b.cards.get(atk.uid), r = el.getBoundingClientRect();
   const foe0 = c.living()[0], aim = b.screen(b.unitPos(b.units[foe0.who], 0.5)), hp0 = foe0.hp + foe0.block, e0 = c.energy;
   ptr(el, 'pointerdown', r.left + r.width / 2, r.top + 30); ptr(window, 'pointermove', aim.x, aim.y); await sleep(60);
   check(b.targetFoe === foe0.who, 'dragging over a foe targets it');

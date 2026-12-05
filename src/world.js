@@ -143,14 +143,14 @@ function roll(seed, rolled) {
     stamp(add({ kind: 'stack', x, y, tier: tierAt(x, y), group: group(tierAt(x, y)) }));
   }
 
-  const scatter = (kind, count, { gap = 3, off = [T.GRASS, T.DIRT], guardChance = 0, minDist = 3, make = null } = {}) => {
+  const scatter = (kind, count, { gap = 3, off = [T.GRASS, T.DIRT], guardChance = 0, guardFrom = 1, minDist = 3, make = null } = {}) => {
     let placed = 0;
     for (let tries = 0; tries < 4000 && placed < count; tries++) {
       const x = rng.int(W), y = rng.int(H);
       if (!off.includes(type[idx(x, y)]) || !free(x, y, gap) || dist[idx(x, y)] < minDist) continue;
       const tier = tierAt(x, y);
       const o = add({ kind, x, y, tier });
-      if (rng.chance(guardChance)) o.group = group(tier);
+      if (tier >= guardFrom && rng.chance(guardChance)) { o.group = group(tier); o.rich = true; }
       if (make) make(o);
       if (KINDS[kind].block) stamp(o);
       placed++;
@@ -164,7 +164,7 @@ function roll(seed, rolled) {
   scatter('forge', 4, { gap: 4, minDist: 6 });
   scatter('purge', 3, { gap: 4, minDist: 6 });
   scatter('tower', 3, { gap: 5, minDist: 6 });
-  scatter('chest', 10, { gap: 3, guardChance: 0.35, minDist: 4 });
+  scatter('chest', 10, { gap: 3, guardChance: 0.5, guardFrom: 2, minDist: 4 }); // near home they are free; farther out, half are guarded and richer
   scatter('gold', 16, { gap: 2, minDist: 2 });
 
   // Blocking things may have cut tiles off. Drop anything the hero can no longer reach.
@@ -191,8 +191,8 @@ export function newRun(seed) {
   const world = genWorld(seed);
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { x: world.start.x, y: world.start.y, hp: 80, maxHp: 80, gold: 60, mp: 0, sigils: [], relics: [], deck: STARTER_DECK.map((id) => ({ id, up: false })) },
-    seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, shop: null,
+    hero: { x: world.start.x, y: world.start.y, hp: 76, maxHp: 76, gold: 60, mp: 0, sigils: [], relics: [], removals: 0, deck: STARTER_DECK.map((id) => ({ id, up: false })) },
+    seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, shop: null,
   };
   run.hero.mp = moveMax(run);
   reveal(run);
@@ -279,37 +279,47 @@ export function removeObject(run, o) {
 
 export function endDay(run) {
   run.day++;
-  const mines = run.world.objects.filter((o) => o.kind === 'mine' && o.owned).length;
-  const income = mines * 20;
+  const income = run.world.objects.reduce((s, o) => s + (o.kind === 'mine' && o.owned ? mineIncome(o) : 0), 0);
   run.hero.gold += income;
   run.hero.mp = moveMax(run);
-  const healed = Math.min(4, run.hero.maxHp - run.hero.hp);
-  run.hero.hp += healed;
   let newWeek = false;
   if ((run.day - 1) % 7 === 0) { run.week++; newWeek = true; run.shop = null; }
-  return { income, healed, newWeek };
+  // Time does not heal: fights and fires do. And the Gloom does not wait: from the seventh week it gnaws.
+  const drained = run.week >= GLOOM_WEEK ? Math.min(3, run.hero.hp - 1) : 0;
+  run.hero.hp -= drained;
+  return { income, drained, newWeek };
 }
 
 export const goldGain = (run, n) => Math.round(n * (run.hero.relics.includes('idol') ? 1.3 : 1));
 
 // What things are worth. The game (main.js) and the simulated runs (test/sim.mjs) both ask here.
 export const fightGold = (run, tier) => goldGain(run, tier >= 4 ? 70 : run.rng.range(9, 15) * tier);
-export const fightCards = (run, tier) => rollCards(run.rng, 3, { rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04 });
+export const fightCards = (run, tier) => rollCards(run.rng, 3, { rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04 });
 export const pileGold = (run, o) => goldGain(run, 18 + o.tier * 14 + run.rng.int(12));
-export const chestGold = (run, o) => goldGain(run, 35 + o.tier * 25 + run.rng.int(20));
+export const chestGold = (run, o) => goldGain(run, (35 + o.tier * 25 + run.rng.int(20)) * (o.rich ? 1.6 : 1));
 export const campHeal = (run) => Math.min(run.hero.maxHp - run.hero.hp, Math.ceil(run.hero.maxHp * 0.4));
+export const GLOOM_WEEK = 6; // week index (the seventh week) from which each dawn costs health
+export const mineIncome = (o) => 8 + 6 * o.tier; // deeper mines are better guarded and pay more
+export const removalPrice = (run, base) => base + 25 * run.hero.removals;
+export const chestCards = (run, o) => rollCards(run.rng, 3, { rareBoost: 12 * o.tier, rare: o.rich ? 1 : 0 });
+// Winning lets you catch your breath; breaking a sigil restores half your health.
+export function afterWin(run, o) {
+  const h = run.hero, before = h.hp;
+  h.hp = Math.min(h.maxHp, h.hp + (o.kind === 'lair' ? Math.ceil(h.maxHp / 2) : 2) + (h.relics.includes('kit') ? 5 : 0));
+  return h.hp - before;
+}
 export const guardTier = (o) => (o.kind === 'lair' ? 4 : o.kind === 'citadel' ? 5 : o.tier);
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 1, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, shop: run.shop,
+  return JSON.stringify({ v: 2, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, shop: run.shop,
     seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, gone, group, used, owned, shop }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, owned: !!owned, shop: shop ?? null })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
-  if (d.v !== 1) throw new Error('unknown save version');
+  if (d.v !== 2) throw new Error('unknown save version');
   const run = newRun(d.seed);
-  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.shop = d.shop;
+  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;
   for (const s of d.objects) {
     const o = run.world.objects[s.id];

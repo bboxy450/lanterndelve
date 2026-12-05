@@ -242,7 +242,7 @@ export class Battle {
   }
 
   addCard(uid) {
-    const inst = [...this.combat.hand, ...this.combat.discard, ...this.combat.exhaust, ...this.combat.draw].find((c) => c.uid === uid) || { uid, id: 'dazed', up: false };
+    const inst = [...this.combat.hand, ...this.combat.discard, ...this.combat.exhaust, ...this.combat.draw].find((c) => c.uid === uid) || { uid, id: 'soot', up: false };
     const e = cardEl(inst, this.calc()); e.inst = inst; e.uid = uid;
     e.style.transform = `translate(${-innerWidth * 0.46}px, 60px) scale(0.3)`;
     e.addEventListener('pointerenter', () => { if (this.sel == null) { this.hover = uid; this.layout(); } });
@@ -432,7 +432,7 @@ export class Battle {
       case 'energy': this.energyShown += e.n; this.refresh(); break;
       case 'power': this.disp.player.pw[e.key] = e.now; this.refresh(); break;
       case 'exhaust': if (this.cards.has(e.uid)) this.removeCard(e.uid, 'exhaust'); break;
-      case 'junk': { const p = at('player', 1.1); floatText('Dazed!', p.x, p.y, '#b4bad2', true); break; }
+      case 'junk': { const p = at('player', 1.1); floatText('Soot!', p.x, p.y, '#b4bad2', true); break; }
       case 'discardHand': for (const uid of [...this.hand]) this.removeCard(uid); await this.wait(200); break;
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;
       case 'lose': sfx.lose(); this.units.player.dying = 0.001; banner('You fall', '#ff5a4a'); break;

@@ -16,14 +16,18 @@ Gloom King.
 
 - **An adventure map.** A 40 by 30 tile vale, different for every seed. You have movement for each
   day, roads are faster, and the fog lifts as you ride. Foes hold the tiles around them: you can step
-  in, but not past. Every week the Gloom deepens and foes grow stronger.
-- **Places.** Gold and chests, campfires, rune forges (upgrade a card), still pools (remove a card),
-  mines (gold every day), relic altars, watchtowers, wandering merchants, and your Keep for rest and
-  trade. The best ones are guarded.
+  in, but not past.
+- **Time matters.** Days do not heal you: victories restore a little, campfires and the Keep more.
+  Every week foes grow hardier and the Keep offers a new muster, and from the seventh week the Gloom
+  drains you at each dawn.
+- **Places.** Gold and chests, campfires (rest or hone a card), rune forges (upgrade a card), still
+  pools (remove a card), mines (gold every day, more from the deep ones), relic altars, watchtowers,
+  wandering merchants, and your Keep for rest, trade and the weekly muster. The best ones are guarded,
+  and what is guarded is worth more.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Strength, Weak, Vulnerable, and Burn, which eats through Block. 36 cards, each with an
+  Block, Might, Weakened, Exposed, and Burn, which eats through Block. 38 cards, each with an
   upgrade, and 14 relics.
-- **18 foes**, three sigil wardens and the Gloom King.
+- **14 kinds of foe**, three sigil wardens and the Gloom King.
 - **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
   colour levels with an ordered dither. Every model is a handful of coloured boxes written in code,
   and the card art is those models photographed. No image or sound files: sound is synthesised too.
@@ -67,8 +71,8 @@ node test/e2e.mjs https://bboxy450.github.io/lanternmarch/   # the same browser 
 
 `test/sim.mjs` needs only Node 22 or newer. It checks the content tables, the card rules one by one,
 the combat invariants under 2000 random fights (with two deliberately broken rules to prove the
-checks can fail), 300 generated maps, movement, days, saving, and whole journeys played by a simple
-bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
+checks can fail), 300 generated maps, movement, days, healing and the late-game drain, saving, and
+whole journeys played by a simple bot. `test/e2e.mjs` also needs Google Chrome; set `CHROME` to its path if it is not in
 `/Applications`.
 
 ## Layout
@@ -100,7 +104,8 @@ model in `src/models.js`, and put it in a group in `GROUPS`.
 
 - Tested in desktop Chrome. Touch input uses the same pointer events but has not been tried on a
   phone, and small screens are only roughly laid out.
-- Balance was tuned with a simple bot and a few sessions. Expect rough edges.
+- Balance was tuned against a simple bot (it wins about 6 journeys in 10) and from reading how the
+  genre's best games pace damage, healing and rewards. No person has finished a full journey yet.
 - No formal (TLA+) model of the battle state machine yet; the invariants are checked by random play
   in `test/sim.mjs`.
 

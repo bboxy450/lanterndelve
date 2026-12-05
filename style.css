@@ -141,4 +141,5 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 .stats { display: grid; grid-template-columns: auto auto; gap: 4px 18px; justify-content: center; text-align: left; margin: 12px 0; font-size: 18px; }
 .stats b { text-align: right; }
 
+@media (max-height: 640px) { :root { --cs: 0.74; } #energy { width: 64px; height: 64px; font-size: 20px; left: 26px; bottom: 104px; } #endturn { bottom: 100px; font-size: 15px; padding: 10px 14px; } #banner { font-size: 36px; top: 26%; } #toasts { top: 60px; } }
 @media (max-width: 900px) { :root { --cs: 0.8; } .chip { font-size: 13px; padding: 5px 8px; } #energy { width: 70px; height: 70px; font-size: 22px; left: 24px; bottom: 120px; } #endturn { bottom: 120px; right: 14px; } }

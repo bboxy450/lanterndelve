@@ -11,36 +11,38 @@ const E = { target: 'enemy' };
 
 export const CARDS = Object.fromEntries([
   // starters
-  C('strike', 'Strike', 'attack', 1, 'starter', 'sword', [['dmg', 6]], { fx: [['dmg', 9]] }, E),
-  C('guard', 'Guard', 'skill', 1, 'starter', 'shield', [['block', 5]], { fx: [['block', 8]] }),
-  C('bash', 'Lantern Bash', 'attack', 2, 'starter', 'lantern', [['dmg', 8], ['vuln', 2]], { fx: [['dmg', 10], ['vuln', 3]] }, E),
+  C('slash', 'Slash', 'attack', 1, 'starter', 'sword', [['dmg', 7]], { fx: [['dmg', 10]] }, E),
+  C('ward', 'Ward', 'skill', 1, 'starter', 'shield', [['block', 6]], { fx: [['block', 9]] }),
+  C('flare', 'Lantern Flare', 'attack', 1, 'starter', 'lantern', [['dmg', 4], ['burn', 3]], { fx: [['dmg', 5], ['burn', 5]] }, E),
+  C('shove', 'Shove', 'attack', 1, 'starter', 'parry', [['dmg', 5], ['weak', 1]], { fx: [['dmg', 7], ['weak', 2]] }, E),
   // attacks
-  C('cleave', 'Cleave', 'attack', 1, 'common', 'axe', [['dmgAll', 7]], { fx: [['dmgAll', 10]] }),
+  C('shatter', 'Shatter', 'attack', 2, 'common', 'mace', [['dmg', 11], ['vuln', 1]], { fx: [['dmg', 14], ['vuln', 2]] }, E),
+  C('arc', 'Wide Arc', 'attack', 1, 'common', 'axe', [['dmgAll', 6]], { fx: [['dmgAll', 9]] }),
   C('fangs', 'Twin Fangs', 'attack', 1, 'common', 'daggers', [['dmg', 4, 2]], { fx: [['dmg', 6, 2]] }, E),
-  C('lash', 'Ember Lash', 'attack', 1, 'common', 'whip', [['dmg', 5], ['burn', 3]], { fx: [['dmg', 6], ['burn', 5]] }, E),
-  C('heavy', 'Heavy Swing', 'attack', 2, 'common', 'hammer', [['dmg', 14]], { fx: [['dmg', 19]] }, E),
-  C('pommel', 'Pommel', 'attack', 1, 'common', 'mace', [['dmg', 8], ['draw', 1]], { fx: [['dmg', 10], ['draw', 2]] }, E),
+  C('lash', 'Ember Lash', 'attack', 1, 'common', 'whip', [['dmg', 3, 2], ['burn', 2]], { fx: [['dmg', 4, 2], ['burn', 3]] }, E),
+  C('heavy', 'Heavy Swing', 'attack', 2, 'common', 'hammer', [['dmg', 16]], { fx: [['dmg', 21]] }, E),
+  C('hilt', 'Hilt Knock', 'attack', 1, 'common', 'sword', [['dmg', 7], ['draw', 1]], { fx: [['dmg', 9], ['draw', 2]] }, E),
   C('sweep', 'Sweeping Light', 'attack', 1, 'common', 'ray', [['dmgAll', 4], ['weakAll', 1]], { fx: [['dmgAll', 6], ['weakAll', 2]] }),
-  C('reckless', 'Reckless Charge', 'attack', 0, 'common', 'horn', [['dmg', 8], ['selfDmg', 2]], { fx: [['dmg', 12], ['selfDmg', 2]] }, E),
-  C('slam', 'Shield Slam', 'attack', 1, 'uncommon', 'shieldspike', [['dmgBlock', 1]], { cost: 0 }, E),
+  C('headlong', 'Headlong', 'attack', 0, 'common', 'horn', [['dmg', 9], ['selfDmg', 3]], { fx: [['dmg', 13], ['selfDmg', 3]] }, E),
+  C('rush', 'Bulwark Rush', 'attack', 1, 'uncommon', 'shieldspike', [['dmgBlock', 1]], { cost: 0 }, E),
   C('flurry', 'Flurry', 'attack', 1, 'uncommon', 'daggers', [['dmg', 2, 4]], { fx: [['dmg', 2, 6]] }, E),
   C('wildfire', 'Wildfire', 'attack', 2, 'uncommon', 'fire', [['dmgAll', 4], ['burnAll', 5]], { fx: [['dmgAll', 6], ['burnAll', 7]] }),
   C('cinder', 'Cinder Burst', 'attack', 1, 'uncommon', 'burst', [['dmgPerBurn', 2]], { fx: [['dmgPerBurn', 3]] }, E),
-  C('reaper', "Reaper's Arc", 'attack', 2, 'rare', 'scythe', [['leechAll', 5]], { fx: [['leechAll', 7]] }, { exhaust: true }),
-  C('skyfall', 'Skyfall', 'attack', 3, 'rare', 'star', [['dmg', 28]], { fx: [['dmg', 38]] }, E),
+  C('harvest', 'Harvest Light', 'attack', 2, 'rare', 'scythe', [['leechAll', 5]], { fx: [['leechAll', 7]] }, { exhaust: true }),
+  C('skyfall', 'Skyfall', 'attack', 3, 'rare', 'star', [['dmg', 30]], { fx: [['dmg', 40]] }, E),
   // skills
-  C('brace', 'Brace', 'skill', 2, 'common', 'tower', [['block', 12]], { fx: [['block', 16]] }),
-  C('wind', 'Second Wind', 'skill', 1, 'common', 'feather', [['block', 6], ['draw', 1]], { fx: [['block', 9], ['draw', 1]] }),
+  C('brace', 'Brace', 'skill', 2, 'common', 'tower', [['block', 13]], { fx: [['block', 17]] }),
+  C('breath', 'Catch Breath', 'skill', 1, 'common', 'feather', [['block', 7], ['draw', 1]], { fx: [['block', 10], ['draw', 1]] }),
   C('parry', 'Parry', 'skill', 1, 'common', 'parry', [['block', 7], ['weak', 1]], { fx: [['block', 9], ['weak', 2]] }, E),
-  C('scout', 'Scout Ahead', 'skill', 0, 'common', 'eye', [['block', 3], ['draw', 1]], { fx: [['block', 5], ['draw', 1]] }),
-  C('oil', 'Oil Flask', 'skill', 1, 'common', 'flask', [['burn', 6]], { fx: [['burn', 9]] }, E),
-  C('expose', 'Expose', 'skill', 0, 'common', 'eye', [['vuln', 2]], { fx: [['vuln', 3]] }, E),
-  C('cry', 'Battle Cry', 'skill', 0, 'uncommon', 'horn', [['draw', 2]], { fx: [['draw', 3]] }, { exhaust: true }),
+  C('oil', 'Oil Flask', 'skill', 1, 'common', 'flask', [['burn', 5]], { fx: [['burn', 7]] }, E),
+  C('expose', 'Expose', 'skill', 0, 'common', 'eye', [['vuln', 2]], { fx: [['vuln', 3]] }, { ...E, exhaust: true }),
+  C('scout', 'Scout Ahead', 'skill', 0, 'uncommon', 'eye', [['block', 3], ['draw', 1]], { fx: [['block', 5], ['draw', 1]] }),
+  C('rally', 'Rally', 'skill', 0, 'uncommon', 'horn', [['draw', 2]], { fx: [['draw', 3]] }, { exhaust: true }),
   C('paint', 'War Paint', 'skill', 1, 'uncommon', 'paint', [['str', 2]], { fx: [['str', 3]] }, { exhaust: true }),
-  C('intimidate', 'Intimidate', 'skill', 0, 'uncommon', 'skull', [['weakAll', 1]], { fx: [['weakAll', 2]] }, { exhaust: true }),
+  C('glare', 'Glare', 'skill', 0, 'uncommon', 'skull', [['weakAll', 1]], { fx: [['weakAll', 2]] }, { exhaust: true }),
   C('fan', 'Fan the Flames', 'skill', 1, 'uncommon', 'bellows', [['doubleBurn', 1]], { cost: 0 }, { ...E, exhaust: true }),
   C('wick', 'Trim the Wick', 'skill', 1, 'uncommon', 'candle', [['energy', 2]], { fx: [['energy', 3]] }, { exhaust: true }),
-  C('mend', 'Mend', 'skill', 1, 'uncommon', 'heart', [['heal', 6]], { fx: [['heal', 9]] }, { exhaust: true }),
+  C('mend', 'Mend', 'skill', 1, 'rare', 'heart', [['heal', 6]], { fx: [['heal', 9]] }, { exhaust: true }),
   C('vow', 'Iron Vow', 'skill', 2, 'rare', 'tower', [['block', 22]], { fx: [['block', 30]] }, { exhaust: true }),
   // powers
   C('thornmail', 'Thornmail', 'power', 1, 'uncommon', 'thorn', [['power', 3, 'thorns']], { fx: [['power', 5, 'thorns']] }),
@@ -51,25 +53,25 @@ export const CARDS = Object.fromEntries([
   C('stalwart', 'Stalwart', 'power', 2, 'rare', 'shieldspike', [['power', 1, 'stalwart']], { cost: 1 }),
   C('clarity', 'Clarity', 'power', 1, 'rare', 'star', [['power', 1, 'clarity']], { cost: 0 }),
   // junk that foes shuffle into your deck
-  C('dazed', 'Dazed', 'status', -1, 'status', 'fog', [], null, { unplayable: true, ethereal: true }),
+  C('soot', 'Soot', 'status', -1, 'status', 'fog', [], null, { unplayable: true, ethereal: true }),
 ].map((c) => [c.id, c]));
 
-export const STARTER_DECK = ['strike', 'strike', 'strike', 'strike', 'strike', 'guard', 'guard', 'guard', 'guard', 'bash'];
+export const STARTER_DECK = ['slash', 'slash', 'slash', 'slash', 'ward', 'ward', 'ward', 'ward', 'flare', 'shove'];
 
 export const POWERS = {
   thorns: ['Thorns', 'When a foe hits you, it takes {n} damage.'],
   ember: ['Burning Aura', 'At the start of your turn, apply {n} Burn to every foe.'],
   vigil: ['Vigil', 'At the start of your turn, gain {n} Block.'],
   kindle: ['Kindling', 'Your attacks apply {n} Burn.'],
-  fury: ['Inner Fire', 'At the start of your turn, gain {n} Strength.'],
+  fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
   stalwart: ['Stalwart', 'Your Block no longer fades between turns.'],
   clarity: ['Clarity', 'Draw {n} more card each turn.'],
 };
 
 export const STATUS = {
-  str: ['Strength', 'Attacks deal {n} more damage.'],
-  weak: ['Weak', 'Deals 25% less attack damage for {n} turn(s).'],
-  vuln: ['Vulnerable', 'Takes 50% more attack damage for {n} turn(s).'],
+  str: ['Might', 'Attacks deal {n} more damage.'],
+  weak: ['Weakened', 'Deals 25% less attack damage for {n} turn(s).'],
+  vuln: ['Exposed', 'Takes 50% more attack damage for {n} turn(s).'],
   burn: ['Burn', 'Takes {n} damage at the start of its turn, then Burn drops by 1.'],
 };
 
@@ -97,10 +99,10 @@ export function cardText(card, calc) {
     else if (op === 'burn') out.push(`Apply <b>${n}</b> Burn.`);
     else if (op === 'burnAll') out.push(`Apply <b>${n}</b> Burn to ALL foes.`);
     else if (op === 'doubleBurn') out.push("Double the target's Burn.");
-    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Vulnerable.`);
-    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weak.`);
-    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weak to ALL foes.`);
-    else if (op === 'str') out.push(`Gain <b>${n}</b> Strength.`);
+    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed.`);
+    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened.`);
+    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weakened to ALL foes.`);
+    else if (op === 'str') out.push(`Gain <b>${n}</b> Might.`);
     else if (op === 'draw') out.push(`Draw <b>${n}</b> ${plural(n, 'card')}.`);
     else if (op === 'energy') out.push(`Gain <b>${n}</b> Energy.`);
     else if (op === 'heal') out.push(`Heal <b>${n}</b> HP.`);
@@ -121,23 +123,23 @@ export const FOES = Object.fromEntries([
   F('bat', 'Dusk Bat', [12, 15], 'bat', 1, [{ n: 'Nip', atk: 3, times: 2 }, { n: 'Screech', weak: 2 }, { n: 'Dive', atk: 7 }], [0, 2, 1]),
   F('wolf', 'Mire Wolf', [22, 26], 'wolf', 1, [{ n: 'Bite', atk: 7 }, { n: 'Howl', str: 2 }, { n: 'Maul', atk: 5, times: 2 }], [1, 0, 2, 0]),
   F('spore', 'Sporeling', [19, 23], 'shroom', 1, [{ n: 'Spores', daze: 1, atk: 3 }, { n: 'Bonk', atk: 6 }, { n: 'Rot', vuln: 2 }], [1, 0, 2]),
-  F('knight', 'Rust Knight', [44, 50], 'knight', 2, [{ n: 'Bulwark', block: 10 }, { n: 'Cleave', atk: 12 }, { n: 'Sunder', atk: 7, vuln: 2 }], [1, 0, 2]),
-  F('spider', 'Cave Spider', [32, 36], 'spider', 2, [{ n: 'Fangs', atk: 5, times: 2 }, { n: 'Web', weak: 2, atk: 4 }, { n: 'Pounce', atk: 11 }], [0, 1, 2]),
-  F('cultist', 'Gloom Cultist', [36, 40], 'cultist', 2, [{ n: 'Dark Rite', str: 3 }, { n: 'Dagger', atk: 6 }, { n: 'Dagger', atk: 6 }], [0, 1, 2], { fixedStart: true }),
-  F('wraith', 'Wraith', [28, 32], 'wraith', 2, [{ n: 'Chill Touch', atk: 9 }, { n: 'Drain', atk: 6, heal: 6 }, { n: 'Wail', weak: 1, vuln: 1 }], [2, 0, 1]),
-  F('golem', 'Stone Golem', [56, 62], 'golem', 2, [{ n: 'Brace', block: 12 }, { n: 'Wind Up', block: 6, str: 1 }, { n: 'Crush', atk: 17 }], [0, 1, 2]),
-  F('troll', 'Bog Troll', [62, 68], 'troll', 3, [{ n: 'Club', atk: 12 }, { n: 'Regrow', heal: 8, block: 6 }, { n: 'Rampage', atk: 7, times: 2 }], [0, 2, 1]),
-  F('drakeling', 'Ember Drakeling', [52, 58], 'drake', 3, [{ n: 'Claws', atk: 5, times: 3 }, { n: 'Smoke', daze: 2, weak: 1 }, { n: 'Firebreath', atk: 16 }], [1, 0, 2]),
-  F('mage', 'Dread Mage', [44, 50], 'mage', 3, [{ n: 'Hex', vuln: 2, weak: 1 }, { n: 'Bolt', atk: 11 }, { n: 'Dark Pact', strAll: 2, block: 8 }], [0, 1, 1, 2]),
+  F('knight', 'Rust Knight', [48, 54], 'knight', 2, [{ n: 'Bulwark', block: 10 }, { n: 'Cleave', atk: 12 }, { n: 'Sunder', atk: 7, vuln: 2 }], [1, 0, 2]),
+  F('spider', 'Cave Spider', [36, 40], 'spider', 2, [{ n: 'Fangs', atk: 5, times: 2 }, { n: 'Web', weak: 2, atk: 4 }, { n: 'Pounce', atk: 11 }], [0, 1, 2]),
+  F('cultist', 'Gloom Acolyte', [36, 40], 'cultist', 2, [{ n: 'Dark Rite', str: 3 }, { n: 'Dagger', atk: 6 }, { n: 'Dagger', atk: 6 }], [0, 1, 2], { fixedStart: true }),
+  F('wraith', 'Wraith', [32, 36], 'wraith', 2, [{ n: 'Chill Touch', atk: 9 }, { n: 'Drain', atk: 6, heal: 6 }, { n: 'Wail', weak: 1, vuln: 1 }], [2, 0, 1]),
+  F('golem', 'Stone Golem', [60, 66], 'golem', 2, [{ n: 'Brace', block: 12 }, { n: 'Wind Up', block: 6, str: 1 }, { n: 'Crush', atk: 17 }], [0, 1, 2]),
+  F('troll', 'Bog Troll', [74, 80], 'troll', 3, [{ n: 'Club', atk: 14 }, { n: 'Regrow', heal: 8, block: 8 }, { n: 'Rampage', atk: 8, times: 2 }], [0, 2, 1]),
+  F('drakeling', 'Ember Drakeling', [62, 68], 'drake', 3, [{ n: 'Claws', atk: 6, times: 3 }, { n: 'Smoke', daze: 2, weak: 1 }, { n: 'Firebreath', atk: 18 }], [1, 0, 2]),
+  F('mage', 'Dread Mage', [54, 60], 'mage', 3, [{ n: 'Hex', vuln: 2, weak: 1 }, { n: 'Bolt', atk: 13 }, { n: 'Dark Pact', strAll: 2, block: 8 }], [0, 1, 1, 2]),
   F('spiderling', 'Spiderling', [11, 14], 'spider', 1, [{ n: 'Nip', atk: 4 }, { n: 'Web', weak: 1 }], [0, 0, 1]),
   // sigil wardens
-  F('colossus', 'The Bone Colossus', [98, 98], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 12 }, { n: 'Bone Rain', atk: 4, times: 4 }, { n: 'Crush', atk: 17 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true }),
-  F('broodmother', 'Mother of Webs', [88, 88], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 4, times: 3 }, { n: 'Venom', atk: 13, vuln: 1 }, { n: 'Molt', block: 12, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true }),
-  F('ashdrake', 'The Ashen Drake', [108, 108], 'ashdrake', 4, [{ n: 'Inhale', block: 10, str: 2 }, { n: 'Inferno', atk: 19 }, { n: 'Tail Lash', atk: 7, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true }),
+  F('colossus', 'The Bone Colossus', [124, 124], 'colossus', 4, [{ n: 'Grave Call', str: 2, block: 14 }, { n: 'Bone Rain', atk: 5, times: 4 }, { n: 'Crush', atk: 19 }, { n: 'Dread', vuln: 2, daze: 1 }], [0, 1, 3, 2], { fixedStart: true, elite: true }),
+  F('broodmother', 'Mother of Webs', [112, 112], 'broodmother', 4, [{ n: 'Cocoon', weak: 2, daze: 2 }, { n: 'Frenzy', atk: 5, times: 3 }, { n: 'Venom', atk: 15, vuln: 1 }, { n: 'Molt', block: 14, str: 2 }], [0, 1, 2, 3], { fixedStart: true, elite: true }),
+  F('ashdrake', 'The Ashen Drake', [136, 136], 'ashdrake', 4, [{ n: 'Inhale', block: 12, str: 2 }, { n: 'Inferno', atk: 22 }, { n: 'Tail Lash', atk: 8, times: 2 }, { n: 'Cinders', daze: 2, atk: 6 }], [0, 1, 2, 3], { fixedStart: true, elite: true }),
   // the end
-  F('king', 'The Gloom King', [180, 180], 'king', 5, [
-    { n: 'Decree', str: 2, block: 14 }, { n: 'Royal Cleave', atk: 15 }, { n: 'Thousand Cuts', atk: 4, times: 4 },
-    { n: 'Snuff the Light', daze: 2, vuln: 2 }, { n: 'Eclipse', atk: 20 }], [0, 1, 2, 3, 1, 4], { fixedStart: true, boss: true, enrage: { at: 0.5, str: 3 } }),
+  F('king', 'The Gloom King', [300, 300], 'king', 5, [
+    { n: 'Decree', str: 1, block: 16 }, { n: 'Royal Cleave', atk: 18 }, { n: 'Thousand Cuts', atk: 5, times: 4 },
+    { n: 'Snuff the Light', daze: 2, vuln: 2 }, { n: 'Eclipse', atk: 26 }], [0, 1, 2, 3, 1, 4], { fixedStart: true, boss: true, enrage: { at: 0.5, str: 2 } }),
 ].map((f) => [f.key, f]));
 
 // What a stack on the map can be made of, by tier.
@@ -148,24 +150,24 @@ export const GROUPS = {
   colossus: [['colossus', 'rattler']],
   broodmother: [['spiderling', 'broodmother', 'spiderling']],
   ashdrake: [['ashdrake']],
-  king: [['cultist', 'king']],
+  king: [['king']],
 };
 
 // Relics: passive trinkets. `hook` is read by combat.js and world code.
-const R = (id, name, text, art) => ({ id, name, text, art });
+const R = (id, name, text, art, extra = {}) => ({ id, name, text, art, ...extra });
 export const RELICS = Object.fromEntries([
-  R('whetstone', "Warden's Whetstone", 'Start each battle with 1 Strength.', 'sword'),
-  R('tinshield', 'Tin Shield', 'Start each battle with 8 Block.', 'shield'),
+  R('whetstone', "Warden's Whetstone", 'Start each battle with 1 Might.', 'sword'),
+  R('tinshield', 'Tin Shield', 'Start each battle with 9 Block.', 'shield'),
   R('sunshard', 'Sun Shard', 'Gain 1 extra Energy on your first turn.', 'star'),
   R('emberbag', 'Bag of Embers', 'Start each battle by applying 3 Burn to every foe.', 'fire'),
-  R('kit', "Healer's Kit", 'Heal 6 HP after every battle.', 'heart'),
+  R('kit', "Healer's Kit", 'Heal 5 more HP after every battle.', 'heart'),
   R('spyglass', 'Spyglass', 'See 3 tiles farther on the map.', 'eye'),
   R('boots', 'Swift Boots', 'Move 5 farther each day.', 'feather'),
   R('idol', 'Golden Idol', 'Find 30% more gold.', 'coin'),
-  R('charm', 'Thorn Charm', 'Start each battle with 2 Thorns.', 'thorn'),
+  R('charm', 'Thorn Charm', 'Start each battle with 3 Thorns.', 'thorn'),
   R('map', "Scout's Map", 'Draw 2 extra cards on your first turn.', 'eye'),
   R('heartstone', 'Heartstone', 'Raise your max HP by 12.', 'heart'),
-  R('crown', 'Crown Shard', 'Gain 1 extra Energy every turn. Foes start with 1 Strength.', 'crown'),
+  R('crown', 'Crown Shard', 'Gain 1 extra Energy every turn. Foes start with 1 Might.', 'crown', { warden: true }),
   R('censer', 'Censer', 'Whenever you Exhaust a card, gain 3 Block.', 'candle'),
   R('anvil', 'Pocket Anvil', 'Cards you find after battle are sometimes upgraded.', 'hammer'),
 ].map((r) => [r.id, r]));
@@ -173,10 +175,11 @@ export const RELICS = Object.fromEntries([
 export const RARITY_WEIGHT = { common: 60, uncommon: 32, rare: 8 };
 
 // Offer `n` distinct reward cards.
-export function rollCards(rng, n, { rareBoost = 0, upChance = 0 } = {}) {
-  const pool = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity]);
+export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0 } = {}) {
+  const all = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity]), rares = all.filter((c) => c.rarity === 'rare');
   const out = [];
   while (out.length < n) {
+    const pool = out.length < rare ? rares : all; // the first `rare` cards are guaranteed rare
     const total = pool.reduce((s, c) => s + RARITY_WEIGHT[c.rarity] + (c.rarity === 'rare' ? rareBoost : 0), 0);
     let r = rng.next() * total, pick = pool[0];
     for (const c of pool) { r -= RARITY_WEIGHT[c.rarity] + (c.rarity === 'rare' ? rareBoost : 0); if (r <= 0) { pick = c; break; } }
@@ -186,10 +189,11 @@ export function rollCards(rng, n, { rareBoost = 0, upChance = 0 } = {}) {
   return out;
 }
 
-export function rollRelics(rng, n, owned) {
-  const pool = Object.keys(RELICS).filter((id) => !owned.includes(id));
+// Relics marked `warden` are only ever offered by a beaten sigil warden.
+export function rollRelics(rng, n, owned, { warden = false } = {}) {
+  const pool = Object.keys(RELICS).filter((id) => !owned.includes(id) && (warden || !RELICS[id].warden));
   rng.shuffle(pool);
   return pool.slice(0, n);
 }
 
-export const CARD_PRICE = { common: 45, uncommon: 70, rare: 120 };
+export const CARD_PRICE = { common: 45, uncommon: 70, rare: 140 };

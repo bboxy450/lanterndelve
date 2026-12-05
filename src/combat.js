@@ -32,9 +32,9 @@ export class Combat {
     this.player = { who: 'player', hp: hero.hp, maxHp: hero.maxHp, block: 0, st: newStatus(), pw: {} };
     this.foes = foes.map((key, i) => {
       const f = FOES[key];
-      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (1 + 0.08 * week));
+      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (1 + 0.1 * week));
       const foe = { who: i, key, name: f.name, model: f.model, hp, maxHp: hp, block: 0, st: newStatus(), alive: true, step: f.fixedStart ? 0 : rng.int(f.pattern.length), enraged: false };
-      foe.st.str = Math.floor(week / 3) + (this.has('crown') ? 1 : 0);
+      foe.st.str = this.has('crown') ? 1 : 0;
       foe.intent = this.moveOf(foe);
       return foe;
     });
@@ -45,8 +45,8 @@ export class Combat {
     this.cardCount = this.draw.length;
 
     if (this.has('whetstone')) this.player.st.str += 1;
-    if (this.has('tinshield')) this.player.block += 8;
-    if (this.has('charm')) this.player.pw.thorns = 2;
+    if (this.has('tinshield')) this.player.block += 9;
+    if (this.has('charm')) this.player.pw.thorns = 3;
     if (this.has('emberbag')) for (const f of this.foes) this.addStatus(f, 'burn', 3);
     this.startTurn();
   }
@@ -227,7 +227,7 @@ export class Combat {
       if (m.weak) this.addStatus(p, 'weak', m.weak);
       if (m.vuln) this.addStatus(p, 'vuln', m.vuln);
       if (m.daze) for (let i = 0; i < m.daze; i++) {
-        const junk = { uid: this.nextUid++, id: 'dazed', up: false };
+        const junk = { uid: this.nextUid++, id: 'soot', up: false };
         this.discard.push(junk); this.cardCount++;
         this.emit({ t: 'junk', uid: junk.uid });
       }
@@ -278,6 +278,7 @@ export function botTurn(c) {
           else if (op === 'energy') s += 5 * n;
           else if (op === 'heal') s += Math.min(n, c.player.maxHp - c.player.hp);
           else if (op === 'power') s += 9;
+          else if (op === 'selfDmg') s -= n * (c.player.hp < 25 ? 4 : 1.2);
         }
         s /= Math.max(0.5, v.cost);
         if (s > bestScore) { bestScore = s; best = i; bestTarget = ti; }
