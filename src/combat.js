@@ -628,10 +628,11 @@ export class Combat {
   cardsInPlay() { return this.draw.length + this.hand.length + this.discard.length + this.exhaust.length; }
 }
 
-// A plain greedy player: kill what can be killed, block when the incoming hit is big, otherwise spend
-// energy on the best-looking card. `rankMoves` lists every play open right now, best first, as
+// A plain greedy player: put Powers down first, kill what can be killed, block when the incoming hit is
+// big, otherwise spend energy on the best-looking card. `rankMoves` lists every play open right now, best first, as
 // { i, target, choice, score, card, on }; ending the turn is what is left when the list is empty (or
 // when whoever is choosing prefers it). The tests, the auto-player and the Auto button all use it.
+const LONG_FIGHT = 80; // foes with this much health between them will outlast the turn: worth setting up for
 export function rankMoves(c) {
   const out = [];
   if (c.over) return out;
@@ -697,6 +698,8 @@ export function rankMoves(c) {
           else if (op === 'selfDmg') s -= n * (c.player.hp < 25 ? 4 : 1.2);
         }
         s /= Math.max(0.5, v.x ? 1 : c.costOf(card));
+        // Powers go down first, the cheapest first: a free one always, a paid one in a long fight unless the blow coming would kill.
+        if (v.type === 'power' && (c.costOf(card) === 0 || (incoming < c.player.hp + c.player.block && c.living().reduce((t, f) => t + f.hp, 0) >= LONG_FIGHT))) s += 1000 - c.costOf(card) * 100;
         if (s > 0 && (v.target === 'enemy' || ti === c.living()[0].who)) out.push({ i, target: ti, choice: ci, score: s, card: v.name + (v.choose ? `: ${v.choose[ci][0]}` : ''), on: v.target === 'enemy' ? foe.name : '' });
       }));
     });

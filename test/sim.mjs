@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
 import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, POTIONS, rollPotions, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
-import { Combat, botTurn, botPotion, attackDamage, BOSS_HP, HERALD_HP } from '../src/combat.js';
+import { Combat, botTurn, rankMoves, botPotion, attackDamage, BOSS_HP, HERALD_HP } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
 import { journey } from '../src/auto.js';
@@ -619,6 +619,19 @@ ok('2000 random fights hold every invariant and end', () => {
     if (c.over === 'win') wins++;
   }
   assert.ok(wins > 300 && wins < 1990, `random fights should be neither hopeless nor free (won ${wins})`);
+});
+ok('the built-in player puts Powers down before anything else, free ones first', () => {
+  // Bladework+ costs 0, Heavy Hand 1: both go down before the Slash that would otherwise score best
+  const c = fightOf([{ id: 'bladework', up: true }, 'heavyhand', 'slash', 'slash', 'ward'], ['golem'], { draw: ['slash', 'heavyhand', 'slash', 'bladework', 'ward'] });
+  const order = [];
+  for (let m; (m = rankMoves(c)[0]); c.playCard(m.i, m.target, m.choice)) order.push(c.hand[m.i].id);
+  assert.deepEqual(order.slice(0, 2), ['bladework', 'heavyhand'], `played ${order}`);
+  // when the blow coming would kill, a free Power still goes down first, but a paid one is weighed like any other card
+  const d = fightOf([{ id: 'bladework', up: true }, 'heavyhand', 'ward', 'ward', 'slash'], ['golem'], { draw: ['heavyhand', 'ward', 'bladework', 'ward', 'slash'] });
+  d.player.hp = 1; d.foes[0].intent = { n: 'Crush', atk: 30 };
+  const moves = rankMoves(d), paid = moves.find((m) => d.hand[m.i].id === 'heavyhand');
+  assert.equal(d.hand[moves[0].i].id, 'bladework');
+  assert.ok(paid.score < 50, `a paid Power is not forced while dying (${paid.score})`);
 });
 ok('broken control: a rule that duplicates a card is caught', () => {
   class Leaky extends Combat { exhaustCard(card) { super.exhaustCard(card); this.discard.push(card); } }

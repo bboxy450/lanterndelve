@@ -370,6 +370,19 @@ runs away with itself, not for a plain one to wear down.
 - **Health bars** show thousands as "27.0k".
 - To change it back, or to try 10 times instead, it is the one number `BOSS_HP`.
 
+## Powers first (2026-12-06)
+
+The operator saw the built-in player hold free Powers in hand: a free Power scored 18, so any free card
+worth more went first, and in a looping turn the 150-card limit came before the Power did.
+
+- **Rule now (`rankMoves`):** a Power that costs 0 is always played first. A Power that costs Energy is
+  played first when the foes have 80 health or more between them (`LONG_FIGHT`) and the blow coming would
+  not kill; otherwise it is weighed like any other card.
+- **Why the 80:** with paid Powers first in every fight, 200 journeys lost about a third more health in
+  ordinary three-turn fights and died to roadside foes 14 times instead of 5. With the 80 that is 11
+  and the extra health lost is small, and wardens beat it 79% of the time instead of 91% (138 warden
+  fights before, 154 after). It won 2 journeys in 200 instead of none; these runs are noisy.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).
