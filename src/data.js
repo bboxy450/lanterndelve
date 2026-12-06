@@ -20,7 +20,7 @@ export const CARDS = Object.fromEntries([
   C('arc', 'Wide Arc', 'attack', 1, 'common', 'axe', [['dmgAll', 6]], { fx: [['dmgAll', 9]] }),
   C('fangs', 'Twin Fangs', 'attack', 1, 'common', 'daggers', [['dmg', 4, 2]], { fx: [['dmg', 6, 2]] }, E),
   C('lash', 'Ember Lash', 'attack', 1, 'common', 'whip', [['dmg', 3, 2], ['burn', 2]], { fx: [['dmg', 4, 2], ['burn', 3]] }, { ...E, el: 'fire' }),
-  C('heavy', 'Heavy Swing', 'attack', 2, 'common', 'hammer', [['dmg', 16]], { fx: [['dmg', 21]] }, E),
+  C('heavy', 'Heavy Swing', 'attack', 2, 'common', 'hammer', [['dmg', 18]], { fx: [['dmg', 24]] }, E),
   C('hilt', 'Hilt Knock', 'attack', 1, 'common', 'sword', [['dmg', 7], ['draw', 1]], { fx: [['dmg', 9], ['draw', 2]] }, E),
   C('sweep', 'Sweeping Light', 'attack', 1, 'common', 'ray', [['dmgAll', 4], ['weakAll', 1]], { fx: [['dmgAll', 6], ['weakAll', 2]] }),
   C('headlong', 'Headlong', 'attack', 0, 'common', 'horn', [['dmg', 9], ['selfDmg', 3]], { fx: [['dmg', 13], ['selfDmg', 3]] }, E),
@@ -29,7 +29,7 @@ export const CARDS = Object.fromEntries([
   C('wildfire', 'Wildfire', 'attack', 2, 'uncommon', 'fire', [['dmgAll', 4], ['burnAll', 5]], { fx: [['dmgAll', 6], ['burnAll', 7]] }, { el: 'fire' }),
   C('cinder', 'Cinder Burst', 'attack', 1, 'uncommon', 'burst', [['dmgPerBurn', 2]], { fx: [['dmgPerBurn', 3]] }, { ...E, el: 'fire' }),
   C('harvest', 'Harvest Light', 'attack', 2, 'rare', 'scythe', [['leechAll', 5]], { fx: [['leechAll', 7]] }, { exhaust: true }),
-  C('skyfall', 'Skyfall', 'attack', 3, 'rare', 'star', [['dmg', 30]], { fx: [['dmg', 40]] }, E),
+  C('skyfall', 'Skyfall', 'attack', 3, 'rare', 'star', [['dmg', 38]], { fx: [['dmg', 50]] }, E),
   // skills
   C('brace', 'Brace', 'skill', 2, 'common', 'tower', [['block', 13]], { fx: [['block', 17]] }),
   C('breath', 'Catch Breath', 'skill', 1, 'common', 'feather', [['block', 7], ['draw', 1]], { fx: [['block', 10], ['draw', 1]] }),
@@ -123,6 +123,17 @@ export const CARDS = Object.fromEntries([
   C('oiled', 'Oiled Blades', 'power', 1, 'uncommon', 'barrel', [['power', 1, 'oiled']], { cost: 0 }, { el: 'oil' }),
   C('spray', 'Sea Spray', 'power', 1, 'uncommon', 'wave', [['power', 1, 'spray']], { cost: 0 }, { el: 'water' }),
   C('bladework', 'Bladework', 'power', 1, 'uncommon', 'parry', [['power', 1, 'bladework']], { cost: 0 }, { el: 'air' }),
+  // one heavy blow: big single hits, percentages that favour them, and more Energy to pay for them
+  C('maul', 'Maul', 'attack', 3, 'common', 'hammer', [['dmg', 27]], { fx: [['dmg', 35]] }, E),
+  C('worldsplitter', 'Worldsplitter', 'attack', 4, 'rare', 'axe', [['dmg', 46], ['vuln', 2]], { fx: [['dmg', 60], ['vuln', 2]] }, E),
+  C('giantkiller', 'Giant Killer', 'attack', 2, 'uncommon', 'mace', [['dmgGiant', 14]], { fx: [['dmgGiant', 18]] }, E),
+  C('hammerfall', 'Hammerfall', 'attack', 0, 'uncommon', 'hammer', [['dmgX', 13]], { fx: [['dmgX', 17]] }, { ...E, x: true, xOnce: true }),
+  C('windup', 'Wind Up', 'skill', 1, 'uncommon', 'horn', [['power', 1, 'windup']], { cost: 0 }),
+  C('heavyhand', 'Heavy Hand', 'power', 1, 'uncommon', 'fist', [['power', 50, 'heavyhand']], { fx: [['power', 75, 'heavyhand']] }),
+  C('reserves', 'Deep Reserves', 'power', 2, 'rare', 'heart', [['power', 1, 'reserves']], { cost: 1 }),
+  C('capacitor', 'Capacitor', 'power', 1, 'uncommon', 'orb', [['power', 3, 'capacitor']], { fx: [['power', 5, 'capacitor']] }, { el: 'storm' }),
+  C('overclock', 'Overclock', 'skill', 1, 'uncommon', 'candle', [['energy', 1], ['delay', [['energy', 2]]]], { fx: [['energy', 2], ['delay', [['energy', 2]]]] }),
+  C('battery', 'Stored Lightning', 'skill', 0, 'uncommon', 'bolt', [['energy', 2]], { fx: [['energy', 3]] }, { el: 'storm', retain: true, exhaust: true }),
   // cards that play other cards, and powers that play the top of the deck when something happens
   C('muster', 'Muster', 'skill', 2, 'rare', 'horn', [['playAll', 'basics', 'draw']], { cost: 1 }, { exhaust: true }),
   C('coronation', 'Coronation', 'skill', 3, 'rare', 'crown', [['playAll', 'powers', 'draw']], { cost: 2 }, { exhaust: true }),
@@ -207,6 +218,10 @@ export const POWERS = {
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
+  windup: ['Wind Up', 'Your next Attack that costs 2 or more deals triple damage.'],
+  heavyhand: ['Heavy Hand', 'Your Attacks that cost 2 or more deal {n}% more damage.'],
+  reserves: ['Deep Reserves', 'Gain {n} more Energy each turn.'],
+  capacitor: ['Capacitor', 'Energy you do not spend is kept for your next turn, up to {n}.'],
   order: ['Standing Order', 'At the start of each turn, play the top card of your draw pile for free.'],
   chainreact: ['Chain Reaction', 'Whenever one of your cards sets off a reaction, play the top card of your draw pile for free.'],
   spree: ['Killing Spree', 'Whenever a foe dies, play the top card of your draw pile for free.'],
@@ -296,6 +311,7 @@ export function cardKeys(v) {
 const ops = (c) => [...c.fx, ...(c.choose || []).flatMap(([, fx]) => fx)].map(([op]) => op);
 const HITS = ['dmg', 'dmgAll', 'dmgRandom', 'chain', 'dmgKill', 'dmgUnaware', 'dmgLow', 'leechAll'];
 const hits = (c) => ops(c).some((op) => HITS.includes(op)), blocks = (c) => ops(c).includes('block'), plain = (c) => !c.choose && !c.x && !c.corpse;
+const once = (c) => [c.fx, c.up?.fx || []].every((fx) => fx.every(([op, , x]) => !['dmg', 'dmgAll', 'dmgRandom'].includes(op) || (x || 1) === 1)); // never strikes twice with one effect
 const costs = (c, n) => !c.x && c.cost >= n && (c.up?.cost ?? c.cost) >= n; // costs at least n, upgraded or not
 const N = (name, color, w, text, fits, edit) => ({ name, color, w, text, fits, edit });
 // an element laid over an attack: it becomes that element's card (so relics and reactions see it) and leaves its mark
@@ -303,7 +319,7 @@ const infuse = (name, el, color, one, all, n, what) => N(name, color, 6, `Become
   (c) => c.type === 'attack' && c.el !== el && hits(c) && plain(c), (v) => ({ el, fx: one ? [...v.fx, v.target === 'enemy' ? [one, n] : [all, Math.max(1, n - 1)]] : v.fx }));
 // What a card enchanted to spring waits for.
 export const WHEN = { kill: 'Whenever a foe dies', react: 'Whenever your cards set off a reaction', exhaust: 'Whenever a card is Exhausted', stun: 'Whenever a foe is stunned or frozen', power: 'Whenever you play a Power', shuffle: 'Whenever your deck is shuffled', hurt: 'After a turn in which a foe hurt you', turn: 'At the start of every turn' };
-const trap = (name, color, w, when, also = () => true) => N(name, color, w, `${WHEN[when]}, it plays itself for free from wherever it lies: hand, draw pile or discard. Once a turn.`, (c) => plain(c) && !c.unplayable && c.id !== 'encore' && also(c), () => ({ when }));
+const trap = (name, color, w, when, also = () => true) => ({ ...N(name, color, w, `${WHEN[when]}, it plays itself for free from wherever it lies: hand, draw pile or discard. Once a turn.`, (c) => plain(c) && !c.unplayable && c.id !== 'encore' && also(c), () => ({ when })), free: true });
 const ELEMENTS_NAME = { fire: 'Fire', water: 'Water', frost: 'Frost', oil: 'Oil', storm: 'Storm', earth: 'Earth', air: 'Air' };
 export const ENCHANTS = {
   keen: N('Keen', '#ff8a70', 6, 'Deals 3 more damage.', hits, () => ({ addDmg: 3 })),
@@ -334,6 +350,9 @@ export const ENCHANTS = {
   fickle: N('Fickle', '#c08aff', 3, 'Costs 0, 1 or 2, rolled anew each time it is drawn.', (c) => costs(c, 2) && !c.cheaper, () => ({ fickle: true })),
   sooty: N('Sooty', '#8a8a98', 3, 'Deals double damage, and leaves Soot in your discard pile.', (c) => c.type === 'attack' && hits(c), () => ({ sooty: true })),
   splintered: N('Splintered', '#d0d8e8', 3, 'Strikes twice as often for half the damage: every hit counts for powers that answer hits.', (c) => !c.choose && !c.x && c.fx.some(([op, n]) => op === 'dmg' && n >= 4), (v) => ({ fx: v.fx.map(([op, n, x]) => (op === 'dmg' ? [op, Math.ceil(n / 2), (x || 1) * 2] : [op, n, x])) })),
+  // percentages, for the heavy cards: they do nothing for a card that costs less than 2
+  mighty: N('Mighty', '#ff9a5a', 3, 'Deals 50% more damage.', (c) => c.type === 'attack' && hits(c) && costs(c, 2) && once(c) && plain(c), () => ({ pct: 50 })),
+  colossal: N('Colossal', '#ff5a4a', 1, 'Deals triple damage, and costs 1 more.', (c) => c.type === 'attack' && hits(c) && costs(c, 2) && once(c) && plain(c), (v) => ({ pct: 200, cost: v.cost + 1 })),
   // traps: the card lies in your deck and springs, for free, when something happens
   reaping: trap('Reaping', '#ff5a4a', 1, 'kill'), sparked: trap('Sparked', '#ffb040', 1, 'react'), ashen: trap('Ashen', '#b4bad2', 1, 'exhaust'), gallant: trap('Gallant', '#ffe08a', 1, 'stun'),
   heralded: trap('Heralded', '#c08aff', 1, 'power', (c) => c.type !== 'power'), surfacing: trap('Surfacing', '#7fd0ff', 1, 'shuffle'), vengeful: trap('Vengeful', '#ff7ad0', 1, 'hurt'), restless: trap('Restless', '#ffe08a', 0.3, 'turn'),
@@ -347,8 +366,10 @@ export const enchantsFor = (card) => (card.ench || !RARITY_WEIGHT[CARDS[card.id]
 export function rollEnchants(rng, card, n = 3) {
   const pool = enchantsFor(card), out = [];
   while (out.length < n && pool.length) {
-    let r = rng.next() * pool.reduce((s, k) => s + ENCHANTS[k].w, 0), i = 0;
-    while (i < pool.length - 1 && (r -= ENCHANTS[pool[i]].w) > 0) i++;
+    // a card that costs 2 or more is the one you most want played for nothing: the enchantments that do that turn up three times as often on it
+    const w = (k) => ENCHANTS[k].w * ((ENCHANTS[k].free || k === 'eager') && CARDS[card.id].cost >= 2 ? 3 : 1);
+    let r = rng.next() * pool.reduce((s, k) => s + w(k), 0), i = 0;
+    while (i < pool.length - 1 && (r -= w(pool[i])) > 0) i++;
     out.push(...pool.splice(i, 1));
   }
   return out;
@@ -358,11 +379,11 @@ const plural = (n, w) => (n === 1 ? w : w + 's');
 const PLAY_ALL_TEXT = { basics: 'every Slash and Ward', powers: 'every Power', storm: 'every Storm and Water Attack', fire: 'every Fire card', knives: 'every Throwing Knife' };
 // Card rules text. `calc` lets the battle screen show live numbers (Strength, Weak, Vulnerable).
 export function cardText(card, calc) {
-  const d = (n) => (calc ? calc.dmg(n, card) : n + (card.addDmg || 0)), b = (n) => (calc ? calc.block(n, card) : n + (card.addBlock || 0));
+  const d = (n) => (calc ? calc.dmg(n, card) : Math.floor((n + (card.addDmg || 0)) * (1 + (card.pct || 0) / 100))), b = (n) => (calc ? calc.block(n, card) : n + (card.addBlock || 0));
   const m = (kind, n) => { const now = calc ? n + calc.mod(kind, card) : n; return now > n ? `<b class="up">${now}</b>` : `<b>${now}</b>`; };
   const hi = (base, now) => (now > base ? `<b class="up">${now}</b>` : now < base ? `<b class="down">${now}</b>` : `<b>${now}</b>`);
   const out = card.corpse ? ['Spend a fallen foe.'] : [];
-  if (card.x) out.push('Spend all your Energy. For each:');
+  if (card.x) out.push(card.xOnce ? 'Spend all your Energy.' : 'Spend all your Energy. For each:');
   if (card.choose) out.push('Choose one: ' + card.choose.map(([label, fx]) => `<b>${label}</b>: ${cardText({ ...card, fx, choose: null, exhaust: false, ramp: 0 }, calc)}`).join(' '));
   for (const [op, n, x] of card.fx) {
     if (op === 'dmg') out.push(`Deal ${hi(n, d(n))} damage${x > 1 ? ` ${x} times` : ''}.`);
@@ -387,6 +408,8 @@ export function cardText(card, calc) {
     else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes.`);
     else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'chain') out.push(`Deal ${hi(n, d(n))} damage. It leaps to every other foe, losing <b>${x}</b> each leap.`);
+    else if (op === 'dmgX') out.push(`Deal <b>${n}</b> damage for each Energy spent, in one blow.`);
+    else if (op === 'dmgGiant') out.push(`Deal ${hi(n, d(n))} damage. Double against a foe with more health than you.`);
     else if (op === 'dmgUnaware') out.push(`Deal ${hi(n, d(n))} damage. Double if the foe is not about to attack.`);
     else if (op === 'dmgLow') out.push(`Deal ${hi(n, d(n))} damage. Triple if the foe is at half health or less.`);
     else if (op === 'dmgPerPlayed') out.push(`Deal <b>${n}</b> damage for each other card you played this turn.`);
@@ -667,6 +690,10 @@ export const RELICS = Object.fromEntries([
   R('belt', 'bandolier', 'Bandolier', 'Start each battle with 2 Throwing Knives in hand.', 'knife'),
   R('belt', 'prism', 'Prism', 'Whenever one of your cards sets off a reaction, gain 3 Block.', 'burst'),
   R('belt', 'ledger', 'Tax Ledger', 'Gain 5 more gold each dawn.', 'coin'),
+  R('weapon', 'gauntlet', "Ogre's Gauntlet", 'Your Attacks that cost 2 or more deal 50% more damage.', 'fist'),
+  R('belt', 'flywheel', 'Flywheel', 'Whenever you play a card that costs 3 or more, gain 1 Energy.', 'drum'),
+  R('belt', 'cell', 'Storm Cell', 'Energy you do not spend is kept for your next turn, up to 3.', 'orb'),
+  R('charm', 'dynamo', 'Brass Dynamo', 'Gain 1 more Energy every turn.', 'vortex', { rare: true }),
   // rare relics: they play cards for you
   R('charm', 'clockwork', 'Clockwork Heart', 'At the start of each turn, play the top card of your draw pile for free.', 'hourglass', { rare: true }),
   R('offhand', 'baton', "Conductor's Baton", 'The first Attack you play each turn is played twice.', 'bell', { rare: true }),

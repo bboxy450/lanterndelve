@@ -211,6 +211,10 @@ export class Combat {
     let d = attackDamage(base + (v.plus || 0) + (v.addDmg || 0) + this.mod('dmg', v), this.player, foe);
     if (v.sooty) d *= 2;
     if (v.opener && this.turn <= 1) d *= 2;
+    // percentages: an enchantment's own, and what powers and relics add to Attacks that cost 2 or more
+    const costly = v.type === 'attack' && (v.x || v.cost >= 2), p = this.player;
+    d *= 1 + ((v.pct || 0) + (costly ? (p.pw.heavyhand || 0) + (this.has('gauntlet') ? 50 : 0) : 0)) / 100;
+    if (costly && p.pw.windup) d *= 3;
     if (this.player.pw.surge && v.type === 'attack') d *= 2;
     d *= mult;
     if (!foe) return d;
@@ -275,7 +279,8 @@ export class Combat {
   startTurn() {
     const p = this.player;
     this.turn++;
-    this.energy = 3 + (this.has('crown') ? 1 : 0) + (this.turn === 1 && this.has('sunshard') ? 1 : 0) + (this.turn % 3 === 0 && this.has('hourglass') ? 1 : 0);
+    this.energy = 3 + (this.has('crown') ? 1 : 0) + (this.turn === 1 && this.has('sunshard') ? 1 : 0) + (this.turn % 3 === 0 && this.has('hourglass') ? 1 : 0)
+      + (p.pw.reserves || 0) + (this.has('dynamo') ? 1 : 0) + (this.kept || 0); // Deep Reserves, the Brass Dynamo, and Energy kept over from last turn
     this.emit({ t: 'turn', n: this.turn, energy: this.energy });
     if (this.turn > 1 && !p.pw.stalwart) p.block = 0;
     this.discount = 0; this.played = 0; this.keepAll = false; this.tossed = 0; this.welled = false; this.autos = 0; this.chambered = false; this.batoned = false;
@@ -388,7 +393,8 @@ export class Combat {
     if (v.corpse) { const f = this.fallenFoe(); f.corpse = false; this.fallen = f.maxHp; this.emit({ t: 'corpse', who: f.who }); }
     if (echo) { if (--p.pw.echo <= 0) delete p.pw.echo; this.emit({ t: 'power', key: 'echo', now: p.pw.echo || 0 }); }
 
-    for (let i = 0; i < times; i++) this.run(v, fx, foe);
+    this.xv = times; // an X card that strikes once reads how much was spent
+    for (let i = 0; i < (v.xOnce ? 1 : times); i++) this.run(v, fx, foe);
     // what plays a card again: Ripple, Twinned, an Echo Chamber (your first card each turn), the Conductor's
     // Baton (your first Attack each turn) and the Mirror of Echoes (your first Power each battle)
     let again = (echo ? 1 : 0) + (twin ? 1 : 0);
@@ -397,11 +403,13 @@ export class Combat {
     if (v.type === 'power' && this.has('mirror') && !this.mirrored) { this.mirrored = true; again++; }
     for (; again > 0 && !this.over; again--) { // Ripple or Twinned: the same card again, on the next foe if the first one fell
       if (v.target === 'enemy' && !foe.alive) foe = this.living()[0];
-      this.emit({ t: 'echo' }); for (let i = 0; i < times; i++) this.run(v, fx, foe);
+      this.emit({ t: 'echo' }); this.xv = times; for (let i = 0; i < (v.xOnce ? 1 : times); i++) this.run(v, fx, foe);
     }
     if (caller && v.el === 'storm' && !this.over) this.strike(p, this.rng.pick(this.living()), caller, { el: 'storm', type: 'power' });
     if (p.pw.deft && this.played === 3 && !this.over) { gain(1); this.drawCards(p.pw.deft); }
     if (p.pw.surge && v.type === 'attack') { delete p.pw.surge; this.emit({ t: 'power', key: 'surge', now: 0 }); }
+    if (p.pw.windup && v.type === 'attack' && (v.x || v.cost >= 2)) { delete p.pw.windup; this.emit({ t: 'power', key: 'windup', now: 0 }); }
+    if (!free && v.cost >= 3 && this.has('flywheel') && !this.over) gain(1);
     if (p.pw.resonance && this.reacted && !this.over) this.drawCards(Math.min(this.reacted, p.pw.resonance));
     if (this.has('prism') && this.reacted && !this.over) this.addBlock(p, 3);
     if (!this.over) this.addBlock(p, this.mod('blockOnPlay', v));
@@ -455,6 +463,8 @@ export class Combat {
       else if (op === 'dmgRandom') for (let i = 0; i < (x || 1) && !this.over; i++) this.strike(p, this.rng.pick(this.living()), n, v);
       else if (op === 'chain') { let k = n; for (const f of [foe, ...this.living().filter((o) => o !== foe)]) { if (k <= 0 || this.over) break; this.strike(p, f, k, v); k -= x; } }
       else if (op === 'dmgUnaware') this.strike(p, foe, n, v, v.el, this.unaware(foe) ? 2 : 1);
+      else if (op === 'dmgX') this.strike(p, foe, n * this.xv, v);
+      else if (op === 'dmgGiant') this.strike(p, foe, n, v, v.el, foe.hp > p.hp ? 2 : 1);
       else if (op === 'dmgLow') this.strike(p, foe, n, v, v.el, foe.hp * 2 <= foe.maxHp ? 3 : 1);
       else if (op === 'dmgPerPlayed') this.strike(p, foe, n * (this.played - 1), v);
       else if (op === 'dmgAllBlock') for (const f of this.living()) this.strike(p, f, p.block, v);
@@ -503,6 +513,7 @@ export class Combat {
     if (this.over) return this.take();
     const p = this.player;
     this.emit({ t: 'endTurn' }); this.ending = true;
+    this.kept = Math.min(this.energy, (p.pw.capacitor || 0) + (this.has('cell') ? 3 : 0)); // a Capacitor or a Storm Cell keeps unspent Energy
     // Earth holds on: Retain cards, a Take Root turn, and Bedrock's pick of the costliest all stay in hand.
     const held = new Set(this.hand.filter((c) => !cardView(c).ethereal && (this.keepAll || cardView(c).retain)));
     for (const c of [...this.hand].sort((a, b) => cardView(b).cost - cardView(a).cost)) if (held.size < this.hand.length && [...held].filter((h) => !cardView(h).retain).length < (p.pw.keep || 0) && !held.has(c) && !cardView(c).ethereal && !cardView(c).unplayable) held.add(c);
@@ -583,6 +594,7 @@ export function rankMoves(c) {
         for (const [op, n, x] of fx) {
           if (op === 'dmg') { const d = c.previewDamage(v, n, foe) * (x || 1) + ((v.el === 'fire' || v.el === 'storm') ? foe.st.oil * 5 : 0); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
           else if (op === 'dmgUnaware' || op === 'dmgLow' || op === 'dmgPerPlayed') { const d = op === 'dmgPerPlayed' ? c.previewDamage(v, n * c.played, foe) : c.previewDamage(v, n, foe, op === 'dmgLow' ? (foe.hp * 2 <= foe.maxHp ? 3 : 1) : c.unaware(foe) ? 2 : 1); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
+          else if (op === 'dmgX' || op === 'dmgGiant') { const d = op === 'dmgX' ? c.previewDamage(v, n * c.energy, foe) : c.previewDamage(v, n, foe, foe.hp > c.player.hp ? 2 : 1); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
           else if (op === 'chain') s += [foe, ...c.living().filter((o) => o !== foe)].reduce((t, f, i) => t + (n - i * x > 0 ? c.previewDamage(v, n - i * x, f) : 0), 0);
           else if (op === 'dmgAllBlock') s += c.living().reduce((t, f) => t + c.previewDamage(v, c.player.block, f), 0);
           else if (op === 'dmgAllFallen') s += c.fallenFoe().maxHp * n / 100 * c.living().length;

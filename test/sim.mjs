@@ -363,7 +363,7 @@ ok('cards that choose and gamble: Fork, Prism Flask, Wild Surge, Riposte, Cataly
   c.playCard(c.hand.findIndex((x) => x.id === 'prismflask'), 0, 3); assert.equal(f.st.oil, 3); const hp = f.hp;
   c.playCard(c.hand.findIndex((x) => x.id === 'prismflask'), 0, 0); assert.equal(f.hp, hp - 12, 'oil, then fire: the choice sets off the reaction'); assert.equal(f.st.burn, 4);
   const s = one(['wildsurge'], ['golem'], ['wildsurge']); s.draw.push(...s.hand.splice(1)); s.draw.push({ uid: 999, id: 'heavy', up: false }); s.cardCount++;
-  const sh = s.foes[0].hp; s.playCard(0); assert.equal(s.foes[0].hp, sh - 16, 'Heavy Swing came off the top and was played'); assert.equal(s.energy, 2, 'for nothing'); assert.equal(s.played, 2); invariants(s);
+  const sh = s.foes[0].hp; s.playCard(0); assert.equal(s.foes[0].hp, sh - 18, 'Heavy Swing came off the top and was played'); assert.equal(s.energy, 2, 'for nothing'); assert.equal(s.played, 2); invariants(s);
   const r = one(['riposte', 'riposte'], ['golem'], ['riposte', 'riposte']), rg = r.foes[0]; let rh = rg.hp;
   r.playCard(0, 0); assert.equal(rg.hp, rh, 'it was not attacking'); rg.intent = { n: 'Crush', atk: 17 }; r.playCard(0, 0); assert.equal(rg.hp, rh - 17);
   const k = one(['catalyst', 'laststand'], ['golem'], ['catalyst', 'laststand']), kg = k.foes[0]; kg.st.burn = 3; kg.st.wet = 2; kg.st.chill = 1;
@@ -445,9 +445,9 @@ ok('many hits multiply what answers a hit: Venom Coat, Oiled Blades, Bladework, 
   const o = one(['oiled', 'fangs', 'flare'], ['troll'], ['oiled', 'fangs', 'flare']), t = o.foes[0]; t.hp = t.maxHp = 90;
   o.playCard(0); o.playCard(o.hand.findIndex((x) => x.id === 'fangs'), 0); assert.equal(t.st.oil, 2); const hp = t.hp;
   o.playCard(o.hand.findIndex((x) => x.id === 'flare'), 0); assert.ok(hp - t.hp >= 8 + 6, 'the Oil goes up, then the flare lands');
-  const v = cardView({ id: 'heavy', ench: 'splintered' }); assert.deepEqual(v.fx, [['dmg', 8, 2]]);
+  const v = cardView({ id: 'heavy', ench: 'splintered' }); assert.deepEqual(v.fx, [['dmg', 9, 2]]);
   const s = one([{ id: 'heavy', ench: 'splintered' }, 'envenom'], ['troll'], ['envenom', 'heavy']), st = s.foes[0]; st.hp = st.maxHp = 90; s.energy = 9;
-  s.playCard(s.hand.findIndex((x) => x.id === 'envenom')); s.playCard(s.hand.findIndex((x) => x.id === 'heavy'), 0); assert.equal(st.hp, 74); assert.equal(st.st.poison, 2, 'two hits where there was one');
+  s.playCard(s.hand.findIndex((x) => x.id === 'envenom')); s.playCard(s.hand.findIndex((x) => x.id === 'heavy'), 0); assert.equal(st.hp, 72); assert.equal(st.st.poison, 2, 'two hits where there was one');
   const h = one(['hundred'], ['troll'], ['hundred'], { stats: { atk: 2 } }), ht = h.foes[0]; ht.hp = ht.maxHp = 90; h.playCard(0, 0); assert.equal(ht.hp, 90 - 24, 'eight cuts of 1, each with the hero\'s Attack');
 });
 
@@ -476,7 +476,7 @@ ok('cards that play cards: Muster, Coronation, Blade Storm, and a turn that feed
 ok('traps spring once a turn: Reaping on a kill, Sparked on a reaction, Heralded on a Power, Vengeful after you are hurt', () => {
   const E = (id, ench) => ({ id, ench });
   const c = one(['slash', E('heavy', 'reaping')], ['bat', 'troll', 'bat'], ['slash']), t = c.foes[1]; t.hp = t.maxHp = 100; c.foes[0].hp = 1; c.foes[2].hp = 1;
-  c.playCard(0, 0); assert.ok(t.hp === 84 || c.foes[2].hp <= 0, 'the Reaping card leapt from the deck when the bat died'); assert.equal(c.energy, 2, 'for nothing');
+  c.playCard(0, 0); assert.ok(t.hp === 82 || c.foes[2].hp <= 0, 'the Reaping card leapt from the deck when the bat died'); assert.equal(c.energy, 2, 'for nothing');
   const n = c.discard.filter((x) => x.ench === 'reaping').length; assert.equal(n, 1, 'and went to the discard pile');
   if (c.foes[2].alive) { c.foes[2].hp = 1; c.hand.push({ uid: 990, id: 'slash', up: false }); c.cardCount++; const hp = t.hp; c.playCard(c.hand.length - 1, 2); assert.equal(t.hp, hp, 'once a turn'); }
   const s = one(['oil', 'flare', E('slash', 'sparked')], ['troll'], ['oil', 'flare']), st = s.foes[0]; st.hp = st.maxHp = 100;
@@ -488,6 +488,24 @@ ok('traps spring once a turn: Reaping on a kill, Sparked on a reaction, Heralded
   m.playCard(m.hand.findIndex((x) => x.id === 'thornmail')); assert.equal(m.player.pw.thorns, 6, 'the Mirror played the Power twice');
   m.playCard(m.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(mt.hp, 86, 'the Baton played the first Attack twice'); m.playCard(m.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(mt.hp, 79, 'only the first');
   for (let seed = 1, rare = 0; seed <= 300; seed++) { if (rollRelics(new Rng(seed), 2, []).some((id) => RELICS[id].rare)) rare++; if (seed === 300) assert.ok(rare > 10 && rare < 90, `a rare relic is offered on ${rare} altars in 300`); }
+});
+
+ok('one heavy blow: percentages favour costly Attacks, and there is Energy to pay for them', () => {
+  const E = (id, ench) => ({ id, ench });
+  assert.equal(cardText(cardView(E('heavy', 'mighty'))).replace(/<[^>]+>/g, ''), 'Deal 27 damage.'); assert.equal(cardView(E('heavy', 'colossal')).cost, 3);
+  assert.ok(!enchantsFor({ id: 'slash' }).includes('mighty') && !enchantsFor({ id: 'flurry' }).includes('colossal'), 'percentages are for cards that cost 2 or more');
+  const c = one(['heavyhand', 'heavy', 'slash', 'windup', 'maul'], ['troll'], ['heavyhand', 'heavy', 'slash', 'windup', 'maul'], { relics: ['gauntlet'] }), t = c.foes[0]; t.hp = t.maxHp = 400; c.energy = 9;
+  const play = (id) => c.playCard(c.hand.findIndex((x) => x.id === id), 0); let hp = t.hp;
+  play('heavyhand'); play('slash'); assert.equal(t.hp, hp -= 7, 'a 1-cost Attack gains nothing');
+  play('heavy'); assert.equal(t.hp, hp -= 36, '18, and 50% from the power and 50% from the Gauntlet');
+  play('windup'); play('maul'); assert.equal(t.hp, hp -= 27 * 2 * 3, 'tripled once'); assert.equal(c.player.pw.windup, undefined);
+  const x = one(['hammerfall'], ['troll'], ['hammerfall']), xt = x.foes[0]; xt.hp = xt.maxHp = 400; x.energy = 4; x.playCard(0, 0); assert.equal(xt.hp, 400 - 52, 'one blow of 13 for each of 4 Energy'); assert.equal(x.energy, 0);
+  const e = one(['reserves', 'capacitor', 'overclock'], ['golem'], ['reserves', 'capacitor', 'overclock'], { relics: ['dynamo', 'cell'] }); assert.equal(e.energy, 4, 'the Dynamo');
+  e.playCard(e.hand.findIndex((k) => k.id === 'reserves')); e.playCard(e.hand.findIndex((k) => k.id === 'overclock')); assert.equal(e.energy, 2);
+  e.endTurn(); assert.equal(e.energy, 3 + 1 + 1 + 2 + 2, 'three, the Dynamo, Deep Reserves, two kept by the Storm Cell, two from Overclock');
+  const f = one(['skyfall'], ['troll'], ['skyfall'], { relics: ['flywheel'] }); f.playCard(0, 0); assert.equal(f.energy, 1, 'the Flywheel pays back 1');
+  let big = 0, small = 0; for (let s = 1; s <= 600; s++) { if (rollEnchants(new Rng(s), { id: 'maul' }, 3).some((k) => ENCHANTS[k].free || k === 'eager')) big++; if (rollEnchants(new Rng(s), { id: 'jab' }, 3).some((k) => ENCHANTS[k].free || k === 'eager')) small++; }
+  assert.ok(big > small * 1.5, `a costly card is offered a free-play enchantment more often (${big} against ${small} in 600)`);
 });
 
 console.log('levels and rivals in battle');
