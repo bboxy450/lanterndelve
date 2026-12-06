@@ -90,6 +90,7 @@ function fight(o, title) {
             if (result === 'win') {
               r.hero.hp = info.hp; r.hero.gold += info.gold; r.stats.gold += info.gold; afterWin(r, o);
               for (const id of World.takeSpoils(r, info.combat)) { toast(`Unearthed: ${RELICS[id].name}`); sfx.buff(); }
+              if (G.auto) for (const k of World.drinkIfHurt(r)) { toast(`Drank a ${POTIONS[k].name}: +${POTIONS[k].heals} HP`); sfx.heal(); } // with Auto fights on, the belt is the player's to manage too
               const drop = World.potionDrop(r); if (drop) toast(`Found a potion: ${POTIONS[drop].name}`);
               G.view.syncVisibility();
             } else r.hero.hp = 0;

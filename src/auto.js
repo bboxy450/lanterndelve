@@ -53,7 +53,7 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
     run.stats.fights++;
     if (tally) { const t = (tally[World.guardTier(o)] ||= { n: 0, lost: 0, died: 0, week: 0 }); t.n++; t.week += run.week; if (c.over === 'lose') t.died++; else t.lost += h.hp - c.player.hp; }
     if (c.over === 'lose') { h.hp = 0; killer = `${o.kind}${o.kind === 'rival' ? ' L' + o.level : ''} in ${World.biomeAt(run.world, o.x, o.y)}`; return false; }
-    h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o); World.takeSpoils(run, c); World.potionDrop(run);
+    h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o); World.takeSpoils(run, c); World.drinkIfHurt(run); World.potionDrop(run);
     World.gainXp(run, World.xpFor(o));
     while (h.pending > 0) { const k = World.skillChoices(run)[0]; if (k) World.applySkill(run, k); h.pending--; }
     h.gains.length = 0;

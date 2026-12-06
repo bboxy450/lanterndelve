@@ -346,8 +346,11 @@ model picking reward cards against the built-in rule on the same seeds.
   costly Attacks get, more Energy, and free-play enchantments offered three times as often on costly
   cards. Worldsplitter decks win 7 points above their heroes; Needle Rain and Cloudburst still lead
   per Energy.
-- **Potions.** The built-in player's rule is plain: heal at 40% health, open a warden, herald or King
-  fight with everything else, otherwise wait until it is at half health.
+- **Potions.** The built-in player's first rule was too tight: outside warden fights it only drank at
+  40% health, so in play the belt sat full and the next bottle found was lost. It now heals as soon as a
+  healing potion would not be wasted and it is at 60% or less (between fights too), opens a warden,
+  herald or King fight with the rest, uses one whenever the belt is full, and drinks when at half health
+  or when the blow coming would kill.
 
 ## Not done yet
 

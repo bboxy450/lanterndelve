@@ -517,6 +517,12 @@ export function takeSpoils(run, c) {
   for (let i = 0; i < c.spoils.relics; i++) { const id = rollRelics(run.rng, 1, ownedRelics(h))[0]; if (id) { gainRelic(run, id); got.push(id); } }
   return got;
 }
+// Between fights the built-in player drinks a healing potion when it would not be wasted and the hero
+// is at 60% health or less. Returns the potions drunk.
+export function drinkIfHurt(run) {
+  const h = run.hero, drunk = [];
+  for (;;) { const i = h.potions.findIndex((k) => POTIONS[k].anywhere && h.maxHp - h.hp >= POTIONS[k].heals); if (i < 0 || h.hp > h.maxHp * 0.6) return drunk; const [k] = h.potions.splice(i, 1); h.hp += POTIONS[k].heals; drunk.push(k); }
+}
 // One fight in five leaves a potion, if there is room for it.
 export function potionDrop(run) { const key = run.rng.chance(0.2) && potionRoom(run.hero) > 0 ? rollPotions(run.rng, 1)[0] : null; if (key) run.hero.potions.push(key); return key; }
 // The Apothecary's shelf: three potions, new each week.

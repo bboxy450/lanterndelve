@@ -104,7 +104,9 @@ Gloom King. A journey is about sixty days and ninety fights.
   or more, and Wind Up triples the next one. Maul, Worldsplitter, Giant Killer and Hammerfall (all your
   Energy in one blow) are there to be multiplied. Deep Reserves, Capacitor, Overclock, Stored Lightning,
   the Brass Dynamo, the Flywheel and the Storm Cell give Energy or keep what you did not spend.
-- **Potions.** Three bottles on your belt, free to use in a fight, each aiming itself: healing, fire,
+- **Potions.** Three bottles on your belt, free to use in a fight, each aiming itself (with Auto on
+  the built-in player uses them for you: it heals when hurt, opens hard fights with the rest, and never
+  sits on a full belt): healing, fire,
   frost, Energy, Might, poison, a card played twice, the top three cards of your deck for nothing, and
   Phoenix Tears, which breaks instead of you dying. One fight in five leaves one; merchants and the
   Keep's Apothecary sell them; Brew and Field Alchemy make them; Unearth digs up a relic and leaves

@@ -698,16 +698,20 @@ export function rankMoves(c) {
   }
   return out.sort((a, b) => b.score - a.score);
 }
-// When the built-in player reaches for the belt: the first potion it would use now, or -1. It heals
-// when badly hurt, opens a fight against a warden, a herald or the King with everything it has, and
-// otherwise saves its bottles until it is in trouble.
+// When the built-in player reaches for the belt: the potion it would use now, or -1. Its rule:
+//   a healing potion as soon as it would not be wasted and the hero is at 60% health or less;
+//   the others at the start of a fight against a warden, a herald or the King, or whenever the belt is
+//   full (a full belt cannot take the next bottle found), or when the hero is at half health or less,
+//   or when what the foes are about to do would kill.
 export function botPotion(c) {
   if (c.over) return -1;
-  const p = c.player, hurt = p.hp / p.maxHp, big = c.foes.some((f) => f.def.elite || f.def.boss);
-  const heal = c.potions.findIndex((k) => POTIONS[k].heals);
-  if (heal >= 0 && hurt <= 0.4) return heal;
-  if ((big && c.turn === 1) || hurt <= 0.5) return c.potions.findIndex((k) => !POTIONS[k].heals && !POTIONS[k].passive);
-  return -1;
+  const p = c.player, full = c.potions.length >= c.slots;
+  const heal = c.potions.findIndex((k) => POTIONS[k].heals && p.maxHp - p.hp >= POTIONS[k].heals);
+  if (heal >= 0 && (p.hp <= p.maxHp * 0.6 || full)) return heal;
+  const other = c.potions.findIndex((k) => !POTIONS[k].heals && !POTIONS[k].passive);
+  if (other < 0) return -1;
+  const big = c.foes.some((f) => f.def.elite || f.def.boss), coming = c.living().reduce((s, f) => { const v = c.intentView(f); return s + (v.frozen ? 0 : v.atk * v.times); }, 0);
+  return (c.turn === 1 && big) || full || p.hp <= p.maxHp * 0.5 || coming >= p.hp + p.block ? other : -1;
 }
 export function botTurn(c) {
   for (let guard = 60; !c.over && guard > 0; guard--) { const m = rankMoves(c)[0]; if (!m) break; c.playCard(m.i, m.target, m.choice); }

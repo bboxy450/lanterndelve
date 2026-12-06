@@ -527,6 +527,10 @@ ok('potions: used for nothing, aimed by themselves, brewed by cards, and the Pho
   assert.equal(got.length, 1); assert.equal(World.ownedRelics(h).length, relics + 1); assert.equal(h.deck.length, deck - 1, 'Unearth is gone from the deck for good'); assert.deepEqual(h.potions, ['fire', 'iron']);
   assert.equal(World.potionRoom(h), 1); assert.equal(World.apothecary(run).length, 3); assert.deepEqual(World.loadRun(World.saveRun(run)).hero.potions, h.potions);
   const k = withBelt(['slash'], ['king'], ['slash'], ['red', 'might']); assert.equal(botPotion(k), 1, 'against the King it opens with what it has'); k.usePotion(1); assert.equal(botPotion(k), -1); k.player.hp = 20; assert.equal(botPotion(k), 0, 'and heals when badly hurt');
+  const o = withBelt(['slash'], ['wolf'], ['slash'], ['fire', 'iron', 'red']); assert.equal(botPotion(o), 0, 'a full belt is not sat on: one bottle goes at the start of any fight'); o.usePotion(0); assert.equal(botPotion(o), -1, 'and the rest are kept');
+  o.player.hp = 60; assert.equal(botPotion(o), -1, 'a healing potion is not wasted on a scratch'); o.player.hp = 40; assert.equal(o.potions[botPotion(o)], 'red');
+  o.usePotion(botPotion(o)); o.foes[0].intent = { n: 'Doom', atk: 200 }; assert.equal(o.potions[botPotion(o)], 'iron', 'and it drinks when the blow coming would kill');
+  h.potions = ['red', 'fire']; h.hp = 20; assert.deepEqual(World.drinkIfHurt(run), ['red']); assert.equal(h.hp, 40); assert.deepEqual(h.potions, ['fire']); h.hp = h.maxHp - 5; h.potions = ['red']; assert.deepEqual(World.drinkIfHurt(run), []);
   for (const [key, P] of Object.entries(POTIONS)) assert.ok(P.name && P.text && P.price > 0 && (P.passive || P.fx.length), key);
 });
 
