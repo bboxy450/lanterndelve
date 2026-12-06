@@ -284,9 +284,11 @@ Over 400 bot journeys every herald is met (2.95 a journey) and none wins its fig
   Dawnlit and three new ones, Deepened (its power is 1 stronger), Warded (6 Block when played) and
   Banked (1 Energy next turn). Eager's weight went from 1 to 0.3: it is offered on a power 2.5% of the
   time. The operator's rule for this game: mechanics that break it are welcome; sure things are not.
-- Cards now say what a status is worth: Poison "(2 damage every turn, for good)", a stun "it loses its
-  next turn", Frozen adds "the next hit on it deals double", Weakened "(it hits 25% softer)", Exposed
-  "(it takes 50% more)". The choice model had passed over these cards on their old text.
+- Wording. The choice model passed over Poison and stun cards on their text, so for one version the
+  cards spelled each status out in brackets. The operator found that cluttered: a card is terse again
+  ("Apply 1 Weakened to ALL foes. Exhaust.") and pointing at any card shows a column beside it that
+  explains its enchantment, its element, any card it makes and every keyword it uses (`KEYWORDS` and
+  `cardKeys` in data.js).
 
 ## Not done yet
 

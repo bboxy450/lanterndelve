@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, RELICS, SLOTS, LOOKS, FOES, ENCHANTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
+import { cardView, cardText, cardKeys, RELICS, SLOTS, LOOKS, FOES, ENCHANTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model, vox, Vox } from './models.js';
 import { hash2 } from './util.js';
@@ -114,6 +114,28 @@ export function cardArt(v) {
   return cardArts.get(key);
 }
 
+// --- beside a card: what its words mean ----------------------------------------------------------------
+// Point at any card, anywhere, and its enchantment, element and every keyword on it are spelled out in
+// a column next to it (to the left when there is no room on the right).
+let keysFor = null;
+export function showKeys(card) {
+  let box = $('#keys');
+  if (!card) { keysFor = null; box?.remove(); return; }
+  const keys = cardKeys(cardView(card.inst));
+  if (!keys.length) { showKeys(null); return; }
+  if (!box) { box = el('div'); box.id = 'keys'; document.body.appendChild(box); }
+  keysFor = card;
+  box.innerHTML = keys.map(([name, what, color]) => `<div class="panel key"><b style="color:${color}">${name}</b>${what}</div>`).join('');
+  const place = () => { // after the card has settled: a hovered card in the hand grows and lifts
+    if (keysFor !== card || !card.isConnected) return;
+    const r = card.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, right = r.right + 12 + w <= innerWidth;
+    box.style.left = `${Math.max(6, right ? r.right + 12 : r.left - 12 - w)}px`; box.style.top = `${Math.max(6, Math.min(innerHeight - h - 6, r.top))}px`; box.style.visibility = 'visible';
+  };
+  box.style.visibility = 'hidden'; setTimeout(place, 110); setTimeout(place, 260);
+}
+addEventListener('pointermove', () => { if (keysFor && (!keysFor.isConnected || !keysFor.matches(':hover'))) showKeys(null); });
+addEventListener('pointerdown', () => showKeys(null));
+
 export function cardEl(inst, calc) {
   const v = cardView(inst);
   const e = el('div', `card ${v.type} ${v.rarity}${v.upgraded ? ' up' : ''}`);
@@ -122,7 +144,8 @@ export function cardEl(inst, calc) {
   if (v.cost < 0) e.querySelector('.cost').classList.add('hidden');
   if (v.el) { const E = ELEMENTS[v.el]; e.insertAdjacentHTML('beforeend', `<div class="elchip" style="--el:${E.color}">${icon(E.icon, '#14121c', 2)}</div>`); e.style.setProperty('--el', E.color); e.classList.add('elemental'); }
   if (v.ench) { const E = ENCHANTS[v.ench]; e.classList.add('ench'); e.style.setProperty('--ec', E.color); e.insertAdjacentHTML('beforeend', `<div class="rune">${icon('star', '#14121c', 2)}</div>`); tipOn(e.querySelector('.rune'), () => `<h4>${E.name}</h4>${E.text}`); }
-  e.dataset.id = inst.id;
+  e.dataset.id = inst.id; e.inst ||= inst;
+  e.addEventListener('pointerenter', () => showKeys(e));
   return e;
 }
 

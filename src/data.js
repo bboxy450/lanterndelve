@@ -193,7 +193,7 @@ export const POWERS = {
   ember: ['Burning Aura', 'At the start of your turn, apply {n} Burn to every foe.'],
   vigil: ['Vigil', 'At the start of your turn, gain {n} Block.'],
   kindle: ['Kindling', 'Your attacks apply {n} Burn with every hit.'],
-  envenom: ['Venom Coat', 'Your attacks apply {n} Poison with every hit. Poison deals its damage every turn, for good.'],
+  envenom: ['Venom Coat', 'Your attacks apply {n} Poison with every hit.'],
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
@@ -210,7 +210,7 @@ export const POWERS = {
   well: ['Wellspring', 'The first Water card you play each turn gives {n} Energy.'],
   echo: ['Ripple', 'Your next card takes effect twice.'],
   caller: ['Stormcaller', 'Whenever you play a Storm card, a random foe takes {n} Storm damage.'],
-  bramble: ['Bramble Skin', 'When a foe hits you, it gains {n} Poison (damage every turn, for good).'],
+  bramble: ['Bramble Skin', 'When a foe hits you, it gains {n} Poison.'],
   memory: ['Ashen Ledger', 'Whenever a card is Exhausted during your turn, draw {n} card.'],
   resonance: ['Resonance', 'Whenever one of your cards sets off a reaction, draw {n} card.'],
   fury: ['Inner Fire', 'At the start of your turn, gain {n} Might.'],
@@ -236,6 +236,42 @@ export function cardView(inst) {
   const base = CARDS[inst.id], e = inst.ench && ENCHANTS[inst.ench];
   const v = !inst.up || !base.up ? { ...base, upgraded: false, plus: inst.plus || 0 } : { ...base, ...base.up, name: base.name + '+', upgraded: true, plus: inst.plus || 0 };
   return e ? { ...v, ...e.edit(v), ench: inst.ench, name: `${e.name} ${v.name}` } : v;
+}
+
+// --- what the words on a card mean ---------------------------------------------------------------------
+// A card names its effects in a word or two; the meaning is shown beside the card when you point at it.
+// [name, what it means, colour, the words on a card that call for it].
+export const KEYWORDS = [
+  ['Block', 'Soaks damage. It is gone at the start of your next turn.', '#7fc4ff', /\bBlock\b/],
+  ['Might', 'Every point adds 1 damage to each hit.', '#ff9a5a', /\bMight\b/],
+  ['Weakened', 'Its attacks deal 25% less. Lasts that many turns.', '#9ad0ff', /Weakened/],
+  ['Exposed', 'It takes 50% more attack damage. Lasts that many turns.', '#ff7ad0', /Exposed/],
+  ['Burn', 'Deals its amount at the start of the turn, through Block, then drops by 1. Oil explodes on it, Water scalds it, Frost puts it out.', '#ff9a3a', /\bBurn\b/],
+  ['Wet', 'Storm conducts through it: double damage, arcing to the others. Frost freezes it. Fire turns it to steam. Lasts that many turns.', '#4aa8ff', /\bWet\b/],
+  ['Oil', 'Fire or Storm sets it off: 4 damage for each Oil, half to the other foes.', '#d9a92c', /\bOil\b/],
+  ['Chill', 'Its attacks deal that much less. Water freezes it, Fire melts it. Drops by 1 each turn.', '#9fe8ff', /\bChill\b/],
+  ['Frozen', 'Stunned in ice: it loses its next turn and what it meant to do. The next hit on it deals double.', '#e8fbff', /Freeze|Frozen/],
+  ['Stun', 'It loses its next turn, and what it meant to do is forgotten. Nobody is stunned twice running; a warden shakes off the next two.', '#ffe08a', /\bStun/],
+  ['Poison', 'Deals its amount at the start of every turn, through Block. Poison never fades.', '#9be07a', /Poison/],
+  ['Exhaust', 'Once played, it is gone for the rest of the battle.', '#b4bad2', /\bExhaust/],
+  ['Stays in hand', 'It is not discarded at the end of your turn.', '#a8c070', /Stays in hand|stay in hand|Keep your hand|keep your/],
+  ['Toss', 'Discarded from your hand by a card, not by the turn ending. Some cards do something when tossed.', '#e4ecff', /\b[Tt]oss/],
+  ['Fleeting', 'Gone for the battle once played, tossed, or left in hand at the end of the turn.', '#e4ecff', /Fleeting/],
+  ['Fallen foe', 'A slain foe leaves its bones on the field. A card that spends one takes the largest.', '#e9e2cc', /fallen foe|foe dies/],
+  ['Energy', 'You have 3 each turn. What you do not spend is lost.', '#ffb347', /\bEnergy\b/],
+];
+const ELEMENT_WORD = { fire: 'Sets off Oil, turns Wet to steam, melts Chill and ice.', water: 'Scalds a Burning foe and freezes a Chilled one.', frost: 'Freezes a Wet foe and puts out Burn.', storm: 'Sets off Oil and conducts through Wet.',
+  oil: 'Explodes when Fire or Storm touches it.', earth: 'Holds cards in hand, stuns and poisons.', air: 'Swift: cheap blades, tosses and redraws.' };
+// Everything worth explaining about a card: [name, text, colour] for its enchantment, its element, the
+// card it makes, and each keyword its text uses.
+export function cardKeys(v) {
+  const out = [], text = cardText(v).replace(/<[^>]+>/g, '');
+  if (v.ench) out.push([ENCHANTS[v.ench].name, ENCHANTS[v.ench].text, ENCHANTS[v.ench].color]);
+  if (v.x) out.push(['X', 'It spends all the Energy you have, and its effect happens once for each.', '#ffb347']);
+  if (v.el) out.push([`${ELEMENTS[v.el].name} card`, ELEMENT_WORD[v.el], ELEMENTS[v.el].color]);
+  for (const [, , x] of v.fx.filter(([op]) => op === 'make')) out.push([CARDS[x].name, `Costs ${CARDS[x].cost}. ${cardText(CARDS[x]).replace(/<[^>]+>/g, '')}`, '#e4ecff']);
+  for (const [name, what, color, re] of KEYWORDS) if (re.test(text)) out.push([name, what, color]);
+  return out;
 }
 
 // --- enchantments -------------------------------------------------------------------------------------
@@ -323,11 +359,11 @@ export function cardText(card, calc) {
     else if (op === 'oilAll') out.push(`Apply ${m('oil', n)} Oil to ALL foes.`);
     else if (op === 'chill') out.push(`Apply ${m('chill', n)} Chill.`);
     else if (op === 'chillAll') out.push(`Apply ${m('chill', n)} Chill to ALL foes.`);
-    else if (op === 'freeze') out.push('Freeze it: it loses its next turn, and the next hit on it deals double.');
-    else if (op === 'stun') out.push('Stun it: it loses its next turn.');
-    else if (op === 'stunAll') out.push('Stun ALL foes: each loses its next turn.');
-    else if (op === 'poison') out.push(`Apply <b>${n}</b> Poison (${n} damage every turn, for good).`);
-    else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes (${n} damage every turn, for good).`);
+    else if (op === 'freeze') out.push('Freeze the target.');
+    else if (op === 'stun') out.push('Stun the target.');
+    else if (op === 'stunAll') out.push('Stun ALL foes.');
+    else if (op === 'poison') out.push(`Apply <b>${n}</b> Poison.`);
+    else if (op === 'poisonAll') out.push(`Apply <b>${n}</b> Poison to ALL foes.`);
     else if (op === 'dmgRandom') out.push(`Deal ${hi(n, d(n))} damage to a random foe${x > 1 ? ` ${x} times` : ''}.`);
     else if (op === 'chain') out.push(`Deal ${hi(n, d(n))} damage. It leaps to every other foe, losing <b>${x}</b> each leap.`);
     else if (op === 'dmgUnaware') out.push(`Deal ${hi(n, d(n))} damage. Double if the foe is not about to attack.`);
@@ -353,9 +389,9 @@ export function cardText(card, calc) {
     else if (op === 'empowerHand') out.push(`Attacks in your hand deal <b>${n}</b> more for the rest of the battle.`);
     else if (op === 'delay') out.push('Next turn: ' + cardText({ ...card, fx: n, choose: null, exhaust: false, retain: false, grow: 0, ramp: 0, onDiscard: null }, calc));
     else if (op === 'doubleBurn') out.push("Double the target's Burn.");
-    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed (it takes 50% more).`);
-    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened (it hits 25% softer).`);
-    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weakened to ALL foes (they hit 25% softer).`);
+    else if (op === 'vuln') out.push(`Apply <b>${n}</b> Exposed.`);
+    else if (op === 'weak') out.push(`Apply <b>${n}</b> Weakened.`);
+    else if (op === 'weakAll') out.push(`Apply <b>${n}</b> Weakened to ALL foes.`);
     else if (op === 'str') out.push(`Gain <b>${n}</b> Might.`);
     else if (op === 'draw') out.push(`Draw <b>${n}</b> ${plural(n, 'card')}.`);
     else if (op === 'energy') out.push(`Gain <b>${n}</b> Energy.`);

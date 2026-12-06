@@ -8,7 +8,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
+import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
 import { Combat, botTurn, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
@@ -60,6 +60,16 @@ ok('every card has rules text, and upgrades change something', () => {
     const up = cardView({ id: c.id, up: true });
     if (c.up) assert.notDeepEqual({ fx: up.fx, cost: up.cost, choose: up.choose }, { fx: c.fx, cost: c.cost, choose: c.choose }, c.id);
   }
+});
+ok('cards are terse, and their words are explained beside them', () => {
+  const names = (id, ench) => cardKeys(cardView({ id, ench })).map((k) => k[0]);
+  assert.equal(cardText(cardView({ id: 'glare' })).replace(/<[^>]+>/g, ''), 'Apply 1 Weakened to ALL foes. Exhaust.');
+  assert.deepEqual(names('glare'), ['Weakened', 'Exhaust']);
+  assert.deepEqual(names('thornlash'), ['Earth card', 'Poison']); assert.deepEqual(names('hoarfrost'), ['Frost card', 'Frozen', 'Exhaust']);
+  assert.deepEqual(names('palm'), ['Air card', 'Throwing Knife', 'Toss']); assert.deepEqual(names('slash', 'kindled'), ['Kindled', 'Fire card', 'Burn']);
+  assert.deepEqual(names('maelstrom').slice(0, 2), ['X', 'Storm card']); assert.ok(names('stonefist').includes('Stun')); assert.ok(names('envenom').includes('Poison'));
+  for (const c of Object.values(CARDS)) { assert.ok(!/\(.*%/.test(cardText(cardView({ id: c.id }))), `${c.id} explains a status on the card`); for (const k of cardKeys(cardView({ id: c.id }))) assert.ok(k[0] && k[1] && k[2], c.id); }
+  for (const k of KEYWORDS) assert.ok(Object.values(CARDS).some((c) => k[3].test(cardText(cardView({ id: c.id })).replace(/<[^>]+>/g, ''))), `no card uses the word ${k[0]}`);
 });
 ok('foe groups name real foes, patterns name real moves', () => {
   for (const g of Object.values(GROUPS).flat()) for (const k of g) assert.ok(FOES[k], k);

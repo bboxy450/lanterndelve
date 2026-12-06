@@ -90,6 +90,11 @@
   const result = await G.autoBattle();
   check(result === 'win', 'the opening fight is winnable (got ' + result + ')');
   await until(() => document.querySelector('#modal .cards .pick'), 'the reward');
+  // pointing at a card spells out its words beside it
+  const shown = document.querySelector('#modal .cards .card'); shown.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false }));
+  await sleep(320);
+  const keys = document.querySelector('#keys'), need = (await import('./src/data.js')).cardKeys((await import('./src/data.js')).cardView(shown.inst)).length;
+  check(need === 0 ? !keys : keys && keys.querySelectorAll('.key').length === need && keys.style.visibility === 'visible', `the card's ${need} words are explained beside it`);
   document.querySelector('#modal .cards .pick').click();
   await idle();
   check(h.deck.length === 11, 'the reward card joined the deck');

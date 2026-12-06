@@ -214,3 +214,7 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 /* the Auto toggle sits above End Turn */
 #autoplay { position: absolute; right: 22px; bottom: 214px; font-size: 13px; padding: 8px 14px 9px; } #autoplay.on { background: var(--green); color: #0b2412; }
 #autofights.on { background: var(--green); color: #0b2412; }
+/* beside a card: what its words mean */
+#keys { position: fixed; z-index: 90; width: 236px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
+#keys .key { padding: 8px 10px 9px; font-size: 14px; line-height: 1.22; color: var(--text); text-align: left; }
+#keys .key b { display: block; font: 700 12px 'Silk'; text-transform: uppercase; margin-bottom: 3px; }
