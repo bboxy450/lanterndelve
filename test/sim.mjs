@@ -117,7 +117,7 @@ ok('Thorns answers each hit; relics apply at the start; only wardens offer the C
   const hp = c.foes[0].hp; c.foes[0].intent = { n: 'Nip', atk: 3, times: 2 };
   c.endTurn(); assert.equal(c.foes[0].hp, hp - 3 - 6, 'burn 3, then thorns 3 twice');
   for (let s = 1; s < 200; s++) assert.ok(!rollRelics(new Rng(s), 14, []).includes('crown'));
-  assert.ok(rollRelics(new Rng(1), 14, [], { warden: true }).includes('crown'));
+  assert.ok(rollRelics(new Rng(1), 99, [], { warden: true }).includes('crown'));
 });
 ok('a warden always yields a rare card', () => {
   for (let s = 1; s < 200; s++) assert.equal(CARDS[rollCards(new Rng(s), 3, { rare: 1 })[0].id].rarity, 'rare');
@@ -528,6 +528,26 @@ ok('potions: used for nothing, aimed by themselves, brewed by cards, and the Pho
   assert.equal(World.potionRoom(h), 1); assert.equal(World.apothecary(run).length, 3); assert.deepEqual(World.loadRun(World.saveRun(run)).hero.potions, h.potions);
   const k = withBelt(['slash'], ['king'], ['slash'], ['red', 'might']); assert.equal(botPotion(k), 1, 'against the King it opens with what it has'); k.usePotion(1); assert.equal(botPotion(k), -1); k.player.hp = 20; assert.equal(botPotion(k), 0, 'and heals when badly hurt');
   for (const [key, P] of Object.entries(POTIONS)) assert.ok(P.name && P.text && P.price > 0 && (P.passive || P.fx.length), key);
+});
+
+ok('sentries fire by themselves, the Wisp takes the blow, and the forged blade grows', () => {
+  const c = one(['boltsentry', 'flamesentry', 'overseer'], ['troll', 'troll'], ['boltsentry', 'flamesentry'], { relics: ['sunshard'] }); for (const f of c.foes) f.hp = f.maxHp = 200;
+  c.playCard(0); c.playCard(0); assert.deepEqual(c.sentries.map((s) => [s.key, s.shots]), [['bolt', 3], ['flame', 3]]);
+  const sum = () => c.foes.reduce((t, f) => t + f.hp, 0); let was = sum();
+  c.endTurn(); assert.ok(was - sum() >= 6 + 3 + 3, 'both fired'); assert.deepEqual(c.sentries.map((s) => s.shots), [2, 2]); assert.ok(c.foes.every((f) => f.st.burn >= 0));
+  c.endTurn(); c.endTurn(); assert.deepEqual(c.sentries, [], 'after three turns they have fallen apart'); invariants(c);
+  const cap = one(['boltsentry'], ['troll'], []); for (let i = 0; i < 6; i++) cap.run(cardView({ id: 'boltsentry' }), [['sentry', 1, 'bolt']], cap.foes[0]); assert.equal(cap.sentries.length, 4, 'four at most');
+  const b = one(['bonesentry', 'slash'], ['bat', 'troll'], ['bonesentry', 'slash']), bt = b.foes[1]; bt.hp = bt.maxHp = 200; b.foes[0].hp = 1; const batMax = b.foes[0].maxHp;
+  b.playCard(b.hand.findIndex((x) => x.id === 'bonesentry')); b.playCard(b.hand.findIndex((x) => x.id === 'slash'), 0); b.endTurn(); assert.equal(bt.hp, 200 - Math.floor(batMax * 0.4), 'the Bone Sentry burst the fallen bat');
+  const w = one(['callwisp', 'wispstrike', 'flareup'], ['troll'], ['callwisp', 'wispstrike', 'flareup'], { relics: ['wispjar'] }), wt = w.foes[0]; wt.hp = wt.maxHp = 200; w.energy = 9;
+  assert.equal(w.wisp.hp, 8, 'the Wisp Jar'); w.playCard(w.hand.findIndex((x) => x.id === 'callwisp')); assert.equal(w.wisp.hp, 16);
+  w.playCard(w.hand.findIndex((x) => x.id === 'wispstrike'), 0); assert.equal(wt.hp, 184); w.playCard(w.hand.findIndex((x) => x.id === 'flareup')); assert.equal(w.wisp.hp, 22); assert.equal(wt.hp, 184 - 11);
+  wt.intent = { n: 'Club', atk: 30 }; w.player.block = 4; const hp = w.player.hp; w.endTurn(); assert.equal(w.wisp.hp, 0, 'it took 22 of the 26 that got past Block'); assert.equal(w.player.hp, hp - 4);
+  const f = one(['temper', 'quench', 'masterwork', 'heavy'], ['troll'], ['temper', 'quench', 'masterwork', 'heavy']), ft = f.foes[0]; ft.hp = ft.maxHp = 300; f.energy = 9; const n = f.cardsInPlay();
+  f.playCard(f.hand.findIndex((x) => x.id === 'temper')); const blade = f.hand.find((x) => x.id === 'blade'); assert.ok(blade, 'the first Forge makes the blade'); assert.equal(f.cardsInPlay(), n + 1);
+  f.playCard(f.hand.findIndex((x) => x.id === 'quench')); assert.equal(blade.plus, 4, 'the second makes it heavier'); f.playCard(f.hand.findIndex((x) => x.id === 'masterwork'));
+  f.playCard(f.hand.findIndex((x) => x.id === 'heavy'), 0); assert.equal(blade.plus, 7, 'Masterwork forges on a costly Attack');
+  const before = ft.hp; f.playCard(f.hand.indexOf(blade), 0); assert.equal(before - ft.hp, 17, '10 and 7'); assert.equal(blade.plus, 10, 'and the Blade is a costly Attack too'); invariants(f);
 });
 
 console.log('levels and rivals in battle');

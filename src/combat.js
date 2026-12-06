@@ -10,10 +10,10 @@
 //   cards are conserved across the four piles (plus played powers and junk added by foes),
 //   0 <= hp <= maxHp, block >= 0, energy >= 0, and nothing acts after `over` is set.
 
-import { CARDS, FOES, RELICS, POTIONS, POTION_SLOTS, rollPotions, cardView } from './data.js';
+import { CARDS, FOES, RELICS, POTIONS, POTION_SLOTS, SENTRIES, SENTRY_CAP, rollPotions, cardView } from './data.js';
 
 // What makes foes harder: [health per region rank, Might per region rank, health per week gone by].
-export const HARD = [0.38, 1.5, 0.07];
+export const HARD = [0.42, 1.5, 0.07];
 const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
 // Powers that leave a mark with every hit the hero lands: [power, mark].
 const ON_HIT = [['kindle', 'burn'], ['envenom', 'poison'], ['frostbite', 'chill'], ['oiled', 'oil'], ['spray', 'wet']];
@@ -50,7 +50,7 @@ export class Combat {
     this.player = { who: 'player', hp: hero.hp, maxHp: hero.maxHp, block: 0, st: newStatus(), pw: {} };
     // a foe is named by its key in FOES, or given whole (rival heroes are built per fight: heraldDef)
     this.foes = foes.map((entry, i) => {
-      const f = typeof entry === 'string' ? FOES[entry] : entry, land = f.herald ? 0 : rank + (f.elite ? 1 : 0); // a warden stands one rank above its land
+      const f = typeof entry === 'string' ? FOES[entry] : entry, land = f.herald ? 0 : rank + (f.elite ? 2 : f.boss ? 1 : 0); // a warden stands two ranks above its land, the King one above his
       const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (f.herald ? 1 : 1 + HARD[2] * week + HARD[0] * land)) + (f.relics?.includes('heartstone') ? 12 : 0);
       const foe = { who: i, key: f.key, def: f, name: f.name, model: f.model, hp, maxHp: hp, block: 0, st: newStatus(), alive: true, step: f.fixedStart ? 0 : rng.int(f.pattern.length), enraged: false };
       if (f.shuffle) foe.order = rng.shuffle([...f.pattern]); // a rival hero draws its moves like cards
@@ -66,6 +66,7 @@ export class Combat {
     this.hand = []; this.discard = []; this.exhaust = [];
     this.discount = 0; this.played = 0; this.keepAll = false; this.delayed = []; this.reacted = 0; this.tossed = 0;
     this.queue = []; this.depth = 0; this.autos = 0;
+    this.sentries = []; this.wisp = this.has('wispjar') ? { hp: 8 } : null; // devices on the field: [{ key, shots }]; the familiar: { hp }
     // the belt of potions comes into the fight and what is left goes home; `spoils` is what the battle earns beyond gold
     this.potions = [...(hero.potions || [])]; this.slots = POTION_SLOTS + (this.has('satchel') ? 2 : 0); this.spoils = { relics: 0, gone: [] };
     this.cardCount = this.draw.length; this.bounty = 0; // gold earned by cards this battle (Trophy Hunter)
@@ -124,7 +125,11 @@ export class Combat {
     if (this.over || amount <= 0 || !this.up(unit)) return 0;
     const soaked = pierce ? 0 : Math.min(unit.block, amount);
     unit.block -= soaked;
-    const lost = Math.min(unit.hp, amount - soaked);
+    let through = amount - soaked;
+    if (unit === this.player && this.wisp && this.wisp.hp > 0 && through > 0 && !pierce && typeof src === 'number') { // the Wisp stands in the way of a foe's blow
+      const took = Math.min(this.wisp.hp, through); this.wisp.hp -= took; through -= took; this.emit({ t: 'wisp', n: -took, hp: this.wisp.hp });
+    }
+    const lost = Math.min(unit.hp, through);
     unit.hp -= lost;
     this.emit({ t: 'dmg', who: unit.who, src, n: lost, soaked, hp: unit.hp, block: unit.block, kind });
     if (unit === this.player) {
@@ -380,6 +385,13 @@ export class Combat {
     if (--this.depth === 0) this.flush();
     return this.take();
   }
+  // Forge: the first one makes the Warden's Blade; every one after makes it heavier, wherever it lies.
+  forge(n) {
+    let blade = [...this.hand, ...this.draw, ...this.discard].find((k) => k.id === 'blade');
+    if (!blade) { blade = { uid: this.nextUid++, id: 'blade', up: false, plus: 0 }; this.cardCount++; if (this.hand.length < 10) { this.hand.push(blade); this.emit({ t: 'draw', uid: blade.uid }); } else this.discard.push(blade); }
+    else blade.plus = (blade.plus || 0) + n;
+    this.emit({ t: 'forge', n, now: 10 + (blade.plus || 0) });
+  }
   brew(n = 1) { for (let i = 0; i < n && this.potions.length < this.slots; i++) { const key = rollPotions(this.rng, 1)[0]; this.potions.push(key); this.emit({ t: 'brew', key }); } }
 
   // Play a card from the hand. `choice` picks an option on a "Choose one" card.
@@ -441,6 +453,7 @@ export class Combat {
     if (v.type === 'power') { this.cardCount--; this.emit({ t: 'consumed', uid: card.uid }); this.fire('power'); }
     else if (v.exhaust) this.exhaustCard(card);
     else this.discard.push(card);
+    if (p.pw.masterwork && v.type === 'attack' && (v.x || v.cost >= 2) && !this.over) this.forge(p.pw.masterwork); // after the card has landed in its pile, so the Blade can forge itself
     if (this.reacted) this.fire('react');
     if (--this.depth === 0) this.flush();
   }
@@ -495,6 +508,12 @@ export class Combat {
       else if (op === 'dmgIntent') { const it = this.intentView(foe); this.strike(p, foe, it.frozen ? 0 : it.atk * it.times, v); }
       else if (op === 'recall') for (let i = 0; i < n && this.discard.length && this.hand.length < 10; i++) { const c = this.discard.pop(); this.hand.push(c); this.emit({ t: 'draw', uid: c.uid }); }
       else if (op === 'playTop') for (let i = 0; i < n && !this.over; i++) this.playTop();
+      else if (op === 'sentry') for (let i = 0; i < n; i++) { if (this.sentries.length >= SENTRY_CAP) this.sentries.shift(); this.sentries.push({ key: x, shots: SENTRIES[x][1] + (this.has('gearbox') ? 1 : 0) }); this.emit({ t: 'sentry', key: x }); }
+      else if (op === 'sentryBone') { const f = this.fallenFoe(); if (f) { f.corpse = false; this.emit({ t: 'corpse', who: f.who }); for (const o of this.living()) this.hurt(o, Math.floor(f.maxHp * n / 100), { kind: 'blast' }); } else if (this.living().length) this.strike(p, this.rng.pick(this.living()), 5, v); }
+      else if (op === 'summon') { this.wisp ||= { hp: 0 }; this.wisp.hp += n; this.emit({ t: 'wisp', n, hp: this.wisp.hp }); }
+      else if (op === 'dmgWisp') this.strike(p, foe, Math.floor((this.wisp?.hp || 0) * n / 100), v);
+      else if (op === 'dmgWispAll') for (const f of this.living()) this.strike(p, f, Math.floor((this.wisp?.hp || 0) * n / 100), v);
+      else if (op === 'forge') this.forge(n);
       else if (op === 'brew') this.brew(n);
       else if (op === 'relic') this.spoils.relics += n;
       else if (op === 'playAll') for (const card of this[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).slice(0, 12)) this.auto(card);
@@ -547,6 +566,11 @@ export class Combat {
     this.hand = this.hand.filter((c) => held.has(c));
     this.emit({ t: 'discardHand', keep: this.hand.map((c) => c.uid) });
     if (p.pw.granite && this.hand.length) this.addBlock(p, p.pw.granite * this.hand.length);
+    for (const s of [...this.sentries]) { // each sentry fires, then is one shot nearer to falling apart
+      const [, , el, fx] = SENTRIES[s.key];
+      for (let k = 0; k < 1 + (p.pw.overseer || 0) && !this.over && this.living().length; k++) { this.emit({ t: 'fire', key: s.key }); this.run({ id: 'sentry', name: SENTRIES[s.key][0], type: 'sentry', el, cost: 0, target: 'none', fx }, fx, this.living()[0]); }
+      if (--s.shots <= 0) { this.sentries.splice(this.sentries.indexOf(s), 1); this.emit({ t: 'sentry', key: s.key, gone: true }); }
+    }
     this.tickBurn(p);
     this.fade(p);
 
@@ -622,6 +646,11 @@ export function rankMoves(c) {
           else if (op === 'dmgAllBlock') s += c.living().reduce((t, f) => t + c.previewDamage(v, c.player.block, f), 0);
           else if (op === 'dmgAllFallen') s += c.fallenFoe().maxHp * n / 100 * c.living().length;
           else if (op === 'make') s += 5 * n;
+          else if (op === 'sentry') s += 7 * SENTRIES[x][1] * n;
+          else if (op === 'summon') s += n * 1.3;
+          else if (op === 'forge') s += n * 1.6 + 3;
+          else if (op === 'dmgWisp') { const d = c.previewDamage(v, Math.floor((c.wisp?.hp || 0) * n / 100), foe); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
+          else if (op === 'dmgWispAll') s += c.living().reduce((t, f) => t + c.previewDamage(v, Math.floor((c.wisp?.hp || 0) * n / 100), f), 0);
           else if (op === 'brew') s += c.potions.length < c.slots ? 9 * n : 0;
           else if (op === 'relic') s += 30;
           else if (op === 'playAll') s += 7 * Math.min(12, c[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).length);

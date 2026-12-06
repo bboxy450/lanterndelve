@@ -27,6 +27,8 @@ Gloom King. A journey is about sixty days and ninety fights.
 
 ![Pointing at a card explains its words beside it](media/keywords.png)
 
+![Sentries in front of the hero, the Wisp at the shoulder, potions on the belt](media/sentries.png)
+
 ![The hero screen](media/hero.png)
 
 ![Earth, Air, Water and Storm cards in hand](media/hand.png)
@@ -56,7 +58,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   road are met the same way: who they are, what hurts them, and a choice to fight or fall back to
   where you rode in from. `Enter` takes the first choice, `Esc` the way out.
 - **Battles with cards.** Three energy and five cards a turn. Foes show what they will do next.
-  Block, Might, Weakened and Exposed. 128 cards, nearly all with an upgrade, and 33 relics. Every card has its own picture: a backdrop
+  Block, Might, Weakened and Exposed. 155 cards, nearly all with an upgrade, 40 relics and 10 potions. Every card has its own picture: a backdrop
   painted for its element, its subject turned its own way, and a sheen across the rare ones.
 - **Elements that react.** Cards of Fire, Water, Oil, Frost and Storm leave marks on what they
   touch, and marks react. Soak a foe in Oil and light it: Explosion. Drench the field and call the
@@ -80,7 +82,7 @@ Gloom King. A journey is about sixty days and ninety fights.
   every Storm card with a bolt.
 - **The fallen.** A slain foe leaves its bones on the field. Bone Burst spends them to hurt every
   foe for half the dead one's health; Last Rites spends them for Energy and cards.
-- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 39 of
+- **Enchantments.** A card can carry one enchantment, for good, and it changes the card itself. 41 of
   them. Some change numbers (Keen, Stout, Featherlight, Mounting). Some change when a card works
   (Eager plays itself as a battle begins, Dawnlit starts in your hand, Rooted and Brooding wait, Twinned
   works twice once a battle, Mirrored leaves copies, Windborne plays itself when tossed). Some change
@@ -97,6 +99,19 @@ Gloom King. A journey is about sixty days and ninety fights.
   every knife. Standing Order, Killing Spree and Chain Reaction play the top of your deck when a turn
   begins, a foe dies or a reaction goes off; Echo Chamber plays your first card each turn twice. Four
   rare relics do the same kind of thing. A turn can play itself forty times before it runs out of breath.
+- **One heavy blow.** Flat bonuses favour many small hits, so there are percentages for the big ones:
+  Heavy Hand, the Ogre's Gauntlet and the Mighty and Colossal enchantments multiply Attacks that cost 2
+  or more, and Wind Up triples the next one. Maul, Worldsplitter, Giant Killer and Hammerfall (all your
+  Energy in one blow) are there to be multiplied. Deep Reserves, Capacitor, Overclock, Stored Lightning,
+  the Brass Dynamo, the Flywheel and the Storm Cell give Energy or keep what you did not spend.
+- **Potions.** Three bottles on your belt, free to use in a fight, each aiming itself: healing, fire,
+  frost, Energy, Might, poison, a card played twice, the top three cards of your deck for nothing, and
+  Phoenix Tears, which breaks instead of you dying. One fight in five leaves one; merchants and the
+  Keep's Apothecary sell them; Brew and Field Alchemy make them; Unearth digs up a relic and leaves
+  your deck for good.
+- **Sentries, the Wisp and the forged blade.** Sentries are devices that fire by themselves at the end
+  of each turn. The Wisp is a familiar that takes blows meant for you and strikes with its own health.
+  Forging makes one blade and then makes it heavier. See [docs/summons.md](docs/summons.md).
 - **Throwing Knives.** Palm Knives puts three in your hand. Each costs 0 and deals 4, played or tossed,
   and is gone for the battle once used or at the end of the turn. Whirling Steel makes every knife hit
   every foe.

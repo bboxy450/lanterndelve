@@ -123,6 +123,23 @@ export const CARDS = Object.fromEntries([
   C('oiled', 'Oiled Blades', 'power', 1, 'uncommon', 'barrel', [['power', 1, 'oiled']], { cost: 0 }, { el: 'oil' }),
   C('spray', 'Sea Spray', 'power', 1, 'uncommon', 'wave', [['power', 1, 'spray']], { cost: 0 }, { el: 'water' }),
   C('bladework', 'Bladework', 'power', 1, 'uncommon', 'parry', [['power', 1, 'bladework']], { cost: 0 }, { el: 'air' }),
+  // sentries: devices that fire by themselves at the end of each turn
+  C('boltsentry', 'Bolt Sentry', 'skill', 1, 'uncommon', 'totem', [['sentry', 1, 'bolt']], { cost: 0 }, { el: 'storm' }),
+  C('flamesentry', 'Flame Sentry', 'skill', 1, 'uncommon', 'fire', [['sentry', 1, 'flame']], { cost: 0 }, { el: 'fire' }),
+  C('frostsentry', 'Frost Sentry', 'skill', 1, 'uncommon', 'flake', [['sentry', 1, 'frost']], { cost: 0 }, { el: 'frost' }),
+  C('bladesentry', 'Blade Sentry', 'skill', 1, 'uncommon', 'fan', [['sentry', 1, 'blade']], { cost: 0 }, { el: 'air' }),
+  C('bonesentry', 'Bone Sentry', 'skill', 1, 'rare', 'bones', [['sentry', 1, 'bone']], { cost: 0 }),
+  C('overseer', 'Overseer', 'power', 2, 'rare', 'eye', [['power', 1, 'overseer']], { cost: 1 }),
+  // the Wisp: a familiar that takes blows meant for you, and whose health is its strength
+  C('callwisp', 'Call the Wisp', 'skill', 1, 'common', 'lantern', [['summon', 8]], { fx: [['summon', 12]] }),
+  C('kindlewisp', 'Feed the Flame', 'skill', 1, 'uncommon', 'candle', [['summon', 5], ['block', 5]], { fx: [['summon', 7], ['block', 7]] }),
+  C('wispstrike', 'Wisp Strike', 'attack', 1, 'uncommon', 'ray', [['dmgWisp', 100]], { cost: 0 }, E),
+  C('flareup', 'Flare Up', 'attack', 2, 'rare', 'ray', [['summon', 6], ['dmgWispAll', 50]], { fx: [['summon', 9], ['dmgWispAll', 50]] }),
+  // the forged blade: one card that every Forge makes heavier, for the whole battle
+  C('blade', "Warden's Blade", 'attack', 2, 'token', 'sword', [['dmg', 10]], null, { ...E, retain: true }),
+  C('temper', 'Temper', 'skill', 1, 'common', 'hammer', [['forge', 6], ['block', 4]], { fx: [['forge', 9], ['block', 6]] }),
+  C('quench', 'Quench', 'skill', 0, 'uncommon', 'drop', [['forge', 4], ['draw', 1]], { fx: [['forge', 6], ['draw', 1]] }),
+  C('masterwork', 'Masterwork', 'power', 1, 'rare', 'whetstone', [['power', 3, 'masterwork']], { fx: [['power', 5, 'masterwork']] }),
   // cards that reach outside the battle: they brew potions for the belt, or bring a relic home
   C('brew', 'Brew', 'skill', 1, 'uncommon', 'flask', [['brew', 1]], { cost: 0 }, { exhaust: true }),
   C('alchemy', 'Field Alchemy', 'power', 1, 'rare', 'flask', [['power', 1, 'alchemy']], { cost: 0 }),
@@ -222,6 +239,8 @@ export const POWERS = {
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
+  overseer: ['Overseer', 'Each sentry fires {n} more time at the end of your turn.'],
+  masterwork: ['Masterwork', 'Whenever you play an Attack that costs 2 or more, Forge {n}.'],
   alchemy: ['Field Alchemy', 'The first foe to die each battle leaves a potion.'],
   windup: ['Wind Up', 'Your next Attack that costs 2 or more deals triple damage.'],
   heavyhand: ['Heavy Hand', 'Your Attacks that cost 2 or more deal {n}% more damage.'],
@@ -272,6 +291,19 @@ export function cardView(inst) {
   return e ? { ...v, ...e.edit(v), ench: inst.ench, name: `${e.name} ${v.name}` } : v;
 }
 
+// --- sentries, the Wisp and the forged blade -------------------------------------------------------------
+// Sentries are devices a card sets on the field. Each fires by itself at the end of your turn, a set
+// number of times, then falls apart. Foes cannot touch them. At most four stand at once.
+// [name, shots, element, what one shot does (card effects), the words for it]
+export const SENTRIES = {
+  bolt: ['Bolt Sentry', 3, 'storm', [['dmgRandom', 6]], 'deals 6 Storm damage to a random foe'],
+  flame: ['Flame Sentry', 3, 'fire', [['dmgAll', 3], ['burnAll', 1]], 'deals 3 Fire damage to ALL foes and applies 1 Burn'],
+  frost: ['Frost Sentry', 2, 'frost', [['chillAll', 2]], 'applies 2 Chill to ALL foes'],
+  blade: ['Blade Sentry', 3, 'air', [['dmgRandom', 4, 2]], 'throws two blades for 4 damage at random foes'],
+  bone: ['Bone Sentry', 3, null, [['sentryBone', 40]], 'bursts a fallen foe for 40% of its health to ALL foes, or deals 5 if none has fallen'],
+};
+export const SENTRY_CAP = 4;
+
 // --- potions --------------------------------------------------------------------------------------------
 // One-use bottles on the hero's belt (POTION_SLOTS of them). In a fight a potion costs nothing to use on
 // your turn; it picks its own target. `fx` is a list of card effects. A `passive` potion is never drunk:
@@ -317,6 +349,9 @@ export const KEYWORDS = [
   ['Fleeting', 'Gone for the battle once played, tossed, or left in hand at the end of the turn.', '#e4ecff', /Fleeting/],
   ['Fallen foe', 'A slain foe leaves its bones on the field. A card that spends one takes the largest.', '#e9e2cc', /fallen foe|foe dies/],
   ['Energy', 'You have 3 each turn. What you do not spend is lost.', '#ffb347', /\bEnergy\b/],
+  ['Sentry', 'A device on the field. It fires by itself at the end of each of your turns, a set number of times, then falls apart. Foes cannot touch it. Four can stand at once.', '#ffe08a', /\b[Ss]entr/],
+  ['The Wisp', 'Your familiar. Blows that get past your Block land on the Wisp first, until its health runs out. Cards feed it and strike with it.', '#ffd060', /\bWisp\b/],
+  ['Forge', "The first Forge puts the Warden's Blade in your hand: 2 Energy, 10 damage, and it stays in hand. Every Forge after that adds its number to the Blade's damage, for the battle.", '#d0d8e8', /\bForge\b/],
 ];
 const ELEMENT_WORD = { fire: 'Sets off Oil, turns Wet to steam, melts Chill and ice.', water: 'Scalds a Burning foe and freezes a Chilled one.', frost: 'Freezes a Wet foe and puts out Burn.', storm: 'Sets off Oil and conducts through Wet.',
   oil: 'Explodes when Fire or Storm touches it.', earth: 'Holds cards in hand, stuns and poisons.', air: 'Swift: cheap blades, tosses and redraws.' };
@@ -450,6 +485,11 @@ export function cardText(card, calc) {
     else if (op === 'dmgIntent') out.push('Deal damage equal to what the foe is about to deal you.');
     else if (op === 'recall') out.push('Return the last card in your discard pile to your hand.');
     else if (op === 'playTop') out.push('Draw a card and play it for free.');
+    else if (op === 'sentry') out.push(`Set a ${SENTRIES[x][0]}. For <b>${SENTRIES[x][1]}</b> turns it ${SENTRIES[x][4]}.`);
+    else if (op === 'summon') out.push(`The Wisp gains <b>${n}</b> health.`);
+    else if (op === 'dmgWisp') out.push("Deal damage equal to the Wisp's health.");
+    else if (op === 'dmgWispAll') out.push(`ALL foes take <b>${n}%</b> of the Wisp's health.`);
+    else if (op === 'forge') out.push(`Forge <b>${n}</b>.`);
     else if (op === 'brew') out.push(`Brew ${n > 1 ? `<b>${n}</b> random potions` : 'a random potion'}, if your belt has room.`);
     else if (op === 'relic') out.push('After this battle, if you win it, gain a random relic.');
     else if (op === 'playAll') out.push(`Play ${PLAY_ALL_TEXT[n]} in your ${x === 'draw' ? 'draw pile' : x === 'discard' ? 'discard pile' : 'hand'}, for free.`);
@@ -474,7 +514,7 @@ export function cardText(card, calc) {
     else if (op === 'heal') out.push(`Heal <b>${n}</b> HP.`);
     else if (op === 'power') out.push(POWERS[x][1].replace('{n}', `<b>${n}</b>`));
   }
-  if (card.onDiscard) out.push('When tossed: ' + cardText({ ...card, fx: card.onDiscard, exhaust: false, retain: false, grow: 0, onDiscard: null }, calc));
+  if (card.onDiscard) out.push('When tossed: ' + cardText({ ...card, fx: card.onDiscard, exhaust: false, ethereal: false, fleeting: false, retain: false, grow: 0, onDiscard: null }, calc));
   if (card.sooty) out.push('Deals double. Leaves Soot in your discard pile.');
   if (card.opener) out.push('Deals double on the first turn.');
   if (card.cleave) out.push('Half its damage also hits every other foe.');
@@ -723,6 +763,8 @@ export const RELICS = Object.fromEntries([
   R('belt', 'bandolier', 'Bandolier', 'Start each battle with 2 Throwing Knives in hand.', 'knife'),
   R('belt', 'prism', 'Prism', 'Whenever one of your cards sets off a reaction, gain 3 Block.', 'burst'),
   R('belt', 'ledger', 'Tax Ledger', 'Gain 5 more gold each dawn.', 'coin'),
+  R('belt', 'gearbox', "Tinker's Gearbox", 'Your sentries fire 1 more turn before they fall apart.', 'totem'),
+  R('charm', 'wispjar', 'Wisp Jar', 'Start each battle with the Wisp at 8 health.', 'lantern'),
   R('belt', 'satchel', "Alchemist's Satchel", 'Carry 2 more potions.', 'flask'),
   R('weapon', 'gauntlet', "Ogre's Gauntlet", 'Your Attacks that cost 2 or more deal 50% more damage.', 'fist'),
   R('belt', 'flywheel', 'Flywheel', 'Whenever you play a card that costs 3 or more, gain 1 Energy.', 'drum'),

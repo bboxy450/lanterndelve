@@ -109,7 +109,7 @@
   check(doll.querySelectorAll('.slot').length === 10 && doll.querySelector('[data-slot=weapon] img') && doll.querySelector('[data-slot=sig].sig img'), 'ten slots around the portrait, weapon and signature filled');
   document.querySelector('#modal .slots [data-relic=flint]').click();
   check(h.relics.includes('flint') && h.pack.join() === 'whetstone', 'clicking the packed relic wore it and packed the other');
-  check(document.querySelector('#modal .slots [data-relic=whetstone]') && document.querySelectorAll('#relics .relic').length === h.relics.length, 'the screen and the top bar follow');
+  check(document.querySelector('#modal .slots [data-relic=whetstone]') && document.querySelectorAll('#relics .relic:not(.potion)').length === h.relics.length && document.querySelectorAll('#relics .potion').length === h.potions.length, 'the screen and the top bar follow');
   [...document.querySelectorAll('#modal .btn')].find((b) => b.textContent === 'Close').click();
 
   // a place opens as a scene with its choices; the minimap names the region

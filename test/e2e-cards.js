@@ -37,7 +37,7 @@
   for (const id of Object.keys(CARDS)) if (!CARDS[id].unplayable) for (const up of [false, true]) if (!up || CARDS[id].up) await play(id, up);
   // every potion, from the belt on screen
   const { POTIONS } = await import('./src/data.js'); let drunk = 0;
-  for (const key of Object.keys(POTIONS)) { if (POTIONS[key].passive) continue; c.potions.push(key); b.refresh(); const bottle = document.querySelector(`#belt [data-potion=${key}]`); if (!bottle) throw new Error(`no ${key} on the belt`); bottle.click(); await until(() => !b.busy, `${key} to resolve`); if (c.potions.includes(key)) throw new Error(`${key} was not used`); drunk++; }
+  for (const key of Object.keys(POTIONS)) { if (POTIONS[key].passive) continue; c.potions.length = 0; c.potions.push(key); b.refresh(); const bottle = document.querySelector(`#belt [data-potion=${key}]`); if (!bottle) throw new Error(`no ${key} on the belt`); bottle.click(); await until(() => !b.busy, `${key} to resolve`); if (c.potions.includes(key)) throw new Error(`${key} was not used`); drunk++; }
   // every enchantment, on the first three cards that can carry it
   let enchanted = 0;
   for (const k of Object.keys(ENCHANTS)) for (const id of Object.keys(CARDS).filter((x) => enchantsFor({ id: x }).includes(k)).slice(0, 3)) { await play(id, false, k); enchanted++; }

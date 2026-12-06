@@ -329,6 +329,26 @@ model picking reward cards against the built-in rule on the same seeds.
   Venom Coat (1 of 30) or Flurry (7 of 61). Flurry and Headlong are among the best cards in play and
   Venom Coat's decks win 8 points more than their heroes: on their text they look worse than they are.
 
+## Deadly wardens, the Tidecaller, heavy blows, potions (2026-12-05, late)
+
+- **Wardens.** Only the Bone Colossus ended runs. The other four got more health and more hits. Then
+  potions and Energy made the hero so much stronger (the bot went from 68% to 86%) that every warden
+  fell to 1 or 2%. A warden now stands two ranks above its land (was one), the King one above his, and
+  health per rank is 42%. Measured over 400 journeys: mire 4%, barrow 3%, frost 6%, ash 7%, storm 3%,
+  the King 4%; the bot wins 74%.
+- **The Tidecaller.** In 400 of her journeys her Storm cards did the most per Energy of any element
+  (30) and still her Storm decks won least: the set-up cards were dead draws (Static Charge 55%, Ball
+  Lightning 60%, Thunderhead 64%) and Storm gave no defence. Static Charge now also blocks and draws,
+  Thunderhead hits for 7, Stormcaller costs 1, Ball Lightning throws four bolts, Riptide blocks, and
+  the Storm Glass gives 3 Block for Storm cards as well as Water. She is at 69%, mid-pack.
+- **Heavy blows.** The operator's point: every flat bonus is paid per hit, so many small hits win, and
+  Energy is scarce while draw is cheap, so cheap cards win twice. The answer is percentages that only
+  costly Attacks get, more Energy, and free-play enchantments offered three times as often on costly
+  cards. Worldsplitter decks win 7 points above their heroes; Needle Rain and Cloudburst still lead
+  per Energy.
+- **Potions.** The built-in player's rule is plain: heal at 40% health, open a warden, herald or King
+  fight with everything else, otherwise wait until it is at half health.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

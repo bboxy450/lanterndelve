@@ -8,7 +8,7 @@
 import { THREE, gfx, shared, noFog, renderScene, litMaterial, Motes } from './gfx.js';
 import { Vox, vox, model, FLOATS } from './models.js';
 import { Combat, rankMoves, botPotion } from './combat.js';
-import { CARDS, HEROES, ELEMENTS, LOOKS, POTIONS, cardView, cardText, STATUS, POWERS } from './data.js';
+import { CARDS, HEROES, ELEMENTS, LOOKS, POTIONS, SENTRIES, cardView, cardText, STATUS, POWERS } from './data.js';
 import { $, el, icon, cardEl, potionEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
 import { Rng, hash2, clamp } from './util.js';
@@ -240,6 +240,11 @@ export class Battle {
         tipOn(chip, () => `<h4>${aff === 'weak' ? 'Weak to' : 'Resists'} ${E.name}</h4>It ${word} ${E.name}.`); sts.appendChild(chip);
       }
       u.ice.visible = d.alive && d.st.frozen > 0;
+      if (u.who === 'player') { // what stands with the hero: sentries and the Wisp
+        c.sentries.forEach((s2) => { const [name, , elx, , words] = SENTRIES[s2.key], col = elx ? ELEMENTS[elx].color : '#e9e2cc', chip = el('div', 'st', icon('hour', col, 2) + `<span style="color:${col}">${s2.shots}</span>`); tipOn(chip, () => `<h4>${name}</h4>At the end of each of your turns it ${words}. ${s2.shots} more time${s2.shots > 1 ? 's' : ''}.`); sts.appendChild(chip); });
+        if (c.wisp && c.wisp.hp > 0) { const chip = el('div', 'st', icon('sun', '#ffd060', 2) + `<span style="color:#ffd060">${c.wisp.hp}</span>`); tipOn(chip, () => `<h4>The Wisp</h4>Blows that get past your Block land on the Wisp first. It has <b>${c.wisp.hp}</b> health.`); sts.appendChild(chip); }
+        this.syncAllies();
+      }
       for (const key in d.pw) add(key, d.pw[key], POWERS[key]);
       if (u.intent) {
         u.intent.classList.toggle('hidden', !d.alive || !!c.over);
@@ -371,6 +376,16 @@ export class Battle {
   }
 
   deselect() { this.sel = null; this.targetFoe = null; this.dragFree = false; this.dragging = false; this.layout(); this.syncHandText(); }
+
+  // The sentries stand in a row in front of the hero and the Wisp hangs at the hero's shoulder.
+  syncAllies() {
+    const c = this.combat, key = c.sentries.map((s) => s.key).join() + '|' + (c.wisp && c.wisp.hp > 0 ? 1 : 0);
+    if (key === this.alliesKey) return;
+    this.alliesKey = key;
+    for (const m of this.allies || []) this.scene.remove(m);
+    this.allies = c.sentries.map((s, i) => { const elx = SENTRIES[s.key][2], m = model('sentry', elx ? hex(ELEMENTS[elx].color) : 0xe9e2cc); m.scale.setScalar(1.25); m.position.set(-2.5 + i * 0.95, 0.05, 1.9 - (i % 2) * 0.5); this.scene.add(m); return m; });
+    if (c.wisp && c.wisp.hp > 0) { const m = model('wisp'); m.scale.setScalar(1.3); m.position.set(-3.1, 2.1, 0.2); m.userData.wisp = true; this.scene.add(m); this.allies.push(m); }
+  }
 
   // Auto: the built-in player (rankMoves in combat.js, the one the simulations use) plays for you, one
   // card at a time so you can watch, until you switch it off or the battle ends.
@@ -520,6 +535,10 @@ export class Battle {
       case 'land': if (e.id === 'meteor') { banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); } else { const p = at('player', 1.2); floatText(CARDS[e.id].name, p.x, p.y - 30, '#9ad0ff', true); sfx.buff(); await this.wait(160); } break;
       case 'potion': { const p = at('player', 1.25), P = POTIONS[e.key]; floatText(P.name, p.x, p.y - 36, '#' + P.color.toString(16).padStart(6, '0'), true); U('player').hop = 1; this.sparks.burst(this.unitPos(U('player'), 0.7), 26, { color: P.color, speed: 2.6, up: 3.6, gravity: 2 }); sfx.heal(); this.refresh(); await this.wait(240); break; }
       case 'brew': { const p = at('player', 1.25); floatText(`Brewed: ${POTIONS[e.key].name}`, p.x, p.y - 36, '#7de08a', true); sfx.buff(); this.refresh(); await this.wait(160); break; }
+      case 'sentry': { const p = at('player', 1.25); floatText(e.gone ? `${SENTRIES[e.key][0]} falls apart` : SENTRIES[e.key][0], p.x + 60, p.y + 40, e.gone ? '#9a93a8' : '#ffe08a', true); if (!e.gone) sfx.buff(); this.refresh(); await this.wait(140); break; }
+      case 'fire': { sfx.zap(); await this.wait(90); break; }
+      case 'wisp': { const p = at('player', 1.3); floatText(`Wisp ${e.n > 0 ? '+' : ''}${e.n}`, p.x - 50, p.y - 30, '#ffd060', true); if (e.n < 0) sfx.block(); else sfx.buff(); this.refresh(); await this.wait(120); break; }
+      case 'forge': { const p = at('player', 1.25); floatText(`Forged: ${e.now}`, p.x, p.y - 36, '#d0d8e8', true); sfx.block(); this.syncHandText(); await this.wait(140); break; }
       case 'copy': { const p = at('player', 1.2); floatText('Copied', p.x, p.y - 30, '#dff4ff', true); sfx.draw(); break; }
       case 'bounty': { const p = at(e.who, 0.9); floatText(`+${e.n} gold`, p.x, p.y - 20, '#f2c14a'); sfx.coin(); break; }
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;
@@ -540,6 +559,7 @@ export class Battle {
     this.placeCamera();
     this.autoStep();
     this.motes.update(dt, t, this.focus, this.weather);
+    for (const m of this.allies || []) if (m.userData.wisp) { m.position.y = 2.1 + Math.sin(t * 2.4) * 0.14; m.rotation.y = t * 1.3; }
 
     for (const k in this.units) {
       const u = this.units[k];
