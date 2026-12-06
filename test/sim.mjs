@@ -225,7 +225,7 @@ ok('signature relics change cards: Lantern, Storm Glass, Rime Aegis', () => {
   const hp = a.foes[0].hp; a.playCard(0, 0); assert.equal(a.foes[0].hp, hp - 6); assert.equal(a.foes[0].st.burn, 4);
   const b = one(['jolt', 'splash'], ['golem'], ['jolt', 'splash'], { relics: ['stormglass'] });
   assert.equal(b.previewDamage(v('jolt'), 6, b.foes[0]), 4, 'golems resist storm: (6+3)/2');
-  b.playCard(1, 0); assert.equal(b.player.block, 4);
+  b.playCard(1, 0); assert.equal(b.player.block, 3, 'a Water card'); b.playCard(0, 0); assert.equal(b.player.block, 6, 'and a Storm card');
   const c = one(['nip'], ['golem'], ['ward', 'nip'], { relics: ['aegis'] });
   c.playCard(0); assert.equal(c.player.block, 7); c.playCard(0, 0); assert.equal(c.foes[0].st.chill, 3);
   assert.equal(c.mod('block', v('slash')), 0, 'attacks are not skills');
@@ -329,9 +329,9 @@ ok('Storm is raw damage: Chain Lightning leaps and fades, Ball Lightning scatter
   const w = one(['chain'], ['troll', 'troll'], ['chain']); for (const f of w.foes) f.hp = 60; w.foes[0].st.wet = 2;
   w.playCard(0, 0); assert.deepEqual(w.foes.map((f) => f.hp), [60 - 18, 60 - 9 - 6], 'a Wet target conducts, and the leap still follows');
   const b = one(['ball'], ['golem', 'troll'], ['ball']); const sum = () => b.foes.reduce((t, f) => t + f.hp, 0), s0 = sum();
-  b.playCard(0); assert.ok(s0 - sum() >= 6 && s0 - sum() <= 15, 'three bolts');
+  b.playCard(0); assert.ok(s0 - sum() >= 8 && s0 - sum() <= 20, 'four bolts');
   const k = one(['caller', 'jolt', 'slash'], ['troll'], ['caller', 'jolt', 'slash'], { relics: ['sunshard'] }), t = k.foes[0]; t.hp = 60;
-  k.playCard(0); assert.equal(t.hp, 60, 'it does not answer itself'); k.playCard(0, 0); assert.equal(t.hp, 60 - 6 - 3); k.playCard(0, 0); assert.equal(t.hp, 60 - 9 - 7, 'only Storm cards call it');
+  k.playCard(0); assert.equal(t.hp, 60, 'it does not answer itself'); k.playCard(0, 0); assert.equal(t.hp, 60 - 6 - 4); k.playCard(0, 0); assert.equal(t.hp, 60 - 10 - 7, 'only Storm cards call it');
 });
 ok('the fallen: bones are left, Bone Burst and Last Rites spend the largest, and need one to be played', () => {
   const c = one(['boneburst', 'rites', 'slash', 'slash'], ['bat', 'wolf', 'golem'], ['boneburst', 'rites', 'slash', 'slash']);
