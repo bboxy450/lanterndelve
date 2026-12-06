@@ -45,7 +45,7 @@ const save = () => { try { if (G.mode === 'map' && G.run.hero.hp > 0 && !G.won) 
 const savedRun = () => { try { const s = localStorage.getItem(SAVE); return s ? loadRun(s) : null; } catch { return null; } };
 
 function startRun(seed, loaded = null, cls = 'ember') {
-  G.run = loaded || newRun(seed, cls); G.view = new WorldView(G.run); G.mode = 'map'; G.lock = false; G.won = false;
+  G.run = loaded || newRun(seed, cls); G.view = new WorldView(G.run); G.mode = 'map'; audio.mode = 'map'; G.lock = false; G.won = false;
   G.cm = costMap(G.run); entered(true);
   $('#title').classList.add('hidden'); $('#hud').classList.remove('hidden'); $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden'); $('#minimap').classList.remove('hidden');
   hud();

@@ -25,11 +25,14 @@
 
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden'), 'title screen shows first');
+  const { audio } = await import('./src/audio.js');
+  check(audio.mode === 'title', 'and it is silent: no music before the journey starts');
   document.querySelector('#newgame').click();
   await until(() => document.querySelectorAll('#modal .heropick').length === 4, 'four heroes to choose from');
   document.querySelectorAll('#modal .heropick')[1].click(); // the Tidecaller
   await until(() => G.mode === 'map' && !G.lock, 'the journey to start');
   const h = G.run.hero, objs = G.run.world.objects;
+  check(audio.mode === 'map', 'the music starts with the journey');
   check(h.cls === 'tide' && h.deck.length === 10 && h.hp === 80 && h.relics[0] === 'stormglass', 'a fresh Tidecaller with her Storm Glass');
   check(document.querySelector('#hp').textContent.includes(`${h.hp}/${h.maxHp}`), 'HUD shows health');
 

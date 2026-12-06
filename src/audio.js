@@ -5,7 +5,7 @@
 // All sound is synthesised: square/triangle blips, noise bursts and a slow generative tune.
 
 let ctx = null, master = null, musicGain = null, noiseBuf = null, musicTimer = null;
-export const audio = { muted: localStorage.getItem('lm-mute') === '1', mode: 'map' };
+export const audio = { muted: localStorage.getItem('lm-mute') === '1', mode: 'title' }; // 'title' (no music: the page may sit open), 'map' or 'battle'
 
 function boot() {
   if (ctx) return true;
@@ -70,7 +70,7 @@ export const sfx = {
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17];
 let beat = 0, last = 3;
 function tune() {
-  if (!ctx || audio.muted || ctx.state !== 'running') return;
+  if (!ctx || audio.muted || ctx.state !== 'running' || audio.mode === 'title') return; // the tune starts with the journey, not on the title screen
   const battle = audio.mode === 'battle', root = battle ? 98 : 110;
   beat++;
   if (beat % 8 === 1) tone(root * [1, 0.8909, 0.75, 0.8909][(beat >> 3) % 4], 3.2, { type: 'triangle', vol: 0.5, out: musicGain });
