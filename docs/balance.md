@@ -305,6 +305,30 @@ Over 400 bot journeys every herald is met (2.95 a journey) and none wins its fig
 - **Measured (400 bot journeys):** won 288 (72%). Decks holding an Eager card won 92% of the time,
   Reaping 88%, the Mirror of Echoes 88%, the Conductor's Baton 87%, the Clockwork Heart 87%.
 
+## Round two of simulations (after triggers; nothing was changed on it)
+
+800 journeys by the built-in player ([the full report](autoplay-baseline.md)), and 32 with the choice
+model picking reward cards against the built-in rule on the same seeds.
+
+- **Won 591 of 800 (74%).** Rimeguard 78, Ember Warden 76, Duskblade 75, Tidecaller 68.
+- **What ends runs:** the King 63 (10% of the fights with him), the Hollow's ordinary foes 54, the Bone
+  Colossus 28 (4%; every other warden 1% or less), and almost nothing else. The vale costs 1.1 health a
+  fight and its fights last two turns.
+- **Most done per Energy:** Needle Rain 47, Bone Burst 44, Cloudburst 41, Flurry 40, Headlong 40, Muster
+  37, Blade Storm 35, Quick Jab 34. A Slash does 13. Many small hits each carry the hero's Attack.
+- **Decks that win more than their heroes do:** Deft Hands +15, Catch Breath +13, Sweeping Light +13,
+  Hoarfrost +12, Hundred Cuts +11, Catalyst +11, High Tide +10. **Less:** a deck still holding Slash -11,
+  Fan the Flames -9, Ball Lightning -8, Ash Tally -7, Thornlash -6.
+- **Enchantments:** the traps and Eager sit on top (Sparked, Eager, Restless, Vengeful, Surfacing and
+  Ashen all 88 to 89%); the plain common ones sit at the bottom (Windborne 77, Keen, Rooted and Swift 78).
+- **Relics:** Clockwork Heart and Crown Shard 89, Conductor's Baton and Mirror of Echoes 88; Copper Rod
+  last at 80. Among the signatures the Storm Glass is lowest (68), which is the Tidecaller's number.
+- **The choice model's picks** (2,391 questions, 2.7 million tokens): won 25 of 32 against 23; its decks
+  end at 95 cards. It takes the trigger powers first (Chain Reaction 21 of 27, Killing Spree 30 of 39, Echo
+  Chamber 20 of 26) and will not touch Blood Price (0 of 58), Thornlash (2 of 72), Headlong (3 of 97),
+  Venom Coat (1 of 30) or Flurry (7 of 61). Flurry and Headlong are among the best cards in play and
+  Venom Coat's decks win 8 points more than their heroes: on their text they look worse than they are.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

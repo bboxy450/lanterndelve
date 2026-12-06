@@ -1,124 +1,125 @@
-# Auto-play: baseline
+# Auto-play: round2
 
-400 journeys, seeds from 1, 152 s. Won **288** (72%).
+800 journeys, seeds from 1, 296 s. Won **591** (74%).
 
 ## Heroes
 
 | Hero | Journeys | Won | Rate | Days to win | Fights to win | Sigils broken |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ember Warden | 100 | 77 | 77% | 62.8 | 88.0 | 4.3 |
-| Tidecaller | 100 | 63 | 63% | 62.1 | 87.8 | 4.1 |
-| Rimeguard | 100 | 74 | 74% | 61.3 | 88.2 | 4.1 |
-| Duskblade | 100 | 74 | 74% | 60.0 | 88.2 | 4.4 |
+| Ember Warden | 200 | 151 | 76% | 63.4 | 87.7 | 4.3 |
+| Tidecaller | 200 | 136 | 68% | 61.9 | 87.5 | 4.1 |
+| Rimeguard | 200 | 155 | 78% | 61.2 | 88.3 | 4.2 |
+| Duskblade | 200 | 149 | 75% | 60.9 | 88.0 | 4.4 |
 
 ## What ends a run
 
 | Killed by | Runs |
 | --- | --- |
-| citadel in hollow | 37 |
-| stack in hollow | 19 |
-| lair in barrow | 13 |
+| citadel in hollow | 63 |
+| stack in hollow | 33 |
+| lair in barrow | 28 |
+| lair in storm | 8 |
 | stack in ash | 6 |
-| chest in hollow | 3 |
-| mine in hollow | 3 |
-| lair in storm | 3 |
-| archive in frost | 2 |
-| altar in hollow | 2 |
-| archive in hollow | 2 |
-| stack in frost | 2 |
-| circle in hollow | 2 |
+| mine in hollow | 6 |
+| chest in hollow | 5 |
+| altar in hollow | 4 |
+| stack in storm | 4 |
+| stack in frost | 4 |
+| chest in ash | 4 |
+| archive in hollow | 3 |
 
 ## Fights, by land
 
 | Where | Fights | Lost | Health lost in a win | Turns |
 | --- | --- | --- | --- | --- |
-| barrow foes | 5491 | 0 (0%) | 3.0 | 2.9 |
-| frost foes | 5303 | 5 (0%) | 5.5 | 3.1 |
-| ash foes | 4512 | 8 (0%) | 8.3 | 3.5 |
-| storm foes | 4451 | 1 (0%) | 6.9 | 3.5 |
-| mire foes | 3890 | 0 (0%) | 2.5 | 2.5 |
-| vale foes | 3211 | 0 (0%) | 1.1 | 2.0 |
-| hollow foes | 1535 | 31 (2%) | 18.1 | 4.3 |
-| barrow herald | 488 | 0 (0%) | 7.8 | 4.9 |
-| barrow warden | 358 | 13 (4%) | 18.3 | 5.1 |
-| mire warden | 339 | 1 (0%) | 12.4 | 6.1 |
-| ash warden | 336 | 0 (0%) | 18.5 | 6.6 |
-| storm warden | 334 | 3 (1%) | 22.5 | 6.3 |
-| frost warden | 333 | 1 (0%) | 16.3 | 6.4 |
-| hollow King | 325 | 37 (11%) | 41.2 | 10.7 |
-| ash herald | 252 | 0 (0%) | 6.8 | 4.7 |
-| mire herald | 145 | 0 (0%) | 6.5 | 4.5 |
-| frost herald | 102 | 2 (2%) | 5.2 | 4.3 |
-| storm herald | 92 | 0 (0%) | 6.1 | 4.4 |
-| vale herald | 78 | 0 (0%) | 7.4 | 4.5 |
-| hollow herald | 11 | 0 (0%) | 6.0 | 4.1 |
+| barrow foes | 11069 | 0 (0%) | 3.1 | 2.9 |
+| frost foes | 10641 | 8 (0%) | 5.4 | 3.2 |
+| storm foes | 9174 | 5 (0%) | 6.8 | 3.5 |
+| ash foes | 9013 | 11 (0%) | 8.5 | 3.5 |
+| mire foes | 7832 | 0 (0%) | 2.4 | 2.5 |
+| vale foes | 6446 | 0 (0%) | 1.1 | 2.1 |
+| hollow foes | 3053 | 54 (2%) | 17.4 | 4.3 |
+| barrow herald | 955 | 0 (0%) | 7.9 | 4.9 |
+| barrow warden | 721 | 28 (4%) | 18.4 | 5.2 |
+| mire warden | 689 | 1 (0%) | 12.3 | 6.1 |
+| ash warden | 679 | 3 (0%) | 18.6 | 6.7 |
+| storm warden | 677 | 8 (1%) | 22.4 | 6.4 |
+| frost warden | 672 | 1 (0%) | 15.9 | 6.5 |
+| hollow King | 653 | 63 (10%) | 39.6 | 10.7 |
+| ash herald | 523 | 0 (0%) | 6.8 | 4.9 |
+| mire herald | 296 | 1 (0%) | 6.3 | 4.6 |
+| frost herald | 208 | 3 (1%) | 5.8 | 4.5 |
+| vale herald | 195 | 1 (1%) | 6.8 | 4.6 |
+| storm herald | 157 | 0 (0%) | 6.2 | 4.4 |
+| hollow herald | 18 | 0 (0%) | 6.8 | 4.8 |
+| storm King | 1 | 0 (0%) | 29.0 | 8.0 |
 
 ## Cards that win more than average
 
-"vs its heroes" is how much more often a deck holding the card won than the heroes who held it win on average (overall 72%). Cards found late sit in winning decks for that reason alone, and a power's worth does not show in damage or Block a play, so read the columns together.
+"vs its heroes" is how much more often a deck holding the card won than the heroes who held it win on average (overall 74%). Cards found late sit in winning decks for that reason alone, and a power's worth does not show in damage or Block a play, so read the columns together.
 
 | Card | In decks | Won with | vs its heroes | Taken when offered | Plays | Damage a play | Block a play | Damage+Block per Energy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Hoarfrost (R, frost) | 72 | 86% | +15 | 5% | 2614 | 2.4 | 3.1 | 8.9 |
-| Sweeping Light (C) | 44 | 86% | +15 | 0% | 2683 | 21.1 | 0.2 | 21.9 |
-| Trophy Hunter (R) | 57 | 86% | +15 | 3% | 1111 | 26.9 | 0.3 | 14.5 |
-| Deft Hands (U, air) | 59 | 85% | +13 | 4% | 2863 | 0.5 | 0.7 | 2.1 |
-| Venom Coat (R, earth) | 57 | 84% | +12 | 3% | 916 | 0.0 | 1.1 | 1.0 |
-| Knife in the Dark (U, air) | 48 | 83% | +12 | 3% | 3021 | 28.8 | 0.3 | 30.6 |
-| High Tide (R, water) | 80 | 84% | +12 | 5% | 1656 | 0.2 | 1.3 | 1.4 |
-| Clarity (R) | 69 | 84% | +11 | 4% | 2096 | 0.3 | 0.4 | 1.0 |
-| Hundred Cuts (R, air) | 67 | 82% | +11 | 4% | 3109 | 58.7 | 0.6 | 32.5 |
-| Ripple (R, water) | 75 | 81% | +10 | 3% | 2160 | 1.3 | 2.5 | 6.2 |
-| Rekindle (R, fire) | 62 | 82% | +10 | 3% | 592 | 11.3 | 2.4 | 13.3 |
-| Brace (C) | 39 | 82% | +9 | 0% | 435 | 0.0 | 22.0 | 18.2 |
-| Mend (R) | 64 | 81% | +9 | 5% | 1074 | 0.2 | 1.0 | 1.3 |
-| Vigil (U) | 38 | 82% | +9 | 4% | 1289 | 0.0 | 0.5 | 0.6 |
-| Catalyst (R) | 67 | 81% | +9 | 5% | 2286 | 0.2 | 1.7 | 3.2 |
+| Deft Hands (U, air) | 110 | 88% | +15 | 4% | 5385 | 0.6 | 0.8 | 2.7 |
+| Catch Breath (C) | 84 | 87% | +13 | 0% | 3442 | 0.0 | 14.2 | 14.8 |
+| Sweeping Light (C) | 82 | 87% | +13 | 0% | 4872 | 21.6 | 0.2 | 22.3 |
+| Hoarfrost (R, frost) | 136 | 85% | +12 | 4% | 4506 | 2.6 | 3.5 | 9.7 |
+| Hundred Cuts (R, air) | 156 | 85% | +11 | 5% | 7395 | 56.7 | 0.9 | 31.4 |
+| Catalyst (R) | 142 | 85% | +11 | 5% | 4451 | 0.1 | 1.6 | 3.0 |
+| High Tide (R, water) | 151 | 83% | +10 | 4% | 3097 | 0.3 | 1.8 | 2.0 |
+| Flow (C, water) | 114 | 82% | +9 | 0% | 5869 | 0.0 | 1.4 | 2.8 |
+| Mend (R) | 137 | 83% | +9 | 6% | 2460 | 0.1 | 1.3 | 1.5 |
+| Clarity (R) | 114 | 82% | +8 | 4% | 3584 | 0.8 | 0.7 | 2.3 |
+| Venom Coat (R, earth) | 125 | 83% | +8 | 3% | 2002 | 0.3 | 1.3 | 1.6 |
+| Sidestep (C, air) | 128 | 81% | +8 | 0% | 4382 | 0.0 | 12.4 | 13.0 |
+| Gust (C, air) | 133 | 81% | +8 | 0% | 7443 | 0.7 | 0.8 | 3.1 |
+| Wide Arc (C) | 91 | 82% | +8 | 0% | 4485 | 25.5 | 0.2 | 26.3 |
+| Soothing Rain (U, water) | 84 | 81% | +8 | 4% | 3185 | 2.2 | 3.4 | 6.1 |
 
 ## Cards that win less than average
 
 | Card | In decks | Won with | vs its heroes | Taken when offered | Plays | Damage a play | Block a play | Damage+Block per Energy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Thornlash (C, earth) | 34 | 56% | -17 | 0% | 1685 | 12.5 | 0.4 | 13.2 |
-| Slash (S) | 100 | 61% | -14 | - | 13206 | 12.7 | 0.1 | 13.2 |
-| Shatter (C) | 49 | 61% | -11 | 0% | 1677 | 21.5 | 0.2 | 11.6 |
-| Oiled Blades (U, oil) | 37 | 62% | -10 | 3% | 1752 | 0.1 | 1.1 | 2.1 |
-| Static Charge (C, storm) | 49 | 61% | -9 | 0% | 1126 | 0.2 | 0.1 | 0.3 |
-| Cinder Burst (U, fire) | 44 | 66% | -9 | 6% | 1205 | 30.3 | 0.9 | 33.4 |
-| Chain Lightning (U, storm) | 46 | 61% | -8 | 3% | 1324 | 41.9 | 0.8 | 23.6 |
-| Expose (C) | 43 | 65% | -7 | 0% | 2002 | 0.0 | 1.6 | 3.2 |
-| Blade Storm (U, air) | 64 | 64% | -7 | 5% | 3267 | 30.0 | 2.9 | 34.5 |
-| Tar Bomb (U, oil) | 52 | 67% | -7 | 5% | 1779 | 26.3 | 0.5 | 14.9 |
-| Ash Tally (U) | 43 | 65% | -7 | 4% | 2023 | 18.2 | 0.4 | 20.4 |
-| Headlong (C) | 40 | 65% | -7 | 0% | 2528 | 18.5 | 0.3 | 37.7 |
-| Last Rites (U) | 36 | 67% | -6 | 4% | 819 | 0.0 | 0.1 | 0.2 |
-| Landslide (R, earth) | 65 | 66% | -5 | 2% | 1570 | 33.7 | 0.2 | 31.5 |
-| Crescendo (U) | 34 | 68% | -4 | 4% | 1916 | 30.7 | 0.2 | 24.1 |
+| Slash (S) | 189 | 63% | -11 | - | 25182 | 12.2 | 0.2 | 12.7 |
+| Fan the Flames (U, air) | 102 | 64% | -9 | 4% | 4056 | 0.6 | 1.4 | 3.9 |
+| Ball Lightning (U, storm) | 82 | 65% | -8 | 4% | 1661 | 41.1 | 0.9 | 22.4 |
+| Ash Tally (U) | 83 | 66% | -7 | 5% | 4332 | 18.5 | 0.4 | 20.7 |
+| Thornlash (C, earth) | 73 | 68% | -6 | 0% | 4363 | 13.5 | 0.2 | 14.2 |
+| Tar Bomb (U, oil) | 101 | 69% | -5 | 4% | 3479 | 26.3 | 0.4 | 14.5 |
+| Chain Lightning (U, storm) | 93 | 67% | -5 | 4% | 2973 | 42.2 | 0.6 | 23.8 |
+| Blade Storm (U, air) | 115 | 68% | -5 | 4% | 5706 | 29.5 | 3.0 | 34.5 |
+| Shatter (C) | 89 | 69% | -5 | 0% | 2725 | 22.0 | 0.3 | 12.2 |
+| Last Rites (U) | 79 | 70% | -5 | 4% | 1873 | 0.0 | 0.0 | 0.1 |
+| Cinder Burst (U, fire) | 73 | 70% | -5 | 5% | 2038 | 28.9 | 0.7 | 32.1 |
+| Expose (C) | 87 | 70% | -4 | 0% | 4217 | 0.0 | 1.3 | 2.8 |
+| Riposte (U) | 78 | 71% | -4 | 4% | 5221 | 17.7 | 0.1 | 31.1 |
+| Granite Skin (U, earth) | 70 | 71% | -4 | 4% | 2713 | 0.1 | 1.7 | 1.9 |
+| Twin Fangs (C) | 72 | 71% | -3 | 0% | 4291 | 22.7 | 0.3 | 24.1 |
 
 ## Most and least done per Energy (cards played 20 times or more)
 
 | Card | In decks | Won with | vs its heroes | Taken when offered | Plays | Damage a play | Block a play | Damage+Block per Energy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Needle Rain (U, air) | 60 | 72% | 0 | 5% | 3475 | 44.8 | 0.4 | 47.5 |
-| Bone Burst (U) | 319 | 74% | +2 | 3% | 7327 | 40.4 | 0.1 | 43.3 |
-| Cloudburst (R, storm) | 74 | 73% | +1 | 5% | 1244 | 42.3 | 3.4 | 42.8 |
-| Flurry (U) | 40 | 80% | +8 | 4% | 2920 | 35.4 | 0.5 | 38.7 |
-| Headlong (C) | 40 | 65% | -7 | 0% | 2528 | 18.5 | 0.3 | 37.7 |
-| Muster (R) | 72 | 74% | +2 | 4% | 1586 | 5.0 | 35.9 | 37.1 |
-| Blade Storm (U, air) | 64 | 64% | -7 | 5% | 3267 | 30.0 | 2.9 | 34.5 |
-| Quick Jab (C, air) | 147 | 76% | +3 | 0% | 15918 | 16.5 | 0.2 | 33.5 |
-| Tremor (U, earth) | 43 | 79% | +7 | 4% | 2490 | 31.9 | 0.2 | 33.4 |
-| Cinder Burst (U, fire) | 44 | 66% | -9 | 6% | 1205 | 30.3 | 0.9 | 33.4 |
-| Stormcaller (R, storm) | 80 | 74% | +3 | 4% | 639 | 0.4 | 0.9 | 0.7 |
-| Spore Cloud (U, earth) | 26 | 73% | +1 | 3% | 1385 | 0.0 | 0.7 | 0.7 |
-| Palm Knives (C, air) | 147 | 72% | -1 | 0% | 8155 | 0.0 | 0.7 | 0.7 |
-| Thunderhead (R, storm) | 72 | 76% | +5 | 3% | 623 | 0.6 | 0.5 | 0.7 |
-| Standing Order (R) | 69 | 78% | +6 | 4% | 518 | 0.6 | 0.5 | 0.7 |
-| Vigil (U) | 38 | 82% | +9 | 4% | 1289 | 0.0 | 0.5 | 0.6 |
-| Bramble Skin (U, earth) | 31 | 68% | -4 | 4% | 1093 | 0.0 | 0.4 | 0.4 |
-| Static Charge (C, storm) | 49 | 61% | -9 | 0% | 1126 | 0.2 | 0.1 | 0.3 |
-| Last Rites (U) | 36 | 67% | -6 | 4% | 819 | 0.0 | 0.1 | 0.2 |
-| Meteor (R, fire) | 63 | 73% | 0 | 5% | 723 | 0.0 | 0.0 | 0.0 |
+| Needle Rain (U, air) | 114 | 78% | +5 | 4% | 7185 | 44.0 | 0.5 | 47.5 |
+| Bone Burst (U) | 657 | 77% | +3 | 3% | 15090 | 40.5 | 0.1 | 43.5 |
+| Cloudburst (R, storm) | 141 | 77% | +4 | 5% | 2400 | 39.7 | 3.3 | 41.4 |
+| Flurry (U) | 75 | 77% | +4 | 4% | 5212 | 37.1 | 0.7 | 40.1 |
+| Headlong (C) | 89 | 73% | -1 | 0% | 5974 | 19.4 | 0.3 | 39.5 |
+| Muster (R) | 152 | 75% | +1 | 4% | 3436 | 4.8 | 36.8 | 37.1 |
+| Blade Storm (U, air) | 115 | 68% | -5 | 4% | 5706 | 29.5 | 3.0 | 34.5 |
+| Quick Jab (C, air) | 290 | 77% | +3 | 0% | 30964 | 16.7 | 0.2 | 33.8 |
+| Tremor (U, earth) | 72 | 74% | -1 | 3% | 4348 | 31.0 | 0.2 | 33.7 |
+| Cinder Burst (U, fire) | 73 | 70% | -5 | 5% | 2038 | 28.9 | 0.7 | 32.1 |
+| Bramble Skin (U, earth) | 65 | 71% | -4 | 4% | 2439 | 0.3 | 0.5 | 0.9 |
+| Kindling (U, fire) | 61 | 75% | +1 | 3% | 2029 | 0.2 | 0.6 | 0.9 |
+| Thunderhead (R, storm) | 146 | 79% | +5 | 3% | 1198 | 0.7 | 0.6 | 0.7 |
+| Standing Order (R) | 141 | 77% | +3 | 4% | 995 | 0.7 | 0.4 | 0.6 |
+| Static Charge (C, storm) | 96 | 71% | -2 | 0% | 2176 | 0.4 | 0.1 | 0.6 |
+| Palm Knives (C, air) | 289 | 73% | -1 | 0% | 16390 | 0.0 | 0.5 | 0.6 |
+| Stormcaller (R, storm) | 155 | 73% | 0 | 4% | 1227 | 0.2 | 0.5 | 0.4 |
+| Spore Cloud (U, earth) | 59 | 66% | -9 | 3% | 3511 | 0.0 | 0.4 | 0.4 |
+| Last Rites (U) | 79 | 70% | -5 | 4% | 1873 | 0.0 | 0.0 | 0.1 |
+| Meteor (R, fire) | 135 | 75% | +1 | 4% | 1449 | 0.0 | 0.0 | 0.0 |
 
 **Never played:** none.
 
@@ -126,84 +127,84 @@
 
 | Enchantments | In runs | Won | Rate |
 | --- | --- | --- | --- |
-| Eager | 24 | 22 | 92% |
-| Vengeful | 79 | 71 | 90% |
-| Lasting | 28 | 25 | 89% |
-| Sparked | 78 | 69 | 88% |
-| Kindled | 68 | 60 | 88% |
-| Reaping | 75 | 66 | 88% |
-| Mirrored | 50 | 44 | 88% |
-| Fickle | 33 | 29 | 88% |
-| Ambushing | 54 | 47 | 87% |
-| Ashen | 72 | 62 | 86% |
-| Surfacing | 70 | 60 | 86% |
-| Tarred | 76 | 65 | 86% |
-| Twinned | 66 | 56 | 85% |
-| Banked | 142 | 120 | 85% |
-| Rimed | 76 | 64 | 84% |
-| Venomed | 67 | 56 | 84% |
-| Warded | 179 | 149 | 83% |
-| Charged | 69 | 57 | 83% |
-| Cleaving | 39 | 32 | 82% |
-| Brooding | 82 | 67 | 82% |
-| Heralded | 54 | 44 | 81% |
-| Restless | 32 | 26 | 81% |
-| Splintered | 32 | 26 | 81% |
-| Keen | 84 | 67 | 80% |
-| Drenched | 64 | 51 | 80% |
-| Volatile | 142 | 113 | 80% |
-| Mounting | 182 | 144 | 79% |
-| Stout | 128 | 101 | 79% |
-| Featherlight | 179 | 141 | 79% |
-| Deepened | 61 | 48 | 79% |
-| Dawnlit | 193 | 151 | 78% |
-| Leeching | 218 | 170 | 78% |
-| Swift | 282 | 219 | 78% |
-| Gallant | 85 | 66 | 78% |
-| Piercing | 79 | 61 | 77% |
-| Gilded | 307 | 237 | 77% |
-| Sooty | 37 | 28 | 76% |
-| Windborne | 226 | 171 | 76% |
-| Rooted | 313 | 236 | 75% |
+| Sparked | 157 | 140 | 89% |
+| Eager | 53 | 47 | 89% |
+| Restless | 52 | 46 | 88% |
+| Vengeful | 165 | 145 | 88% |
+| Lasting | 65 | 57 | 88% |
+| Surfacing | 145 | 127 | 88% |
+| Ashen | 144 | 126 | 88% |
+| Mirrored | 100 | 86 | 86% |
+| Banked | 289 | 248 | 86% |
+| Tarred | 150 | 128 | 85% |
+| Twinned | 142 | 121 | 85% |
+| Charged | 136 | 115 | 85% |
+| Warded | 360 | 304 | 84% |
+| Rimed | 150 | 126 | 84% |
+| Ambushing | 97 | 81 | 84% |
+| Reaping | 144 | 120 | 83% |
+| Splintered | 54 | 45 | 83% |
+| Venomed | 128 | 106 | 83% |
+| Kindled | 144 | 119 | 83% |
+| Deepened | 134 | 110 | 82% |
+| Heralded | 117 | 96 | 82% |
+| Sooty | 71 | 58 | 82% |
+| Featherlight | 375 | 306 | 82% |
+| Fickle | 65 | 53 | 82% |
+| Stout | 247 | 200 | 81% |
+| Mounting | 346 | 280 | 81% |
+| Dawnlit | 408 | 330 | 81% |
+| Leeching | 420 | 339 | 81% |
+| Volatile | 279 | 225 | 81% |
+| Cleaving | 67 | 54 | 81% |
+| Piercing | 159 | 128 | 81% |
+| Gallant | 158 | 127 | 80% |
+| Brooding | 179 | 143 | 80% |
+| Drenched | 124 | 99 | 80% |
+| Gilded | 611 | 482 | 79% |
+| Swift | 572 | 449 | 78% |
+| Rooted | 613 | 481 | 78% |
+| Keen | 186 | 145 | 78% |
+| Windborne | 444 | 341 | 77% |
 
 ## Relics held
 
 | Relics | In runs | Won | Rate |
 | --- | --- | --- | --- |
-| Crown Shard | 72 | 64 | 89% |
-| Mirror of Echoes | 119 | 105 | 88% |
-| Conductor's Baton | 127 | 111 | 87% |
-| Clockwork Heart | 108 | 94 | 87% |
-| Silver Spurs | 175 | 151 | 86% |
-| Bandolier | 192 | 164 | 85% |
-| Healer's Kit | 183 | 155 | 85% |
-| Seer's Circlet | 208 | 176 | 85% |
-| Tax Ledger | 181 | 153 | 85% |
-| Censer | 190 | 160 | 84% |
-| Bag of Embers | 187 | 157 | 84% |
-| Sun Shard | 190 | 158 | 83% |
-| Ice Pick | 176 | 146 | 83% |
-| War Banner | 188 | 155 | 82% |
-| Golden Idol | 187 | 154 | 82% |
-| Butcher's Cleaver | 197 | 161 | 82% |
-| Pocket Anvil | 181 | 147 | 81% |
-| Swift Boots | 185 | 150 | 81% |
-| Warden's Whetstone | 195 | 158 | 81% |
-| Iron Helm | 169 | 136 | 80% |
-| Flint and Steel | 199 | 160 | 80% |
-| Shadow Hood | 184 | 147 | 80% |
-| Battle Standard | 104 | 83 | 80% |
-| Wind Chime | 197 | 157 | 80% |
-| Stone Treads | 194 | 154 | 79% |
-| Copper Rod | 182 | 144 | 79% |
-| Scout's Map | 186 | 147 | 79% |
-| Hourglass | 186 | 147 | 79% |
-| Heartstone | 185 | 146 | 79% |
-| Tin Shield | 193 | 152 | 79% |
-| Prism | 194 | 152 | 78% |
-| Spyglass | 205 | 159 | 78% |
-| Thorn Charm | 186 | 144 | 77% |
-| Wardens' Lantern | 100 | 77 | 77% |
-| Rime Aegis | 100 | 74 | 74% |
-| Nightjar Sheath | 100 | 74 | 74% |
-| Storm Glass | 100 | 63 | 63% |
+| Clockwork Heart | 212 | 189 | 89% |
+| Crown Shard | 147 | 131 | 89% |
+| Conductor's Baton | 243 | 215 | 88% |
+| Mirror of Echoes | 240 | 212 | 88% |
+| Silver Spurs | 357 | 309 | 87% |
+| Censer | 376 | 325 | 86% |
+| Seer's Circlet | 404 | 342 | 85% |
+| Healer's Kit | 379 | 320 | 84% |
+| Battle Standard | 217 | 183 | 84% |
+| Heartstone | 381 | 321 | 84% |
+| Pocket Anvil | 380 | 320 | 84% |
+| Golden Idol | 364 | 306 | 84% |
+| Bag of Embers | 376 | 316 | 84% |
+| Warden's Whetstone | 381 | 320 | 84% |
+| Bandolier | 383 | 320 | 84% |
+| Sun Shard | 389 | 325 | 84% |
+| War Banner | 392 | 327 | 83% |
+| Tax Ledger | 373 | 311 | 83% |
+| Shadow Hood | 371 | 309 | 83% |
+| Ice Pick | 358 | 297 | 83% |
+| Butcher's Cleaver | 397 | 329 | 83% |
+| Swift Boots | 379 | 311 | 82% |
+| Tin Shield | 384 | 315 | 82% |
+| Wind Chime | 389 | 319 | 82% |
+| Iron Helm | 369 | 302 | 82% |
+| Hourglass | 374 | 306 | 82% |
+| Prism | 388 | 317 | 82% |
+| Thorn Charm | 365 | 298 | 82% |
+| Scout's Map | 385 | 313 | 81% |
+| Flint and Steel | 391 | 317 | 81% |
+| Spyglass | 396 | 321 | 81% |
+| Stone Treads | 373 | 302 | 81% |
+| Copper Rod | 357 | 286 | 80% |
+| Rime Aegis | 200 | 155 | 78% |
+| Wardens' Lantern | 200 | 151 | 76% |
+| Nightjar Sheath | 200 | 149 | 75% |
+| Storm Glass | 200 | 136 | 68% |
