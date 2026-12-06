@@ -6,7 +6,7 @@
 // No rendering here (worldview.js draws it), so `node test/sim.mjs` can generate and walk maps.
 
 import { Rng, fbm, hash2 } from './util.js';
-import { SLOTS, RELICS, GROUPS, BIOMES, LAIRS, ENCHANTS, enchantsFor, rollEnchants, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
+import { SLOTS, RELICS, GROUPS, BIOMES, LAIRS, ENCHANTS, POTIONS, POTION_SLOTS, rollPotions, enchantsFor, rollEnchants, HEROES, HERALDS, HERALD_RELICS, BOONS, SKILLS, BUILDINGS, CARDS, xpToNext, rollCards, rollRelics } from './data.js';
 
 export const T = { GRASS: 0, ROAD: 1, DIRT: 2, WATER: 3, ROCK: 4, TREES: 5 };
 export const W = 72, H = 54;
@@ -231,7 +231,7 @@ export function newRun(seed, cls = 'ember') {
   const world = genWorld(seed), who = HEROES[cls];
   const run = {
     seed, world, rng: new Rng(seed ^ 0x9e3779b9), day: 1, week: 0,
-    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], pack: [], removals: 0, level: 1, xp: 0, pending: 0, gains: [], stats: { atk: 0, def: 0, lore: 0 }, skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), deck: who.deck.map((id) => ({ id, up: false })) },
+    hero: { cls, x: world.start.x, y: world.start.y, hp: who.hp, maxHp: who.hp, gold: 60, mp: 0, sigils: [], relics: [who.relic], pack: [], potions: ['red'], removals: 0, level: 1, xp: 0, pending: 0, gains: [], stats: { atk: 0, def: 0, lore: 0 }, skills: Object.fromEntries(Object.keys(SKILLS).map((k) => [k, 0])), deck: who.deck.map((id) => ({ id, up: false })) },
     seen: new Uint8Array(W * H), stats: { fights: 0, gold: 0 }, keepRested: -1, mustered: -1, studied: -1, built: [], seenEvents: [], shop: null,
   };
   run.hero.mp = moveMax(run);
@@ -506,18 +506,33 @@ export function afterWin(run, o) {
 }
 export const SIGILS = LAIRS.length; // how many must break before the Hollow Throne opens
 export const rankOf = (run, o) => (o.kind === 'rival' ? 0 : o.rank ?? BIOMES[biomeAt(run.world, o.x, o.y)].rank); // how much harder the land makes whoever stands here
+// Potions. The belt holds POTION_SLOTS, and two more with the Alchemist's Satchel.
+export const potionRoom = (h) => POTION_SLOTS + (h.relics.includes('satchel') ? 2 : 0) - h.potions.length;
+// What a won battle sends home besides gold: the belt as it was left, a card that gave itself up, and
+// relics a card dug out. Returns the relics gained, for whoever wants to announce them.
+export function takeSpoils(run, c) {
+  const h = run.hero, got = [];
+  h.potions = [...c.potions];
+  for (const i of [...new Set(c.spoils.gone)].sort((a, b) => b - a)) h.deck.splice(i, 1);
+  for (let i = 0; i < c.spoils.relics; i++) { const id = rollRelics(run.rng, 1, ownedRelics(h))[0]; if (id) { gainRelic(run, id); got.push(id); } }
+  return got;
+}
+// One fight in five leaves a potion, if there is room for it.
+export function potionDrop(run) { const key = run.rng.chance(0.2) && potionRoom(run.hero) > 0 ? rollPotions(run.rng, 1)[0] : null; if (key) run.hero.potions.push(key); return key; }
+// The Apothecary's shelf: three potions, new each week.
+export function apothecary(run) { if (!run.brews || run.brews.week !== run.week) run.brews = { week: run.week, keys: rollPotions(run.rng, 3) }; return run.brews.keys; }
 export const guardTier = (o) => (o.kind === 'lair' || o.kind === 'rival' ? 4 : o.kind === 'citadel' ? 5 : o.tier);
 
 // Saving: the map comes back from its seed; only what changed on it is stored.
 export function saveRun(run) {
-  return JSON.stringify({ v: 7, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
+  return JSON.stringify({ v: 7, brews: run.brews ?? null, seed: run.seed, rng: run.rng.s, day: run.day, week: run.week, hero: run.hero, stats: run.stats, keepRested: run.keepRested, mustered: run.mustered, studied: run.studied, built: run.built, seenEvents: run.seenEvents, shop: run.shop,
     seen: Array.from(run.seen).join(''), objects: run.world.objects.map(({ id, kind, x, y, gone, group, used, at, owned, seized, shop, level, relics, loot }) => ({ id, gone: !!gone, group: group ?? null, used: !!used, at: at ?? null, owned: !!owned, seized: !!seized, shop: shop ?? null, ...(kind === 'rival' ? { x, y, level, relics, loot } : {}) })) });
 }
 export function loadRun(json) {
   const d = JSON.parse(json);
   if (d.v !== 7) throw new Error('unknown save version');
   const run = newRun(d.seed, d.hero.cls);
-  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.studied = d.studied; run.built = d.built; run.seenEvents = d.seenEvents; run.shop = d.shop;
+  run.rng.s = d.rng; run.day = d.day; run.week = d.week; run.hero = d.hero; run.hero.potions ||= []; run.brews = d.brews ?? null; run.stats = d.stats; run.keepRested = d.keepRested; run.mustered = d.mustered; run.studied = d.studied; run.built = d.built; run.seenEvents = d.seenEvents; run.shop = d.shop;
   for (let i = 0; i < run.seen.length; i++) run.seen[i] = d.seen[i] === '1' ? 1 : 0;
   for (const s of d.objects) {
     const o = run.world.objects[s.id];

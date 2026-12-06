@@ -8,8 +8,8 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
-import { Combat, botTurn, attackDamage } from '../src/combat.js';
+import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, POTIONS, rollPotions, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
+import { Combat, botTurn, botPotion, attackDamage } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
 import { journey } from '../src/auto.js';
@@ -508,6 +508,28 @@ ok('one heavy blow: percentages favour costly Attacks, and there is Energy to pa
   assert.ok(big > small * 1.5, `a costly card is offered a free-play enchantment more often (${big} against ${small} in 600)`);
 });
 
+ok('potions: used for nothing, aimed by themselves, brewed by cards, and the Phoenix refuses a death', () => {
+  const withBelt = (deck, foes, draw, potions, opts = {}) => { const c = new Combat({ hero: { ...hero(deck.concat(['ward', 'ward', 'ward', 'ward', 'ward']), opts.relics || []), potions }, foes, rng: new Rng(2) }); if (draw) { c.draw.push(...c.hand); c.hand = []; for (const id of draw) { const i = c.draw.findIndex((x) => x.id === id); c.hand.push(...c.draw.splice(i, 1)); } } for (const f of c.foes) { f.block = 0; f.intent = { n: 'Wait', block: 1 }; } c.take(); return c; };
+  const c = withBelt(['slash'], ['troll', 'bat'], ['slash'], ['red', 'fire', 'frost', 'storm']), [troll, bat] = c.foes; troll.hp = troll.maxHp = 100; c.player.hp = 30;
+  const use = (key) => c.usePotion(c.potions.indexOf(key));
+  use('red'); assert.equal(c.player.hp, 50); assert.equal(c.energy, 3, 'a potion costs nothing');
+  use('fire'); assert.equal(troll.hp, 100 - 21, '14, and trolls are weak to fire'); assert.equal(troll.st.burn, 3); assert.ok(bat.hp < bat.maxHp);
+  troll.intent = { n: 'Club', atk: 14 }; use('frost'); assert.equal(troll.st.frozen, 1, 'it froze the one about to hit hardest');
+  const n = c.hand.length; use('storm'); assert.equal(c.energy, 5); assert.equal(c.hand.length, n + 2); assert.deepEqual(c.potions, []); assert.deepEqual(c.usePotion(0), [], 'an empty belt does nothing'); invariants(c);
+  const p = withBelt(['slash'], ['troll'], ['slash'], ['phoenix']); p.foes[0].intent = { n: 'Doom', atk: 500 }; p.endTurn();
+  assert.equal(p.over, null); assert.equal(p.player.hp, 24, 'a third of 72'); assert.deepEqual(p.potions, [], 'and the bottle is gone'); assert.deepEqual(p.usePotion(0), []);
+  const b = withBelt(['brew', 'alchemy', 'unearth', 'slash'], ['bat', 'troll'], ['brew', 'alchemy', 'unearth', 'slash'], ['red'], { relics: ['satchel'] }); b.energy = 9;
+  b.playCard(b.hand.findIndex((x) => x.id === 'brew')); assert.equal(b.potions.length, 2); b.playCard(b.hand.findIndex((x) => x.id === 'alchemy'));
+  b.foes[0].hp = 1; b.playCard(b.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(b.potions.length, 3, 'the first to die leaves a bottle'); assert.equal(b.slots, 5);
+  const src = b.hand.find((x) => x.id === 'unearth').src; b.playCard(b.hand.findIndex((x) => x.id === 'unearth')); assert.deepEqual(b.spoils, { relics: 1, gone: [src] });
+  const run = World.newRun(3), h = run.hero; assert.deepEqual(h.potions, ['red']); h.deck.push({ id: 'unearth' });
+  const relics = World.ownedRelics(h).length, deck = h.deck.length; const got = World.takeSpoils(run, { potions: ['fire', 'iron'], spoils: { relics: 1, gone: [h.deck.length - 1] } });
+  assert.equal(got.length, 1); assert.equal(World.ownedRelics(h).length, relics + 1); assert.equal(h.deck.length, deck - 1, 'Unearth is gone from the deck for good'); assert.deepEqual(h.potions, ['fire', 'iron']);
+  assert.equal(World.potionRoom(h), 1); assert.equal(World.apothecary(run).length, 3); assert.deepEqual(World.loadRun(World.saveRun(run)).hero.potions, h.potions);
+  const k = withBelt(['slash'], ['king'], ['slash'], ['red', 'might']); assert.equal(botPotion(k), 1, 'against the King it opens with what it has'); k.usePotion(1); assert.equal(botPotion(k), -1); k.player.hp = 20; assert.equal(botPotion(k), 0, 'and heals when badly hurt');
+  for (const [key, P] of Object.entries(POTIONS)) assert.ok(P.name && P.text && P.price > 0 && (P.passive || P.fx.length), key);
+});
+
 console.log('levels and rivals in battle');
 ok('stats from levels change cards: Attack, Defense, Lore', () => {
   const c = one(['slash', 'flare', 'oil'], ['golem'], ['slash', 'ward', 'flare'], { stats: { atk: 2, def: 1, lore: 1 } });
@@ -558,13 +580,13 @@ ok('2000 random fights hold every invariant and end', () => {
     const tier = r.pick(Object.keys(GROUPS));
     const stats = { atk: r.int(4), def: r.int(4), lore: r.int(3) };
     const foes = r.chance(0.15) ? [heraldDef({ cls: r.pick(Object.keys(HERALDS)), level: 1 + r.int(6), relics: Object.keys(RELICS).filter(() => r.chance(0.2)) })] : r.chance(0.5) ? r.pick(GROUPS[tier]) : r.pick(r.pick(Object.values(BIOMES)).groups);
-    const c = new Combat({ hero: { ...hero(deck, relics, 72, stats), skills: { tactics: r.int(3), armorer: r.int(3) } }, foes, rng: r, week: r.int(9), rank: r.int(5) });
+    const c = new Combat({ hero: { ...hero(deck, relics, 72, stats), skills: { tactics: r.int(3), armorer: r.int(3) }, potions: rollPotions(r, r.int(4)) }, foes, rng: r, week: r.int(9), rank: r.int(5) });
     invariants(c);
     let turns = 0;
     while (!c.over) {
       // half the time play like the bot, half the time play anything at all
       if (r.chance(0.5)) botTurn(c);
-      else { for (let k = 0; k < 12 && !c.over; k++) { const i = r.int(Math.max(1, c.hand.length)); if (c.hand[i]) c.playCard(i, r.int(c.foes.length)); invariants(c); } c.endTurn(); }
+      else { for (let k = 0; k < 12 && !c.over; k++) { if (r.chance(0.1)) c.usePotion(r.int(3)); const i = r.int(Math.max(1, c.hand.length)); if (c.hand[i]) c.playCard(i, r.int(c.foes.length)); invariants(c); } c.endTurn(); }
       invariants(c);
       assert.ok(++turns < 200, `fight ${s} did not end`);
     }

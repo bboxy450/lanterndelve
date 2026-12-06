@@ -12,7 +12,7 @@
 
 import { Rng } from './util.js';
 import { CARDS, HEROES, EVENTS, STARTER_DECK, cardView, rollCards, rollRelics, heraldDef } from './data.js';
-import { Combat, rankMoves } from './combat.js';
+import { Combat, rankMoves, botPotion } from './combat.js';
 import * as World from './world.js';
 
 const { W, H, idx } = World;
@@ -25,6 +25,8 @@ export async function fightOut(c, policy = {}, log = () => {}) {
   for (let turns = 0; !c.over && turns < 200; turns++) {
     log({ t: 'turn', n: c.turn, hp: c.player.hp, block: c.player.block, energy: c.energy, hand: c.hand.map(cardKey), foes: c.living().map((f) => `${f.key} ${f.hp}`) });
     for (let guard = 60; !c.over && guard > 0; guard--) {
+      const k = botPotion(c);
+      if (k >= 0) { log({ t: 'potion', key: c.potions[k] }); c.usePotion(k); continue; }
       const moves = rankMoves(c), m = policy.move ? await policy.move(c, moves) : moves[0];
       if (!m) break;
       const card = c.hand[m.i], before = { foes: sum(), block: c.player.block, hand: c.hand.length, energy: c.energy, alive: c.living().length };
@@ -51,7 +53,7 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
     run.stats.fights++;
     if (tally) { const t = (tally[World.guardTier(o)] ||= { n: 0, lost: 0, died: 0, week: 0 }); t.n++; t.week += run.week; if (c.over === 'lose') t.died++; else t.lost += h.hp - c.player.hp; }
     if (c.over === 'lose') { h.hp = 0; killer = `${o.kind}${o.kind === 'rival' ? ' L' + o.level : ''} in ${World.biomeAt(run.world, o.x, o.y)}`; return false; }
-    h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o);
+    h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o); World.takeSpoils(run, c); World.potionDrop(run);
     World.gainXp(run, World.xpFor(o));
     while (h.pending > 0) { const k = World.skillChoices(run)[0]; if (k) World.applySkill(run, k); h.pending--; }
     h.gains.length = 0;

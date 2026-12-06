@@ -10,7 +10,7 @@
 //   cards are conserved across the four piles (plus played powers and junk added by foes),
 //   0 <= hp <= maxHp, block >= 0, energy >= 0, and nothing acts after `over` is set.
 
-import { CARDS, FOES, RELICS, cardView } from './data.js';
+import { CARDS, FOES, RELICS, POTIONS, POTION_SLOTS, rollPotions, cardView } from './data.js';
 
 // What makes foes harder: [health per region rank, Might per region rank, health per week gone by].
 export const HARD = [0.38, 1.5, 0.07];
@@ -60,12 +60,14 @@ export class Combat {
       return foe;
     });
     let uid = 1;
-    this.draw = rng.shuffle(hero.deck.map((c) => ({ uid: uid++, id: c.id, up: !!c.up, ...(c.ench ? { ench: c.ench } : {}) })));
+    this.draw = rng.shuffle(hero.deck.map((c, src) => ({ uid: uid++, id: c.id, up: !!c.up, src, ...(c.ench ? { ench: c.ench } : {}) }))); // src: its place in the deck, for a card that leaves it for good
     this.draw.sort((a, b) => (cardView(a).innate ? 1 : 0) - (cardView(b).innate ? 1 : 0)); // Dawnlit cards lie on top, so the opening hand takes them
     this.nextUid = uid;
     this.hand = []; this.discard = []; this.exhaust = [];
     this.discount = 0; this.played = 0; this.keepAll = false; this.delayed = []; this.reacted = 0; this.tossed = 0;
     this.queue = []; this.depth = 0; this.autos = 0;
+    // the belt of potions comes into the fight and what is left goes home; `spoils` is what the battle earns beyond gold
+    this.potions = [...(hero.potions || [])]; this.slots = POTION_SLOTS + (this.has('satchel') ? 2 : 0); this.spoils = { relics: 0, gone: [] };
     this.cardCount = this.draw.length; this.bounty = 0; // gold earned by cards this battle (Trophy Hunter)
 
     if (this.has('whetstone')) this.player.st.str += 1;
@@ -127,6 +129,10 @@ export class Combat {
     this.emit({ t: 'dmg', who: unit.who, src, n: lost, soaked, hp: unit.hp, block: unit.block, kind });
     if (unit === this.player) {
       if (lost > 0 && typeof src === 'number' && !this.queue.includes('hurt')) this.fire('hurt');
+      if (unit.hp <= 0 && this.potions.includes('phoenix')) { // Phoenix Tears: the bottle breaks instead of the hero
+        this.potions.splice(this.potions.indexOf('phoenix'), 1); unit.hp = Math.ceil(unit.maxHp / 3);
+        this.emit({ t: 'potion', key: 'phoenix' }); this.emit({ t: 'heal', who: 'player', n: unit.hp, hp: unit.hp });
+      }
       if (unit.hp <= 0) { this.over = 'lose'; this.emit({ t: 'lose' }); }
     } else {
       const def = unit.def;
@@ -358,9 +364,23 @@ export class Combat {
       for (const card of [...this.hand, ...this.draw, ...this.discard]) { if (this.over) break; if (cardView(card).when === ev && card.sprang !== this.turn) { card.sprang = this.turn; this.auto(card); } }
       const tops = ev === 'turn' ? (p.pw.order || 0) + (this.has('clockwork') ? 1 : 0) : ev === 'kill' ? (p.pw.spree || 0) + (this.has('standard') ? 1 : 0) : ev === 'react' ? p.pw.chainreact || 0 : 0;
       for (let i = 0; i < tops && !this.over; i++) this.playTop();
+      if (ev === 'kill' && p.pw.alchemy && !this.brewed) { this.brewed = true; this.brew(p.pw.alchemy); }
     }
     this.queue.length = 0; this.flushing = false;
   }
+
+  // Potions. Using one is free and it aims itself; brewing one fills a free place on the belt.
+  usePotion(i) {
+    const key = this.potions[i], P = POTIONS[key];
+    if (this.over || !P || P.passive) return this.take();
+    this.potions.splice(i, 1); this.emit({ t: 'potion', key });
+    const foes = this.living(), hit = (f) => { const it = this.intentView(f); return it.frozen ? 0 : it.atk * it.times; };
+    const foe = P.aim === 'threat' ? foes.reduce((a, b) => (hit(b) > hit(a) ? b : a), foes[0]) : foes[0];
+    this.depth++; this.run({ id: 'potion', name: P.name, type: 'potion', el: P.el, cost: 0, target: 'none', fx: P.fx }, P.fx, foe);
+    if (--this.depth === 0) this.flush();
+    return this.take();
+  }
+  brew(n = 1) { for (let i = 0; i < n && this.potions.length < this.slots; i++) { const key = rollPotions(this.rng, 1)[0]; this.potions.push(key); this.emit({ t: 'brew', key }); } }
 
   // Play a card from the hand. `choice` picks an option on a "Choose one" card.
   playCard(handIndex, target = 0, choice = 0) {
@@ -414,6 +434,7 @@ export class Combat {
     if (this.has('prism') && this.reacted && !this.over) this.addBlock(p, 3);
     if (!this.over) this.addBlock(p, this.mod('blockOnPlay', v));
     if (v.ramp) card.plus = (card.plus || 0) + v.ramp;
+    if (v.consume && card.src != null) this.spoils.gone.push(card.src);
     if (v.sooty) { const junk = { uid: this.nextUid++, id: 'soot', up: false }; this.discard.push(junk); this.cardCount++; this.emit({ t: 'junk', uid: junk.uid }); }
     if (v.mirror) { this.discard.push({ uid: this.nextUid++, id: card.id, up: card.up }); this.cardCount++; this.emit({ t: 'copy', id: card.id }); }
 
@@ -474,6 +495,8 @@ export class Combat {
       else if (op === 'dmgIntent') { const it = this.intentView(foe); this.strike(p, foe, it.frozen ? 0 : it.atk * it.times, v); }
       else if (op === 'recall') for (let i = 0; i < n && this.discard.length && this.hand.length < 10; i++) { const c = this.discard.pop(); this.hand.push(c); this.emit({ t: 'draw', uid: c.uid }); }
       else if (op === 'playTop') for (let i = 0; i < n && !this.over; i++) this.playTop();
+      else if (op === 'brew') this.brew(n);
+      else if (op === 'relic') this.spoils.relics += n;
       else if (op === 'playAll') for (const card of this[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).slice(0, 12)) this.auto(card);
       else if (op === 'blockMissing') this.addBlock(p, Math.floor((p.maxHp - p.hp) * n / 100));
       else if (op === 'doubleMarks') { for (const k of ['burn', 'wet', 'oil', 'chill', 'poison']) if (foe.st[k]) this.addStatus(foe, k, foe.st[k]); }
@@ -599,6 +622,8 @@ export function rankMoves(c) {
           else if (op === 'dmgAllBlock') s += c.living().reduce((t, f) => t + c.previewDamage(v, c.player.block, f), 0);
           else if (op === 'dmgAllFallen') s += c.fallenFoe().maxHp * n / 100 * c.living().length;
           else if (op === 'make') s += 5 * n;
+          else if (op === 'brew') s += c.potions.length < c.slots ? 9 * n : 0;
+          else if (op === 'relic') s += 30;
           else if (op === 'playAll') s += 7 * Math.min(12, c[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).length);
           else if (op === 'dmgKill') { const d = c.previewDamage(v, n, foe); s += d + (d >= foe.hp + foe.block ? 20 : 0); }
           else if (op === 'dmgPer') { const d = c.previewDamage(v, n * c[x].length, foe); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
@@ -643,6 +668,17 @@ export function rankMoves(c) {
     });
   }
   return out.sort((a, b) => b.score - a.score);
+}
+// When the built-in player reaches for the belt: the first potion it would use now, or -1. It heals
+// when badly hurt, opens a fight against a warden, a herald or the King with everything it has, and
+// otherwise saves its bottles until it is in trouble.
+export function botPotion(c) {
+  if (c.over) return -1;
+  const p = c.player, hurt = p.hp / p.maxHp, big = c.foes.some((f) => f.def.elite || f.def.boss);
+  const heal = c.potions.findIndex((k) => POTIONS[k].heals);
+  if (heal >= 0 && hurt <= 0.4) return heal;
+  if ((big && c.turn === 1) || hurt <= 0.5) return c.potions.findIndex((k) => !POTIONS[k].heals && !POTIONS[k].passive);
+  return -1;
 }
 export function botTurn(c) {
   for (let guard = 60; !c.over && guard > 0; guard--) { const m = rankMoves(c)[0]; if (!m) break; c.playCard(m.i, m.target, m.choice); }

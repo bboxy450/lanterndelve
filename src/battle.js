@@ -7,9 +7,9 @@
 
 import { THREE, gfx, shared, noFog, renderScene, litMaterial, Motes } from './gfx.js';
 import { Vox, vox, model, FLOATS } from './models.js';
-import { Combat, rankMoves } from './combat.js';
-import { CARDS, HEROES, ELEMENTS, LOOKS, cardView, cardText, STATUS, POWERS } from './data.js';
-import { $, el, icon, cardEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
+import { Combat, rankMoves, botPotion } from './combat.js';
+import { CARDS, HEROES, ELEMENTS, LOOKS, POTIONS, cardView, cardText, STATUS, POWERS } from './data.js';
+import { $, el, icon, cardEl, potionEl, floatText, banner, showTip, tipOn, showDeck } from './ui.js';
 import { sfx } from './audio.js';
 import { Rng, hash2, clamp } from './util.js';
 
@@ -162,7 +162,7 @@ export class Battle {
   // --- DOM -------------------------------------------------------------------------------------
   buildDom() {
     const root = this.root = el('div'); root.id = 'battle';
-    root.innerHTML = `<div id="hand"></div><div id="energy"><span></span></div>
+    root.innerHTML = `<div id="hand"></div><div id="belt"></div><div id="energy"><span></span></div>
 <div id="drawpile" class="panel pile">${icon('deck', '#9ad0ff', 3)}<span></span><small>draw</small></div>
 <div id="discardpile" class="panel pile"><small>discard</small><span></span>${icon('deck', '#c8a0a0', 3)}</div>
 <div id="exhaustpile" class="panel pile hidden"><small>exhausted</small><span></span></div>
@@ -217,6 +217,8 @@ export class Battle {
     root.querySelector('#discardpile span').textContent = c.discard.length;
     const ex = root.querySelector('#exhaustpile'); ex.classList.toggle('hidden', !c.exhaust.length); ex.querySelector('span').textContent = c.exhaust.length;
     root.querySelector('#endturn').disabled = this.busy || !!c.over;
+    const belt = root.querySelector('#belt'); // the potions: click one to use it
+    if (belt.dataset.now !== c.potions.join()) { belt.dataset.now = c.potions.join(); belt.innerHTML = ''; c.potions.forEach((key, i) => { const e = potionEl(key, POTIONS[key].passive ? '' : '<div class="hint">Click to use it. It costs nothing.</div>'); e.onclick = (ev) => { ev.stopPropagation(); if (!this.busy && !c.over && !POTIONS[key].passive) { showTip(null); this.play(c.usePotion(i)); } }; e.addEventListener('pointerdown', (ev) => ev.stopPropagation()); belt.appendChild(e); }); }
     for (const k in this.units) {
       const u = this.units[k], d = this.dispOf(u.who);
       u.el.classList.toggle('hidden', !d.alive);
@@ -383,6 +385,8 @@ export class Battle {
   }
   autoStep() {
     if (!this.auto || this.busy || this.combat.over || this.root.querySelector('.chooser')) return;
+    const k = botPotion(this.combat);
+    if (k >= 0) { this.play(this.combat.usePotion(k)); return; }
     const m = rankMoves(this.combat)[0];
     if (m) this.playCard(this.combat.hand[m.i].uid, m.target, m.choice); else this.endTurn();
   }
@@ -444,7 +448,7 @@ export class Battle {
     if (c.over) {
       this.busy = true; this.refresh();
       await this.wait(c.over === 'win' ? 700 : 1300);
-      if (!this.dead) this.onEnd(c.over, { hp: c.player.hp, turns: c.turn, gold: c.bounty });
+      if (!this.dead) this.onEnd(c.over, { hp: c.player.hp, turns: c.turn, gold: c.bounty, combat: c });
     }
   }
 
@@ -514,6 +518,8 @@ export class Battle {
       case 'empower': { const u = U('player'); u.hop = 1; this.sparks.burst(this.unitPos(u, 0.7), 26, { color: 0xc9a0ff, speed: 2.4, up: 3.4, gravity: 2 }); sfx.zap(); this.refresh(); await this.wait(160); break; }
       case 'delayed': { const p = at('player', 1.2); floatText('It falls next turn', p.x, p.y - 30, '#ffb040', true); sfx.buff(); break; }
       case 'land': if (e.id === 'meteor') { banner('Meteor', '#ffb040'); sfx.boom(); this.shake = 0.5; await this.wait(260); } else { const p = at('player', 1.2); floatText(CARDS[e.id].name, p.x, p.y - 30, '#9ad0ff', true); sfx.buff(); await this.wait(160); } break;
+      case 'potion': { const p = at('player', 1.25), P = POTIONS[e.key]; floatText(P.name, p.x, p.y - 36, '#' + P.color.toString(16).padStart(6, '0'), true); U('player').hop = 1; this.sparks.burst(this.unitPos(U('player'), 0.7), 26, { color: P.color, speed: 2.6, up: 3.6, gravity: 2 }); sfx.heal(); this.refresh(); await this.wait(240); break; }
+      case 'brew': { const p = at('player', 1.25); floatText(`Brewed: ${POTIONS[e.key].name}`, p.x, p.y - 36, '#7de08a', true); sfx.buff(); this.refresh(); await this.wait(160); break; }
       case 'copy': { const p = at('player', 1.2); floatText('Copied', p.x, p.y - 30, '#dff4ff', true); sfx.draw(); break; }
       case 'bounty': { const p = at(e.who, 0.9); floatText(`+${e.n} gold`, p.x, p.y - 20, '#f2c14a'); sfx.coin(); break; }
       case 'win': sfx.win(); banner('Victory', '#7de08a'); break;

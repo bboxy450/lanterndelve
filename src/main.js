@@ -10,8 +10,8 @@ import { clamp } from './util.js';
 import * as World from './world.js';
 import { Battle } from './battle.js';
 import { newRun, costMap, pathTo, objectAt, removeObject, reveal, endDay, zocOwner, threatName, moveMax, lean, fightGold, fightCards, pileGold, chestGold, chestCards, campHeal, guardTier, afterWin, mineIncome, removalPrice, GLOOM_WEEK, saveRun, loadRun, xpFor, gainXp, skillChoices, applySkill, build, applyFx, eventFor, transformOf, rivalsTurn, biomeAt, applyBoon, SIGILS, BIOME_KEYS, ownedRelics, swapRelic, gainRelic as takeRelic, KINDS, T, W, H, idx } from './world.js';
-import { CARDS, RELICS, SLOTS, BIOMES, LOOKS, LAIRS, ELEMENTS, ENCHANTS, enchantsFor, rollEnchants, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
-import { $, el, icon, toast, modal, banner, encounter, sceneArt, foeLine, pickEnchant, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
+import { CARDS, RELICS, SLOTS, BIOMES, LOOKS, LAIRS, ELEMENTS, ENCHANTS, POTIONS, rollPotions, enchantsFor, rollEnchants, FOES, HEROES, HERALDS, BOONS, BUILDINGS, EVENTS, CARD_PRICE, rollCards, rollRelics, cardView, heraldDef, xpToNext } from './data.js';
+import { $, el, icon, toast, modal, banner, encounter, sceneArt, foeLine, pickEnchant, potionEl, pickCard, pickRelic, pickHero, heroScreen, levelUpScreen, showCodex, showDeck, showTip, relicEl, cardEl, floatText, art } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
 const params = new URLSearchParams(location.search);
@@ -67,6 +67,7 @@ function hud() {
   $('#sound').innerHTML = icon(audio.muted ? 'mute' : 'sound', audio.muted ? '#7a7488' : '#e9e2d0', 3);
   const rel = $('#relics'); rel.innerHTML = '';
   for (const id of h.relics) rel.appendChild(relicEl(id));
+  h.potions.forEach((key, i) => { const e = potionEl(key, POTIONS[key].anywhere ? '<div class="hint">Click to drink it now.</div>' : '<div class="hint">For a fight.</div>'); e.onclick = () => drink(i); rel.appendChild(e); });
 }
 
 // --- battles ---------------------------------------------------------------------------------------
@@ -86,7 +87,12 @@ function fight(o, title) {
           fade(() => {
             G.battle.destroy(); G.battle = null; G.mode = 'map'; if (gfx.speed <= 8) gfx.speed = 1; audio.mode = 'map'; gfx.flash = 0;
             $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden'); $('#minimap').classList.remove('hidden');
-            if (result === 'win') { r.hero.hp = info.hp; r.hero.gold += info.gold; r.stats.gold += info.gold; afterWin(r, o); } else r.hero.hp = 0;
+            if (result === 'win') {
+              r.hero.hp = info.hp; r.hero.gold += info.gold; r.stats.gold += info.gold; afterWin(r, o);
+              for (const id of World.takeSpoils(r, info.combat)) { toast(`Unearthed: ${RELICS[id].name}`); sfx.buff(); }
+              const drop = World.potionDrop(r); if (drop) toast(`Found a potion: ${POTIONS[drop].name}`);
+              G.view.syncVisibility();
+            } else r.hero.hp = 0;
             hud();
           }).then(() => resolve(result));
         },
@@ -373,7 +379,7 @@ async function works() {
         for (const [key, b] of Object.entries(BUILDINGS)) {
           const has = r.built.includes(key);
           g.insertAdjacentHTML('beforeend', `<div><h4>${b.name}${has ? '' : ` · ${b.cost} gold`}</h4><span>${b.text}</span></div>`);
-          const use = { forge: ['Temper (45)', h.gold < 45], library: [r.studied === r.week ? 'Studied this week' : 'Study', r.studied === r.week], exchange: ['Trade (25)', h.gold < 25], stables: ['Standing', true], scriptorium: ['Enchant (70)', h.gold < 70] }[key];
+          const use = { forge: ['Temper (45)', h.gold < 45], library: [r.studied === r.week ? 'Studied this week' : 'Study', r.studied === r.week], exchange: ['Trade (25)', h.gold < 25], stables: ['Standing', true], scriptorium: ['Enchant (70)', h.gold < 70], apothecary: ['Buy potions', false] }[key];
           const btn = el('button', 'btn ' + (has ? 'stone' : ''), has ? use[0] : 'Build'); btn.disabled = has ? use[1] : h.gold < b.cost;
           btn.onclick = () => close([has ? 'use' : 'build', key]); g.appendChild(btn);
         }
@@ -383,6 +389,7 @@ async function works() {
     const [what, key] = a;
     if (what === 'build') { if (build(r, key)) { sfx.buff(); toast(`${BUILDINGS[key].name} built.`); } }
     else if (key === 'forge') { if (await upgradeOne('Forge')) { h.gold -= 45; sfx.coin(); } }
+    else if (key === 'apothecary') { const keys = World.apothecary(r); r.brews.shelf ||= keys.map((k) => ({ key: k, price: POTIONS[k].price })); await potionShop('Apothecary', 'Three bottles on the shelf this week.', r.brews.shelf); }
     else if (key === 'scriptorium') { if (await enchantOne('Scriptorium', 'Seventy gold for the ink.')) { h.gold -= 70; sfx.coin(); } }
     else if (key === 'library') {
       const cards = rollCards(r.rng, 3, { lean: lean(r), rareBoost: 20 }), i = await pickCard({ title: 'Library', text: 'A week of reading. Keep one.', cards, skip: 'Not now' });
@@ -416,12 +423,37 @@ async function enchantOne(title, text, canLeave = true) {
   return true;
 }
 
+// Drinking on the map: only what works outside a fight.
+function drink(i) {
+  const h = G.run.hero, P = POTIONS[h.potions[i]];
+  if (G.mode !== 'map' || G.lock) return;
+  if (!P.anywhere) { toast(`${P.name} is for a fight.`); return; }
+  if (h.hp >= h.maxHp) { toast('You are not hurt.'); return; }
+  h.potions.splice(i, 1); h.hp = Math.min(h.maxHp, h.hp + P.heals); sfx.heal(); toast(`${P.name}: +${P.heals} HP`); hud(); save();
+}
+// Buy potions from a shelf of them: [{ key, price, sold }].
+async function potionShop(title, text, shelf) {
+  const h = G.run.hero;
+  for (;;) {
+    const room = World.potionRoom(h);
+    const i = await modal({ title, text: `${text} You have ${icon('coin', '#f2c14a', 2)} <b>${h.gold}</b> and room for <b>${room}</b> more.`,
+      build(p, close) { const row = el('div', 'row'); shelf.forEach((it, k) => { if (it.sold) return; const P = POTIONS[it.key], w = el('div', 'panel potionpick'); w.appendChild(potionEl(it.key).querySelector('img')); w.insertAdjacentHTML('beforeend', `<h4>${P.name}</h4><div>${P.text}</div><div class="price ${it.price > h.gold ? 'poor' : ''}">${icon('coin', it.price > h.gold ? '#ff5a4a' : '#f2c14a', 2)}${it.price}</div>`); w.onclick = () => close(k); row.appendChild(w); }); p.appendChild(row); },
+      buttons: [{ label: 'Leave', cls: 'stone', value: -1 }] });
+    if (i < 0) return;
+    const it = shelf[i];
+    if (it.price > h.gold) { toast('Not enough gold.'); continue; }
+    if (room <= 0) { toast('Your belt is full.'); continue; }
+    h.gold -= it.price; h.potions.push(it.key); it.sold = true; sfx.coin(); hud();
+  }
+}
+
 function makeShop(mult, relics = 2) {
   const r = G.run;
   return {
     cards: rollCards(r.rng, 5, { rareBoost: 10, lean: lean(r), enchChance: 0.2 }).map((c) => ({ c, price: Math.round(CARD_PRICE[CARDS[c.id].rarity] * mult * (0.9 + r.rng.next() * 0.2) * (c.ench ? 1.4 : 1)) })),
     relics: rollRelics(r.rng, relics, ownedRelics(r.hero)).map((id) => ({ id, price: Math.round(180 * mult) })),
     removal: Math.round(75 * mult),
+    potions: rollPotions(r.rng, 2).map((key) => ({ key, price: Math.round(POTIONS[key].price * mult) })),
   };
 }
 
@@ -443,9 +475,10 @@ async function shop(s, title, text) {
         });
         p.appendChild(row2);
       },
-      buttons: [{ label: `Remove a card (${removalPrice(G.run, s.removal)})`, cls: 'stone', value: ['remove'], disabled: h.gold < removalPrice(G.run, s.removal) || s.removed }, { label: 'Leave', cls: 'stone', value: null }],
+      buttons: [{ label: `Remove a card (${removalPrice(G.run, s.removal)})`, cls: 'stone', value: ['remove'], disabled: h.gold < removalPrice(G.run, s.removal) || s.removed }, ...((s.potions || []).some((x) => !x.sold) ? [{ label: 'Potions', cls: 'stone', value: ['potions'] }] : []), { label: 'Leave', cls: 'stone', value: null }],
     });
     if (!pick) return;
+    if (pick[0] === 'potions') { await potionShop(title, 'Stoppered, labelled, and probably what the label says.', s.potions); continue; }
     const [what, i] = pick, it = what === 'card' ? s.cards[i] : what === 'relic' ? s.relics[i] : { price: removalPrice(G.run, s.removal) };
     if (it.price > h.gold) { toast('Not enough gold.'); continue; }
     if (what === 'card') { h.deck.push({ ...it.c }); it.sold = true; }

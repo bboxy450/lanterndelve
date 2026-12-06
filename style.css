@@ -219,3 +219,7 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 #keys .key { padding: 8px 10px 9px; font-size: 14px; line-height: 1.22; color: var(--text); text-align: left; }
 #keys .key b { display: block; font: 700 12px 'Silk'; text-transform: uppercase; margin-bottom: 3px; }
 #speed { position: absolute; right: 22px; bottom: 256px; font-size: 13px; padding: 8px 14px 9px; }
+/* potions: the belt in a fight, and bottles among the relics on the map */
+#belt { position: absolute; left: 150px; bottom: 26px; display: flex; gap: 8px; z-index: 30; } #belt .potion { width: 46px; height: 46px; cursor: pointer; } #belt .potion:hover { filter: brightness(1.4); transform: translateY(-3px); }
+.potion { border-radius: 0; } #relics .potion { cursor: pointer; border-color: #4a6a8a; }
+.potionpick { width: 200px; padding: 14px 12px; cursor: pointer; text-align: center; } .potionpick img { width: 96px; height: 64px; image-rendering: pixelated; } .potionpick h4 { margin: 8px 0 4px; font: 700 14px 'Silk'; text-transform: uppercase; color: var(--gold); } .potionpick:hover { border-color: var(--gold); }

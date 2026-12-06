@@ -123,6 +123,10 @@ export const CARDS = Object.fromEntries([
   C('oiled', 'Oiled Blades', 'power', 1, 'uncommon', 'barrel', [['power', 1, 'oiled']], { cost: 0 }, { el: 'oil' }),
   C('spray', 'Sea Spray', 'power', 1, 'uncommon', 'wave', [['power', 1, 'spray']], { cost: 0 }, { el: 'water' }),
   C('bladework', 'Bladework', 'power', 1, 'uncommon', 'parry', [['power', 1, 'bladework']], { cost: 0 }, { el: 'air' }),
+  // cards that reach outside the battle: they brew potions for the belt, or bring a relic home
+  C('brew', 'Brew', 'skill', 1, 'uncommon', 'flask', [['brew', 1]], { cost: 0 }, { exhaust: true }),
+  C('alchemy', 'Field Alchemy', 'power', 1, 'rare', 'flask', [['power', 1, 'alchemy']], { cost: 0 }),
+  C('unearth', 'Unearth', 'skill', 3, 'rare', 'crown', [['relic', 1]], { cost: 2 }, { exhaust: true, consume: true }),
   // one heavy blow: big single hits, percentages that favour them, and more Energy to pay for them
   C('maul', 'Maul', 'attack', 3, 'common', 'hammer', [['dmg', 27]], { fx: [['dmg', 35]] }, E),
   C('worldsplitter', 'Worldsplitter', 'attack', 4, 'rare', 'axe', [['dmg', 46], ['vuln', 2]], { fx: [['dmg', 60], ['vuln', 2]] }, E),
@@ -218,6 +222,7 @@ export const POWERS = {
   frostbite: ['Frostbitten Steel', 'Your attacks apply {n} Chill with every hit.'],
   oiled: ['Oiled Blades', 'Your attacks apply {n} Oil with every hit.'],
   spray: ['Sea Spray', 'Your attacks apply {n} Wet with every hit.'],
+  alchemy: ['Field Alchemy', 'The first foe to die each battle leaves a potion.'],
   windup: ['Wind Up', 'Your next Attack that costs 2 or more deals triple damage.'],
   heavyhand: ['Heavy Hand', 'Your Attacks that cost 2 or more deal {n}% more damage.'],
   reserves: ['Deep Reserves', 'Gain {n} more Energy each turn.'],
@@ -265,6 +270,30 @@ export function cardView(inst) {
   const base = CARDS[inst.id], e = inst.ench && ENCHANTS[inst.ench];
   const v = !inst.up || !base.up ? { ...base, upgraded: false, plus: inst.plus || 0 } : { ...base, ...base.up, name: base.name + '+', upgraded: true, plus: inst.plus || 0 };
   return e ? { ...v, ...e.edit(v), ench: inst.ench, name: `${e.name} ${v.name}` } : v;
+}
+
+// --- potions --------------------------------------------------------------------------------------------
+// One-use bottles on the hero's belt (POTION_SLOTS of them). In a fight a potion costs nothing to use on
+// your turn; it picks its own target. `fx` is a list of card effects. A `passive` potion is never drunk:
+// it waits for what it guards against. `anywhere` can also be drunk on the map.
+const Pn = (name, color, price, text, fx, extra = {}) => ({ name, color, price, text, fx, ...extra });
+export const POTIONS = {
+  red: Pn('Red Draught', 0xff5a4a, 45, 'Heal 20 HP.', [['heal', 20]], { heals: 20, anywhere: true }),
+  fire: Pn('Fire Flask', 0xff8a3a, 50, 'Deal 14 damage to ALL foes and apply 3 Burn.', [['dmgAll', 14], ['burnAll', 3]], { el: 'fire' }),
+  storm: Pn('Bottled Storm', 0xc9a0ff, 55, 'Gain 2 Energy and draw 2 cards.', [['energy', 2], ['draw', 2]]),
+  iron: Pn('Iron Tonic', 0x7fc4ff, 40, 'Gain 20 Block.', [['block', 20]]),
+  might: Pn('Might Elixir', 0xff9a5a, 55, 'Gain 3 Might for this battle.', [['str', 3]]),
+  frost: Pn('Frost Phial', 0x9fe8ff, 55, 'Freeze the foe that is about to hit you hardest.', [['freeze', 1]], { aim: 'threat' }),
+  venom: Pn('Venom Vial', 0x9be07a, 50, 'Apply 5 Poison to ALL foes.', [['poisonAll', 5]]),
+  echo: Pn('Liquid Echo', 0x7fd0ff, 60, 'Your next card takes effect twice.', [['power', 1, 'echo']]),
+  quick: Pn('Quicksilver', 0xe4ecff, 70, 'Play the top 3 cards of your draw pile for free.', [['playTop', 3]]),
+  phoenix: Pn('Phoenix Tears', 0xffe08a, 110, 'Never drunk. If you would die, the bottle breaks and you live, with a third of your health.', [], { passive: true, rare: true }),
+};
+export const POTION_SLOTS = 3;
+export function rollPotions(rng, n) {
+  const pool = Object.keys(POTIONS), out = [];
+  while (out.length < n && pool.length) { let r = rng.next() * pool.reduce((s, k) => s + (POTIONS[k].rare ? 1 : 4), 0), i = 0; while (i < pool.length - 1 && (r -= POTIONS[pool[i]].rare ? 1 : 4) > 0) i++; out.push(...pool.splice(i, 1)); }
+  return out;
 }
 
 // --- what the words on a card mean ---------------------------------------------------------------------
@@ -421,6 +450,8 @@ export function cardText(card, calc) {
     else if (op === 'dmgIntent') out.push('Deal damage equal to what the foe is about to deal you.');
     else if (op === 'recall') out.push('Return the last card in your discard pile to your hand.');
     else if (op === 'playTop') out.push('Draw a card and play it for free.');
+    else if (op === 'brew') out.push(`Brew ${n > 1 ? `<b>${n}</b> random potions` : 'a random potion'}, if your belt has room.`);
+    else if (op === 'relic') out.push('After this battle, if you win it, gain a random relic.');
     else if (op === 'playAll') out.push(`Play ${PLAY_ALL_TEXT[n]} in your ${x === 'draw' ? 'draw pile' : x === 'discard' ? 'discard pile' : 'hand'}, for free.`);
     else if (op === 'blockMissing') out.push(`Gain Block equal to <b>${n}%</b> of your missing health.`);
     else if (op === 'doubleMarks') out.push("Double the target's Burn, Wet, Oil, Chill and Poison.");
@@ -461,6 +492,7 @@ export function cardText(card, calc) {
   if (card.cheaper) out.push('Costs 1 less for each card you played this turn.');
   if (card.retain) out.push('Stays in hand.');
   if (card.grow) out.push(`${card.type === 'attack' ? 'Deals' : 'Gives'} <b>${card.grow}</b> more each turn it is held.`);
+  if (card.consume) out.push('Then this card is gone from your deck for good.');
   if (card.unplayable) out.push('Unplayable.');
   if (card.fleeting) out.push('Fleeting: gone once played, tossed or left in hand.');
   else { if (card.ethereal) out.push('Fades at end of turn.'); if (card.exhaust) out.push('Exhaust.'); }
@@ -554,6 +586,7 @@ export const BUILDINGS = {
   library: { name: 'Library', cost: 140, text: 'Each week, study one of three cards and keep it.' },
   stables: { name: 'Stables', cost: 100, text: 'Move 4 farther each day.' },
   exchange: { name: 'Exchange', cost: 90, text: 'Trade a card for one of three of the same rarity, 25 gold a time.' },
+  apothecary: { name: 'Apothecary', cost: 110, text: 'Three potions for sale, new ones every week.' },
   scriptorium: { name: 'Scriptorium', cost: 150, text: 'Enchant a card you choose with one of three enchantments, 70 gold a time.' },
 };
 
@@ -690,6 +723,7 @@ export const RELICS = Object.fromEntries([
   R('belt', 'bandolier', 'Bandolier', 'Start each battle with 2 Throwing Knives in hand.', 'knife'),
   R('belt', 'prism', 'Prism', 'Whenever one of your cards sets off a reaction, gain 3 Block.', 'burst'),
   R('belt', 'ledger', 'Tax Ledger', 'Gain 5 more gold each dawn.', 'coin'),
+  R('belt', 'satchel', "Alchemist's Satchel", 'Carry 2 more potions.', 'flask'),
   R('weapon', 'gauntlet', "Ogre's Gauntlet", 'Your Attacks that cost 2 or more deal 50% more damage.', 'fist'),
   R('belt', 'flywheel', 'Flywheel', 'Whenever you play a card that costs 3 or more, gain 1 Energy.', 'drum'),
   R('belt', 'cell', 'Storm Cell', 'Energy you do not spend is kept for your next turn, up to 3.', 'orb'),

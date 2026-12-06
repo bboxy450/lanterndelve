@@ -4,7 +4,7 @@
 
 // Plain DOM helpers: pixel icons, cards, modals, toasts, tooltips. No framework.
 
-import { cardView, cardText, cardKeys, RELICS, SLOTS, LOOKS, FOES, ENCHANTS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
+import { cardView, cardText, cardKeys, RELICS, SLOTS, LOOKS, FOES, ENCHANTS, POTIONS, CARDS, ELEMENTS, REACTIONS, HEROES, BOONS, SKILLS, RANKS, xpToNext } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model, vox, Vox } from './models.js';
 import { hash2 } from './util.js';
@@ -149,6 +149,15 @@ export function cardEl(inst, calc) {
   return e;
 }
 
+// A potion on the belt: a small bottle in its colour, explained when you point at it.
+const bottles = new Map();
+export function potionEl(key, note = '') {
+  const P = POTIONS[key], e = el('div', 'panel relic potion');
+  if (!bottles.has(key)) bottles.set(key, renderIcon(model('i:potion', P.color), 96, 64, { bg: 0x1d1a14 }));
+  e.innerHTML = `<img src="${bottles.get(key)}" alt="">`; e.dataset.potion = key;
+  tipOn(e, () => `<h4>${P.name}</h4>${P.text}${note}`);
+  return e;
+}
 export function relicEl(id, note = '') {
   const r = RELICS[id], e = el('div', 'panel relic');
   e.innerHTML = `<img src="${art(r.art)}" alt="">`;
