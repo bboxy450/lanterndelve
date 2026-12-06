@@ -290,6 +290,21 @@ Over 400 bot journeys every herald is met (2.95 a journey) and none wins its fig
   explains its enchantment, its element, any card it makes and every keyword it uses (`KEYWORDS` and
   `cardKeys` in data.js).
 
+## Triggers (the operator asked for more auto-play, more "when this, play that", and combos that run away)
+
+- **One rule for a card playing itself** (`Combat.auto`): from hand, draw pile or discard, for free, at
+  a foe of its own choosing. Eager, Windborne, Wild Surge and everything below use it.
+- **Things that happen are queued and answered when the card in play has finished** (`fire`, `flush`):
+  a foe dies, a reaction goes off, a card is Exhausted, a foe is stunned, a Power is played, the deck is
+  shuffled, the hero was hurt, a turn begins. Trap enchantments answer once a turn each; Standing Order,
+  Killing Spree, Chain Reaction, the Clockwork Heart and the Battle Standard answer by playing the top
+  of the deck.
+- **The only brakes** are there so that a turn ends: forty self-plays a turn, 150 plays a turn. Nothing
+  else was priced down. The operator's rule: breaking the game is fine; a sure thing is not, which is
+  why Restless and Eager have weight 0.3 and the four relics turn up on three altars in ten.
+- **Measured (400 bot journeys):** won 288 (72%). Decks holding an Eager card won 92% of the time,
+  Reaping 88%, the Mirror of Echoes 88%, the Conductor's Baton 87%, the Clockwork Heart 87%.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

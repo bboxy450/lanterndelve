@@ -17,6 +17,11 @@ export const HARD = [0.38, 1.5, 0.07];
 const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
 // Powers that leave a mark with every hit the hero lands: [power, mark].
 const ON_HIT = [['kindle', 'burn'], ['envenom', 'poison'], ['frostbite', 'chill'], ['oiled', 'oil'], ['spray', 'wet']];
+// Cards that play every card of a kind: [what the card says, which cards].
+export const PLAY_ALL = {
+  basics: ['every Slash and Ward', (c) => c.id === 'slash' || c.id === 'ward'], powers: ['every Power', (c) => c.type === 'power'], storm: ['every Storm and Water Attack', (c) => c.type === 'attack' && (c.el === 'storm' || c.el === 'water')],
+  fire: ['every Fire card', (c) => c.el === 'fire' && c.id !== 'rekindle'], knives: ['every Throwing Knife', (c) => c.id === 'knife'],
+};
 const MARK_EL = { burn: 'fire', wet: 'water', oil: 'oil', chill: 'frost' };
 
 export function attackDamage(base, src, dst) {
@@ -60,6 +65,7 @@ export class Combat {
     this.nextUid = uid;
     this.hand = []; this.discard = []; this.exhaust = [];
     this.discount = 0; this.played = 0; this.keepAll = false; this.delayed = []; this.reacted = 0; this.tossed = 0;
+    this.queue = []; this.depth = 0; this.autos = 0;
     this.cardCount = this.draw.length; this.bounty = 0; // gold earned by cards this battle (Trophy Hunter)
 
     if (this.has('whetstone')) this.player.st.str += 1;
@@ -72,11 +78,7 @@ export class Combat {
     this.firstDraw = (this.has('map') ? 2 : 0) + (skills.tactics || 0);
     this.startTurn();
     // Eager cards leap out of the deck and play themselves, once, before your first move
-    for (const card of [...this.hand, ...this.draw].filter((x) => cardView(x).auto)) {
-      if (this.over || !this.living().length) break;
-      if (!this.hand.includes(card)) { this.draw.splice(this.draw.indexOf(card), 1); this.hand.push(card); this.emit({ t: 'draw', uid: card.uid }); }
-      this.cast(card, rng.pick(this.living()).who, 0, true);
-    }
+    for (const card of [...this.hand, ...this.draw].filter((x) => cardView(x).auto)) this.auto(card);
     const knives = (this.has('bandolier') ? 2 : 0) + (this.has('sheath') ? 1 : 0);
     if (knives) this.run(CARDS.palm, [['make', knives, 'knife']], null);
   }
@@ -124,12 +126,13 @@ export class Combat {
     unit.hp -= lost;
     this.emit({ t: 'dmg', who: unit.who, src, n: lost, soaked, hp: unit.hp, block: unit.block, kind });
     if (unit === this.player) {
+      if (lost > 0 && typeof src === 'number' && !this.queue.includes('hurt')) this.fire('hurt');
       if (unit.hp <= 0) { this.over = 'lose'; this.emit({ t: 'lose' }); }
     } else {
       const def = unit.def;
       if (unit.hp <= 0) {
         unit.alive = false; unit.block = 0; unit.corpse = true; // its bones stay until a card spends them
-        this.emit({ t: 'die', who: unit.who });
+        this.emit({ t: 'die', who: unit.who }); this.fire('kill');
         if (this.has('cleaver') && this.living().length) { this.energy++; this.emit({ t: 'energy', n: 1 }); }
         if (!this.living().length) { this.over = 'win'; this.emit({ t: 'win' }); }
         else if (this.player.pw.pyre) for (const f of this.living()) this.hurt(f, Math.floor(unit.maxHp * this.player.pw.pyre / 100), { kind: 'blast' });
@@ -188,7 +191,7 @@ export class Combat {
     if (!def || u.steady > 0) { this.react(u, 'stagger'); this.addStatus(u, 'weak', def ? 1 : 2); return; }
     u.steady = def.elite || def.boss ? 3 : 2; // counted down each time its turn comes round, stunned or not
     this.react(u, ice ? 'freeze' : 'stun');
-    this.addStatus(u, ice ? 'frozen' : 'stun', 1);
+    this.addStatus(u, ice ? 'frozen' : 'stun', 1); this.fire('stun');
   }
   freeze(u) { this.stun(u, true); }
 
@@ -251,7 +254,7 @@ export class Combat {
       if (!this.draw.length) {
         if (!this.discard.length) return;
         this.draw = this.rng.shuffle(this.discard); this.discard = [];
-        this.emit({ t: 'shuffle' });
+        this.emit({ t: 'shuffle' }); this.fire('shuffle');
       }
       if (this.hand.length >= 10) return;
       const c = this.draw.pop();
@@ -263,7 +266,7 @@ export class Combat {
 
   exhaustCard(card) {
     this.exhaust.push(card);
-    this.emit({ t: 'exhaust', uid: card.uid });
+    this.emit({ t: 'exhaust', uid: card.uid }); if (!this.ending) this.fire('exhaust');
     if (this.player.pw.memory && !this.ending) this.drawCards(this.player.pw.memory);
     if (this.has('censer')) this.addBlock(this.player, 3);
   }
@@ -275,7 +278,7 @@ export class Combat {
     this.energy = 3 + (this.has('crown') ? 1 : 0) + (this.turn === 1 && this.has('sunshard') ? 1 : 0) + (this.turn % 3 === 0 && this.has('hourglass') ? 1 : 0);
     this.emit({ t: 'turn', n: this.turn, energy: this.energy });
     if (this.turn > 1 && !p.pw.stalwart) p.block = 0;
-    this.discount = 0; this.played = 0; this.keepAll = false; this.tossed = 0; this.welled = false;
+    this.discount = 0; this.played = 0; this.keepAll = false; this.tossed = 0; this.welled = false; this.autos = 0; this.chambered = false; this.batoned = false;
     for (const d of this.delayed.filter((x) => x.turn <= this.turn)) { this.emit({ t: 'land', id: d.v.id }); this.run(d.v, d.fx, this.living()[0]); }
     this.delayed = this.delayed.filter((x) => x.turn > this.turn);
     if (this.over) return;
@@ -285,6 +288,7 @@ export class Combat {
     if (p.pw.storm && this.living().length) this.strike(p, this.rng.pick(this.living()), p.pw.storm, { el: 'storm', type: 'power' });
     if (this.over) return;
     this.drawCards(5 + (p.pw.clarity || 0) + (this.turn === 1 ? this.firstDraw : 0));
+    this.fire('turn'); this.flush();
   }
 
   // What a card costs right now: Water can make the next cards cheaper, High Tide makes the first one free.
@@ -299,7 +303,7 @@ export class Combat {
 
   canPlay(card) {
     const v = cardView(card);
-    return !this.over && !v.unplayable && this.costOf(card) <= this.energy && (!v.corpse || !!this.fallenFoe()) && (!v.x || this.energy > 0);
+    return !this.over && !v.unplayable && this.played < 150 && this.costOf(card) <= this.energy && (!v.corpse || !!this.fallenFoe()) && (!v.x || this.energy > 0);
   }
 
   // The fallen foe a card would spend: the largest one whose bones still lie on the field.
@@ -317,8 +321,40 @@ export class Combat {
     if (this.has('chime')) this.addBlock(p, 2);
     if (++this.tossed > 6) return; // only the first six tosses of a turn set anything off, so no loop can run away
     if (v.onDiscard && this.living().length) this.run(v, v.onDiscard, this.rng.pick(this.living()));
-    if (v.tossPlay && this.living().length && !v.unplayable && (!v.corpse || this.fallenFoe())) { this.discard.splice(this.discard.indexOf(card), 1); this.hand.push(card); this.emit({ t: 'draw', uid: card.uid }); this.cast(card, this.rng.pick(this.living()).who, 0, true); }
+    if (v.tossPlay) this.auto(card);
     if (p.pw.tailwind && this.living().length && !this.over) this.hurt(this.rng.pick(this.living()), p.pw.tailwind, { kind: 'air' });
+  }
+
+  // A card plays itself, for free, from wherever it lies (hand, draw pile or discard pile), at a foe of
+  // its own choosing. At most 40 a turn: a deck that feeds itself is welcome, a turn that never ends is not.
+  auto(card) {
+    const v = cardView(card);
+    if (this.over || this.autos >= 40 || !this.living().length || v.unplayable || (v.corpse && !this.fallenFoe())) return false;
+    for (const pile of [this.draw, this.discard]) { const i = pile.indexOf(card); if (i >= 0) { pile.splice(i, 1); this.hand.push(card); this.emit({ t: 'draw', uid: card.uid }); } }
+    if (!this.hand.includes(card)) return false;
+    this.autos++;
+    this.cast(card, this.rng.pick(this.living()).who, this.rng.int((v.choose || [0]).length), true);
+    return true;
+  }
+  // The top of the deck, played at once; a card that cannot be played just stays in hand.
+  playTop() {
+    const before = this.hand.length; this.drawCards(1);
+    if (this.hand.length > before) this.auto(this.hand[this.hand.length - 1]);
+  }
+  // Something happened (a foe died, a reaction went off, a turn began...). It is answered once the
+  // card being played has finished: by cards enchanted to spring on it, once a turn each, and by the
+  // powers and relics that play the top of the deck.
+  fire(event) { this.queue.push(event); }
+  flush() {
+    if (this.flushing) return;
+    this.flushing = true;
+    for (let guard = 0; this.queue.length && !this.over && guard < 60; guard++) {
+      const ev = this.queue.shift(), p = this.player;
+      for (const card of [...this.hand, ...this.draw, ...this.discard]) { if (this.over) break; if (cardView(card).when === ev && card.sprang !== this.turn) { card.sprang = this.turn; this.auto(card); } }
+      const tops = ev === 'turn' ? (p.pw.order || 0) + (this.has('clockwork') ? 1 : 0) : ev === 'kill' ? (p.pw.spree || 0) + (this.has('standard') ? 1 : 0) : ev === 'react' ? p.pw.chainreact || 0 : 0;
+      for (let i = 0; i < tops && !this.over; i++) this.playTop();
+    }
+    this.queue.length = 0; this.flushing = false;
   }
 
   // Play a card from the hand. `choice` picks an option on a "Choose one" card.
@@ -331,6 +367,7 @@ export class Combat {
   // Resolve a card that is in the hand. `free` is a card played by another card: it costs nothing.
   cast(card, target, choice, free) {
     const v = cardView(card), p = this.player, fx = v.choose ? (v.choose[choice] || v.choose[0])[1] : v.fx;
+    this.depth++;
     let foe = this.foes[target];
     if (v.target === 'enemy' && (!foe || !foe.alive)) foe = this.living()[0];
     const cost = free ? 0 : this.costOf(card), times = v.x ? (free ? this.energy : cost) : 1; // a free X card still counts your Energy
@@ -352,7 +389,13 @@ export class Combat {
     if (echo) { if (--p.pw.echo <= 0) delete p.pw.echo; this.emit({ t: 'power', key: 'echo', now: p.pw.echo || 0 }); }
 
     for (let i = 0; i < times; i++) this.run(v, fx, foe);
-    for (let again = (echo ? 1 : 0) + (twin ? 1 : 0); again > 0 && !this.over; again--) { // Ripple or Twinned: the same card again, on the next foe if the first one fell
+    // what plays a card again: Ripple, Twinned, an Echo Chamber (your first card each turn), the Conductor's
+    // Baton (your first Attack each turn) and the Mirror of Echoes (your first Power each battle)
+    let again = (echo ? 1 : 0) + (twin ? 1 : 0);
+    if (!free && p.pw.chamber && !this.chambered) { this.chambered = true; again++; }
+    if (!free && v.type === 'attack' && this.has('baton') && !this.batoned) { this.batoned = true; again++; }
+    if (v.type === 'power' && this.has('mirror') && !this.mirrored) { this.mirrored = true; again++; }
+    for (; again > 0 && !this.over; again--) { // Ripple or Twinned: the same card again, on the next foe if the first one fell
       if (v.target === 'enemy' && !foe.alive) foe = this.living()[0];
       this.emit({ t: 'echo' }); for (let i = 0; i < times; i++) this.run(v, fx, foe);
     }
@@ -366,9 +409,11 @@ export class Combat {
     if (v.sooty) { const junk = { uid: this.nextUid++, id: 'soot', up: false }; this.discard.push(junk); this.cardCount++; this.emit({ t: 'junk', uid: junk.uid }); }
     if (v.mirror) { this.discard.push({ uid: this.nextUid++, id: card.id, up: card.up }); this.cardCount++; this.emit({ t: 'copy', id: card.id }); }
 
-    if (v.type === 'power') { this.cardCount--; this.emit({ t: 'consumed', uid: card.uid }); }
+    if (v.type === 'power') { this.cardCount--; this.emit({ t: 'consumed', uid: card.uid }); this.fire('power'); }
     else if (v.exhaust) this.exhaustCard(card);
     else this.discard.push(card);
+    if (this.reacted) this.fire('react');
+    if (--this.depth === 0) this.flush();
   }
 
   // Carry out a list of card effects. `v` is the card they belong to, `foe` its target.
@@ -418,11 +463,8 @@ export class Combat {
       else if (op === 'dmgKill') { const was = foe.alive; this.strike(p, foe, n, v); if (was && !foe.alive) { for (const [k, g] of x) if (k === 'bounty') { this.bounty += g; this.emit({ t: 'bounty', n: g, who: foe.who }); } this.run(v, x.filter(([k]) => k !== 'bounty'), foe); } }
       else if (op === 'dmgIntent') { const it = this.intentView(foe); this.strike(p, foe, it.frozen ? 0 : it.atk * it.times, v); }
       else if (op === 'recall') for (let i = 0; i < n && this.discard.length && this.hand.length < 10; i++) { const c = this.discard.pop(); this.hand.push(c); this.emit({ t: 'draw', uid: c.uid }); }
-      else if (op === 'playTop') for (let i = 0; i < n && !this.over; i++) { // the top of the deck, played at once; a card that cannot be played just stays in hand
-        const before = this.hand.length; this.drawCards(1);
-        const c = this.hand[this.hand.length - 1], cv = c && cardView(c);
-        if (this.hand.length > before && !cv.unplayable && (!cv.corpse || this.fallenFoe()) && this.living().length) this.cast(c, this.rng.pick(this.living()).who, this.rng.int((cv.choose || [0]).length), true);
-      }
+      else if (op === 'playTop') for (let i = 0; i < n && !this.over; i++) this.playTop();
+      else if (op === 'playAll') for (const card of this[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).slice(0, 12)) this.auto(card);
       else if (op === 'blockMissing') this.addBlock(p, Math.floor((p.maxHp - p.hp) * n / 100));
       else if (op === 'doubleMarks') { for (const k of ['burn', 'wet', 'oil', 'chill', 'poison']) if (foe.st[k]) this.addStatus(foe, k, foe.st[k]); }
       else if (op === 'make') for (let i = 0; i < n && this.hand.length < 10; i++) { const c = { uid: this.nextUid++, id: x, up: false }; this.hand.push(c); this.cardCount++; this.emit({ t: 'draw', uid: c.uid }); }
@@ -545,6 +587,7 @@ export function rankMoves(c) {
           else if (op === 'dmgAllBlock') s += c.living().reduce((t, f) => t + c.previewDamage(v, c.player.block, f), 0);
           else if (op === 'dmgAllFallen') s += c.fallenFoe().maxHp * n / 100 * c.living().length;
           else if (op === 'make') s += 5 * n;
+          else if (op === 'playAll') s += 7 * Math.min(12, c[x].filter((k) => PLAY_ALL[n][1](CARDS[k.id])).length);
           else if (op === 'dmgKill') { const d = c.previewDamage(v, n, foe); s += d + (d >= foe.hp + foe.block ? 20 : 0); }
           else if (op === 'dmgPer') { const d = c.previewDamage(v, n * c[x].length, foe); s += d + (d >= foe.hp + foe.block ? 12 : 0); }
           else if (op === 'dmgIntent') { const it = c.intentView(foe); s += it.frozen ? 0 : c.previewDamage(v, it.atk * it.times, foe); }

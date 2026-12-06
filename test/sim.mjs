@@ -66,7 +66,7 @@ ok('cards are terse, and their words are explained beside them', () => {
   assert.equal(cardText(cardView({ id: 'glare' })).replace(/<[^>]+>/g, ''), 'Apply 1 Weakened to ALL foes. Exhaust.');
   assert.deepEqual(names('glare'), ['Weakened', 'Exhaust']);
   assert.deepEqual(names('thornlash'), ['Earth card', 'Poison']); assert.deepEqual(names('hoarfrost'), ['Frost card', 'Frozen', 'Exhaust']);
-  assert.deepEqual(names('palm'), ['Air card', 'Throwing Knife', 'Toss']); assert.deepEqual(names('slash', 'kindled'), ['Kindled', 'Fire card', 'Burn']);
+  assert.deepEqual(names('palm'), ['Air card', 'Throwing Knife']); assert.deepEqual(names('slash', 'kindled'), ['Kindled', 'Fire card', 'Burn']);
   assert.deepEqual(names('maelstrom').slice(0, 2), ['X', 'Storm card']); assert.ok(names('stonefist').includes('Stun')); assert.ok(names('envenom').includes('Poison'));
   for (const c of Object.values(CARDS)) { assert.ok(!/\(.*%/.test(cardText(cardView({ id: c.id }))), `${c.id} explains a status on the card`); for (const k of cardKeys(cardView({ id: c.id }))) assert.ok(k[0] && k[1] && k[2], c.id); }
   for (const k of KEYWORDS) assert.ok(Object.values(CARDS).some((c) => k[3].test(cardText(cardView({ id: c.id })).replace(/<[^>]+>/g, ''))), `no card uses the word ${k[0]}`);
@@ -456,6 +456,38 @@ ok('Whirling Steel: every Throwing Knife hits every foe, played or tossed', () =
   c.playCard(c.hand.findIndex((x) => x.id === 'whirl')); c.playCard(c.hand.findIndex((x) => x.id === 'palm'));
   c.playCard(c.hand.findIndex((x) => x.id === 'knife'), 1); assert.deepEqual(c.foes.map((f) => f.hp), [56, 56, 56]);
   c.toss(c.hand.find((x) => x.id === 'knife')); assert.deepEqual(c.foes.map((f) => f.hp), [52, 52, 52]); invariants(c);
+});
+
+ok('cards that play cards: Muster, Coronation, Blade Storm, and a turn that feeds itself still ends', () => {
+  const c = one(['muster', 'slash', 'slash', 'slash'], ['troll'], ['muster']), f = c.foes[0]; f.hp = f.maxHp = 200;
+  c.hand = c.hand.filter((x) => x.id === 'muster'); c.draw = c.draw.concat(c.discard.splice(0)); c.cardCount = c.cardsInPlay();
+  const slashes = c.draw.filter((x) => x.id === 'slash').length, wards = c.draw.filter((x) => x.id === 'ward').length; assert.ok(slashes >= 3 && wards >= 1);
+  c.playCard(0); assert.equal(f.hp, 200 - 7 * slashes, 'every Slash in the deck struck'); assert.equal(c.player.block, 6 * wards); assert.equal(c.energy, 1, 'and only Muster was paid for'); invariants(c);
+  const k = one(['coronation', 'thornmail', 'vigil', 'clarity'], ['troll'], ['coronation']); k.energy = 3; k.playCard(0);
+  assert.deepEqual([k.player.pw.thorns, k.player.pw.vigil, k.player.pw.clarity], [3, 3, 1], 'every Power in the deck was played'); invariants(k);
+  const b = one(['bladestorm'], ['troll', 'troll'], ['bladestorm']); for (const x of b.foes) x.hp = x.maxHp = 100; b.playCard(0);
+  assert.equal(200 - b.foes[0].hp - b.foes[1].hp, 8, 'two knives made and thrown'); assert.ok(!b.hand.some((x) => x.id === 'knife'));
+  // a deck built to loop: Standing Order, Killing Spree, Chain Reaction and every card Restless, against foes that keep dying
+  const deck = ['order', 'spree', 'chainreact', ...Array(14).fill(0).map((_, i) => ({ id: ['jab', 'flare', 'oil', 'slash'][i % 4], ench: 'restless' }))];
+  const w = new Combat({ hero: hero(deck, ['clockwork', 'standard']), foes: ['troll', 'troll', 'troll'], rng: new Rng(7) }); for (const x of w.foes) x.hp = x.maxHp = 400;
+  for (let t = 0; t < 12 && !w.over; t++) { for (let i = 0; i < 5 && w.hand.length; i++) w.playCard(0, 0); assert.ok(w.autos <= 40, 'a turn plays itself at most forty times'); w.endTurn(); invariants(w); }
+  assert.ok(w.played < 150);
+});
+ok('traps spring once a turn: Reaping on a kill, Sparked on a reaction, Heralded on a Power, Vengeful after you are hurt', () => {
+  const E = (id, ench) => ({ id, ench });
+  const c = one(['slash', E('heavy', 'reaping')], ['bat', 'troll', 'bat'], ['slash']), t = c.foes[1]; t.hp = t.maxHp = 100; c.foes[0].hp = 1; c.foes[2].hp = 1;
+  c.playCard(0, 0); assert.ok(t.hp === 84 || c.foes[2].hp <= 0, 'the Reaping card leapt from the deck when the bat died'); assert.equal(c.energy, 2, 'for nothing');
+  const n = c.discard.filter((x) => x.ench === 'reaping').length; assert.equal(n, 1, 'and went to the discard pile');
+  if (c.foes[2].alive) { c.foes[2].hp = 1; c.hand.push({ uid: 990, id: 'slash', up: false }); c.cardCount++; const hp = t.hp; c.playCard(c.hand.length - 1, 2); assert.equal(t.hp, hp, 'once a turn'); }
+  const s = one(['oil', 'flare', E('slash', 'sparked')], ['troll'], ['oil', 'flare']), st = s.foes[0]; st.hp = st.maxHp = 100;
+  s.playCard(s.hand.findIndex((x) => x.id === 'oil'), 0); s.playCard(s.hand.findIndex((x) => x.id === 'flare'), 0); assert.ok(s.discard.some((x) => x.ench === 'sparked'), 'the explosion set it off');
+  const p = one(['thornmail', E('slash', 'heralded')], ['troll'], ['thornmail']), pt = p.foes[0]; pt.hp = pt.maxHp = 100; p.playCard(0); assert.equal(pt.hp, 93);
+  const v = one([E('slash', 'vengeful')], ['troll'], []), vt = v.foes[0]; vt.hp = vt.maxHp = 100; vt.intent = { n: 'Club', atk: 14 }; v.hand = v.hand.filter((x) => x.id !== 'slash'); v.cardCount = v.cardsInPlay();
+  v.endTurn(); assert.equal(vt.hp, 93, 'hurt last turn, it struck back as this turn began');
+  const m = one(['thornmail', 'slash', 'slash'], ['troll'], ['thornmail', 'slash', 'slash'], { relics: ['mirror', 'baton'] }), mt = m.foes[0]; mt.hp = mt.maxHp = 100;
+  m.playCard(m.hand.findIndex((x) => x.id === 'thornmail')); assert.equal(m.player.pw.thorns, 6, 'the Mirror played the Power twice');
+  m.playCard(m.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(mt.hp, 86, 'the Baton played the first Attack twice'); m.playCard(m.hand.findIndex((x) => x.id === 'slash'), 0); assert.equal(mt.hp, 79, 'only the first');
+  for (let seed = 1, rare = 0; seed <= 300; seed++) { if (rollRelics(new Rng(seed), 2, []).some((id) => RELICS[id].rare)) rare++; if (seed === 300) assert.ok(rare > 10 && rare < 90, `a rare relic is offered on ${rare} altars in 300`); }
 });
 
 console.log('levels and rivals in battle');
