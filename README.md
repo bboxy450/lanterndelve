@@ -146,7 +146,9 @@ Gloom King. A journey is about sixty days and ninety fights.
 - **Four heroes.** The Ember Warden (Fire and Oil), the Tidecaller (Water and Storm), the
   Rimeguard (Frost and Water) and the Duskblade (Air: quick blades and thrown knives). Each has a deck of their own, finds cards of their elements more
   often, and carries a signature relic that changes those cards.
-- **25 kinds of foe**, five sigil wardens and the Gloom King.
+- **25 kinds of foe**, five sigil wardens and the Gloom King. Wardens, heralds and the King have a
+  hundred times the health of anything else: they are there to be broken by a deck that runs away with
+  itself. A herald that catches you can be fought or, for 8 health, shaken off until it finds you again.
 - **The look.** The scene is drawn at about 430 lines, tilt-shifted, bloomed and snapped to a few
   colour levels with an ordered dither. Every model is a handful of coloured boxes written in code,
   and the card art is those models photographed. No image or sound files: sound is synthesised too.

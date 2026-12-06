@@ -352,6 +352,21 @@ model picking reward cards against the built-in rule on the same seeds.
   herald or King fight with the rest, uses one whenever the belt is full, and drinks when at half health
   or when the blow coming would kill.
 
+## A hundred times the health (the operator's call, 2026-12-05)
+
+Wardens, heralds and the Gloom King have 100 times the health their numbers say (`BOSS_HP` in
+combat.js). A level-3 herald has 10,800; the Bone Colossus about 27,000 in its land; the King about
+95,000 by the week he is usually reached. Ordinary foes are unchanged. They are there for a deck that
+runs away with itself, not for a plain one to wear down.
+
+- **What it does to the plain built-in player (100 journeys):** it wins none and breaks no sigil. Journeys
+  end on day 34 at the median, after 23 fights, nearly always to a herald.
+- **One thing was added so the game can still be played:** a herald that catches you could not be
+  refused, which with this much health meant every journey ended in its third week. You can now break
+  away from an ambush for 8 health. It will find you again.
+- **Health bars** show thousands as "27.0k".
+- To change it back, or to try 10 times instead, it is the one number `BOSS_HP`.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

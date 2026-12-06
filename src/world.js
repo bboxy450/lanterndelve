@@ -506,6 +506,7 @@ export function afterWin(run, o) {
 }
 export const SIGILS = LAIRS.length; // how many must break before the Hollow Throne opens
 export const rankOf = (run, o) => (o.kind === 'rival' ? 0 : o.rank ?? BIOMES[biomeAt(run.world, o.x, o.y)].rank); // how much harder the land makes whoever stands here
+export const BREAK_AWAY = 8; // health it costs to break away from a herald that has caught you
 // Potions. The belt holds POTION_SLOTS, and two more with the Alchemist's Satchel.
 export const potionRoom = (h) => POTION_SLOTS + (h.relics.includes('satchel') ? 2 : 0) - h.potions.length;
 // What a won battle sends home besides gold: the belt as it was left, a card that gave itself up, and

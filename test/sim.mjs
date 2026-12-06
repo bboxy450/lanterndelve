@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
 import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, POTIONS, rollPotions, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
-import { Combat, botTurn, botPotion, attackDamage } from '../src/combat.js';
+import { Combat, botTurn, botPotion, attackDamage, BOSS_HP } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
 import { journey } from '../src/auto.js';
@@ -584,7 +584,8 @@ ok('a herald fights like a hero: health and Might by level, relics, moves drawn 
   const def = heraldDef({ cls: 'ash', level: 3, relics: ['whetstone', 'tinshield', 'heartstone'] });
   const c = new Combat({ hero: hero(STARTER_DECK), foes: [def], rng: new Rng(4), week: 5 });
   const f = c.foes[0];
-  assert.equal(f.maxHp, HERALDS.ash.hp + 18 * 3 + 12, 'level and Heartstone, and no weekly growth on top'); assert.equal(f.st.str, 1 + 1); assert.equal(f.block, 9);
+  assert.equal(f.maxHp, (HERALDS.ash.hp + 18 * 3) * BOSS_HP + 12, 'level and Heartstone, a hundredfold, and no weekly growth on top'); assert.equal(BOSS_HP, 100);
+  const plain = new Combat({ hero: hero(STARTER_DECK), foes: ['troll', 'king', 'colossus'], rng: new Rng(4) }).foes; assert.ok(plain[0].maxHp < 100 && plain[1].maxHp >= 33000 && plain[2].maxHp >= 14000, 'ordinary foes are as they were; the King and the wardens are a hundred times themselves'); assert.equal(f.st.str, 1 + 1); assert.equal(f.block, 9);
   const seen = new Set();
   for (let i = 0; i < 5 && !c.over; i++) { seen.add(f.intent.n); c.endTurn(); invariants(c); }
   assert.equal(seen.size, 5, 'five turns show all five moves, once each');
@@ -612,6 +613,7 @@ ok('2000 random fights hold every invariant and end', () => {
       if (r.chance(0.5)) botTurn(c);
       else { for (let k = 0; k < 12 && !c.over; k++) { if (r.chance(0.1)) c.usePotion(r.int(3)); const i = r.int(Math.max(1, c.hand.length)); if (c.hand[i]) c.playCard(i, r.int(c.foes.length)); invariants(c); } c.endTurn(); }
       invariants(c);
+      if (c.foes.some((f) => f.def.elite || f.def.boss) && turns >= 30) break; // a warden has a hundred times its health: thirty turns of it is enough for this check
       assert.ok(++turns < 200, `fight ${s} did not end`);
     }
     if (c.over === 'win') wins++;
@@ -833,14 +835,16 @@ const showRuns = process.argv.includes('--runs'), nRuns = showRuns ? +process.ar
     if (showRuns) console.log(`  ${r.cls} seed ${r.seed}: ${r.won ? 'WON ' : r.dead ? 'died' : 'lost'} day ${r.day} fights ${r.fights} sigils ${r.sigils} deck ${r.deck.length} relics ${r.relics.length} ${r.killer ? 'by ' + r.killer + ' ' : ''}gates ${r.gated} level ${r.level} hp ${r.hp}`);
     res.push(r);
   }
-  ok(`${nRuns} simulated journeys finish, and the game can be both won and lost`, () => {
+  ok(`${nRuns} simulated journeys finish`, () => {
     const won = res.filter((r) => r.won), avg = (a, f) => (a.length ? (a.reduce((t, r) => t + f(r), 0) / a.length).toFixed(1) : '-');
     if (showRuns) for (const t in tally) console.log(`      tier ${t}: ${tally[t].n} fights, ${(tally[t].lost / Math.max(1, tally[t].n - tally[t].died)).toFixed(1)} hp lost per win, ${tally[t].died} deaths, mean week ${(tally[t].week / tally[t].n).toFixed(1)}`);
     console.log('      ' + classes.map((c) => `${c} ${won.filter((r) => r.cls === c).length}/${res.filter((r) => r.cls === c).length}`).join(', '));
     console.log(`      won ${won.length}/${res.length}, died ${res.filter((r) => r.dead).length}; winners took ${avg(won, (r) => r.day)} days and ${avg(won, (r) => r.fights)} fights; average sigils ${avg(res, (r) => r.sigils)}; waygates used ${avg(res, (r) => r.gated)} times a journey`);
     assert.ok(res.every((r) => r.won || r.dead || r.day >= 400), 'every journey ends');
-    assert.ok(won.length >= 1, 'a plain bot can win at least once');
-    assert.ok(won.length < res.length, 'and it does not always win');
+    // Wardens, heralds and the King have a hundred times their health (BOSS_HP): they are for a deck that runs
+    // away, and the plain built-in player is not expected to beat one. It must still play, and end.
+    assert.ok(won.length < res.length, 'the plain player does not always win');
+    assert.ok(res.filter((r) => r.fights >= 10).length >= res.length * 0.8, 'and most journeys get a good many fights in before they end');
     assert.ok(res.every((r) => r.deck.length >= 10 && r.relics.length >= 1), 'and each returns what the hero had become');
   });
 }

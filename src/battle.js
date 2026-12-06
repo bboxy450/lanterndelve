@@ -224,7 +224,8 @@ export class Battle {
       u.el.classList.toggle('hidden', !d.alive);
       const bar = u.el.querySelector('.hpbar');
       bar.querySelector('i').style.width = Math.max(0, d.hp / d.maxHp * 100) + '%';
-      bar.querySelector('span').textContent = `${Math.max(0, d.hp)}/${d.maxHp}`;
+      const big = (n) => (n >= 10000 ? `${(n / 1000).toFixed(n >= 100000 ? 0 : 1)}k` : n); // a warden's health runs to six figures
+      bar.querySelector('span').textContent = `${big(Math.max(0, d.hp))}/${big(d.maxHp)}`;
       bar.classList.toggle('blocked', d.block > 0);
       const blk = bar.querySelector('.blk'); blk.classList.toggle('hidden', d.block <= 0); blk.textContent = d.block;
       const sts = u.el.querySelector('.sts'); sts.innerHTML = '';

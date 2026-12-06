@@ -43,7 +43,7 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
   let killer = '';
   const power = () => Math.max(0, h.deck.length - 10) + h.deck.filter((c) => c.up).length * 1.5 + (h.relics.length - 1) * 2.5;
   // dare a guard when healthy enough and strong enough for its tier and for the rank of its land
-  const ready = (o, slack) => { const tier = World.guardTier(o), rank = World.rankOf(run, o); return h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier] + rank * 8; };
+  const ready = (o, slack) => { const tier = World.guardTier(o), rank = World.rankOf(run, o); return h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier] + rank * 8 + (tier >= 4 ? 45 : 0); }; // wardens, heralds and the King last: they are a hundred times the fight
   const fight = async (o) => {
     const c = new Combat({ hero: h, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week, rank: World.rankOf(run, o) });
     const hp0 = h.hp, where = World.biomeAt(run.world, o.x, o.y);
@@ -52,7 +52,8 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
     log({ t: 'fought', result: c.over, turns: c.turn, lost: hp0 - c.player.hp, kind: o.kind, where, tier: World.guardTier(o) });
     run.stats.fights++;
     if (tally) { const t = (tally[World.guardTier(o)] ||= { n: 0, lost: 0, died: 0, week: 0 }); t.n++; t.week += run.week; if (c.over === 'lose') t.died++; else t.lost += h.hp - c.player.hp; }
-    if (c.over === 'lose') { h.hp = 0; killer = `${o.kind}${o.kind === 'rival' ? ' L' + o.level : ''} in ${World.biomeAt(run.world, o.x, o.y)}`; return false; }
+    if (c.over !== 'win') { h.hp = 0; killer = // lost, or still fighting after 200 turns: the hero is worn down
+      `${o.kind}${o.kind === 'rival' ? ' L' + o.level : ''} in ${World.biomeAt(run.world, o.x, o.y)}`; return false; }
     h.hp = c.player.hp; h.gold += c.bounty; World.afterWin(run, o); World.takeSpoils(run, c); World.drinkIfHurt(run); World.potionDrop(run);
     World.gainXp(run, World.xpFor(o));
     while (h.pending > 0) { const k = World.skillChoices(run)[0]; if (k) World.applySkill(run, k); h.pending--; }
@@ -107,7 +108,8 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
     if (k === 'purge') return h.deck.some((x) => x.id === 'slash' && !x.up) && h.deck.length > 9;
     return true;
   };
-  const dawn = async () => { World.endDay(run); const t = World.rivalsTurn(run); if (t.ambush && h.hp > 0) await visit(t.ambush); };
+  // a herald has a hundred times its health: caught by one, the plain player breaks away while it can afford the cut
+  const dawn = async () => { World.endDay(run); const t = World.rivalsTurn(run); if (t.ambush && h.hp > 0) { if (h.hp > World.BREAK_AWAY + 10) { h.hp -= World.BREAK_AWAY; log({ t: 'fled', day: run.day }); } else await visit(t.ambush); } };
   let slack = 0, idle = 0, gated = 0, jumped = false;
   for (let step = 0; step < 9000 && h.hp > 0 && !run.won && run.day < maxDays; step++) {
     const cm = World.costMap(run);

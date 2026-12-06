@@ -227,7 +227,10 @@ async function interact(o, ambush = false) {
   const traits = (f) => `<b>${f.name}</b>${f.weak ? `, weak to ${ELEMENTS[f.weak].name}` : ''}${f.resist ? `, shrugs off ${ELEMENTS[f.resist].name}` : ''}`;
   const meet = async (title, text, foes, what, extra = '') => {
     const go = await ask(title, text, [{ label: ambush ? 'Stand and fight' : 'Fight', detail: `Threat: ${threatName(o)}`, icon: 'sword', color: '#ff8a70', cls: 'red', value: 1 },
-      ...(back ? [{ ...LEAVE, label: 'Fall back', detail: 'Return to where you rode in from' }] : [])], { what, note: foes.map(traits).join('<br>') + extra });
+      ...(back ? [{ ...LEAVE, label: 'Fall back', detail: 'Return to where you rode in from' }] : []),
+      // a herald that catches you can be shaken off, at a price: it has a hundred times a hero's health, and it will come again
+      ...(ambush ? [{ ...LEAVE, label: 'Break away', detail: `Lose ${World.BREAK_AWAY} HP and ride on. It will find you again.`, value: 'flee', disabled: h.hp <= World.BREAK_AWAY }] : [])], { what, note: foes.map(traits).join('<br>') + extra });
+    if (go === 'flee') { h.hp -= World.BREAK_AWAY; sfx.hurt(); toast('You cut your way clear.'); return 0; }
     if (!go) { h.x = back.x; h.y = back.y; G.back = null; v.placeHero(h.x, h.y); entered(true); }
     return go;
   };
