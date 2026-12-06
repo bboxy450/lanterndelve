@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
 import { CARDS, FOES, GROUPS, BIOMES, LOOKS, LAIRS, ENCHANTS, POTIONS, rollPotions, KEYWORDS, cardKeys, enchantsFor, rollEnchants, RELICS, SLOTS, HEROES, HERALDS, EVENTS, BOONS, SKILLS, BUILDINGS, ELEMENTS, REACTIONS, STARTER_DECK, cardView, cardText, rollCards, rollRelics, heraldDef, xpToNext } from '../src/data.js';
-import { Combat, botTurn, botPotion, attackDamage, BOSS_HP } from '../src/combat.js';
+import { Combat, botTurn, botPotion, attackDamage, BOSS_HP, HERALD_HP } from '../src/combat.js';
 import { hasModel } from '../src/models.js';
 import * as World from '../src/world.js';
 import { journey } from '../src/auto.js';
@@ -584,7 +584,7 @@ ok('a herald fights like a hero: health and Might by level, relics, moves drawn 
   const def = heraldDef({ cls: 'ash', level: 3, relics: ['whetstone', 'tinshield', 'heartstone'] });
   const c = new Combat({ hero: hero(STARTER_DECK), foes: [def], rng: new Rng(4), week: 5 });
   const f = c.foes[0];
-  assert.equal(f.maxHp, (HERALDS.ash.hp + 18 * 3) * BOSS_HP + 12, 'level and Heartstone, a hundredfold, and no weekly growth on top'); assert.equal(BOSS_HP, 100);
+  assert.equal(f.maxHp, (HERALDS.ash.hp + 18 * 3) * HERALD_HP + 12, 'level and Heartstone, five times over, and no weekly growth on top'); assert.equal(f.maxHp, 552); assert.equal(BOSS_HP, 100);
   const plain = new Combat({ hero: hero(STARTER_DECK), foes: ['troll', 'king', 'colossus'], rng: new Rng(4) }).foes; assert.ok(plain[0].maxHp < 100 && plain[1].maxHp >= 33000 && plain[2].maxHp >= 14000, 'ordinary foes are as they were; the King and the wardens are a hundred times themselves'); assert.equal(f.st.str, 1 + 1); assert.equal(f.block, 9);
   const seen = new Set();
   for (let i = 0; i < 5 && !c.over; i++) { seen.add(f.intent.n); c.endTurn(); invariants(c); }

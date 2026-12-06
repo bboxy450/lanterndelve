@@ -43,7 +43,7 @@ export async function journey(seed, cls = 'ember', { policy = {}, log = () => {}
   let killer = '';
   const power = () => Math.max(0, h.deck.length - 10) + h.deck.filter((c) => c.up).length * 1.5 + (h.relics.length - 1) * 2.5;
   // dare a guard when healthy enough and strong enough for its tier and for the rank of its land
-  const ready = (o, slack) => { const tier = World.guardTier(o), rank = World.rankOf(run, o); return h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier] + rank * 8 + (tier >= 4 ? 45 : 0); }; // wardens, heralds and the King last: they are a hundred times the fight
+  const ready = (o, slack) => { const tier = World.guardTier(o), rank = World.rankOf(run, o); return h.hp >= h.maxHp * [0, 0.3, 0.5, 0.6, 0.75, 0.85][tier] - slack * 8 && power() + slack * 4 >= [0, 0, 5, 12, 17, 24][tier] + rank * 8 + (tier >= 4 && o.kind !== 'rival' ? 45 : 0); }; // wardens, heralds and the King last: they are a hundred times the fight
   const fight = async (o) => {
     const c = new Combat({ hero: h, foes: o.kind === 'rival' ? [heraldDef(o)] : o.group, rng: new Rng(seed ^ (o.id * 7919) ^ (run.day * 104729)), week: run.week, rank: World.rankOf(run, o) });
     const hp0 = h.hp, where = World.biomeAt(run.world, o.x, o.y);

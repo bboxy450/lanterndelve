@@ -16,6 +16,8 @@ import { CARDS, FOES, RELICS, POTIONS, POTION_SLOTS, SENTRIES, SENTRY_CAP, rollP
 // Wardens, heralds and the Gloom King have this many times the health their numbers say (the operator's
 // call, 2026-12-05: they are there to be broken by a deck that runs away, not worn down by a plain one).
 export const BOSS_HP = 100;
+// A herald finds you early, so it gets far less: five times its numbers, about 500 at the level it first shows up.
+export const HERALD_HP = 5;
 export const HARD = [0.42, 1.5, 0.07];
 const newStatus = () => ({ str: 0, weak: 0, vuln: 0, burn: 0, wet: 0, oil: 0, chill: 0, frozen: 0, stun: 0, poison: 0 });
 // Powers that leave a mark with every hit the hero lands: [power, mark].
@@ -54,7 +56,7 @@ export class Combat {
     // a foe is named by its key in FOES, or given whole (rival heroes are built per fight: heraldDef)
     this.foes = foes.map((entry, i) => {
       const f = typeof entry === 'string' ? FOES[entry] : entry, land = f.herald ? 0 : rank + (f.elite ? 2 : f.boss ? 1 : 0); // a warden stands two ranks above its land, the King one above his
-      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (f.elite || f.boss ? BOSS_HP : 1) * (f.herald ? 1 : 1 + HARD[2] * week + HARD[0] * land)) + (f.relics?.includes('heartstone') ? 12 : 0);
+      const hp = Math.round(rng.range(f.hp[0], f.hp[1]) * (f.herald ? HERALD_HP : f.elite || f.boss ? BOSS_HP : 1) * (f.herald ? 1 : 1 + HARD[2] * week + HARD[0] * land)) + (f.relics?.includes('heartstone') ? 12 : 0);
       const foe = { who: i, key: f.key, def: f, name: f.name, model: f.model, hp, maxHp: hp, block: 0, st: newStatus(), alive: true, step: f.fixedStart ? 0 : rng.int(f.pattern.length), enraged: false };
       if (f.shuffle) foe.order = rng.shuffle([...f.pattern]); // a rival hero draws its moves like cards
       foe.st.str = (this.has('crown') ? 1 : 0) + (f.might || 0) + Math.floor(HARD[1] * land) + (f.relics?.includes('whetstone') ? 1 : 0);

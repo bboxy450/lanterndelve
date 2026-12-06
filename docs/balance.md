@@ -359,7 +359,10 @@ combat.js). A level-3 herald has 10,800; the Bone Colossus about 27,000 in its l
 95,000 by the week he is usually reached. Ordinary foes are unchanged. They are there for a deck that
 runs away with itself, not for a plain one to wear down.
 
-- **What it does to the plain built-in player (100 journeys):** it wins none and breaks no sigil. Journeys
+- **Heralds were taken back down the same day.** The operator met one at level 3 with 11,000 health.
+  A herald now has 5 times its numbers (`HERALD_HP`): about 450 when it first hunts, 550 at level 3,
+  800 at level 6. Wardens and the King keep the hundredfold.
+- **What the hundredfold did to the plain built-in player (100 journeys, before heralds were lowered):** it wins none and breaks no sigil. Journeys
   end on day 34 at the median, after 23 fights, nearly always to a herald.
 - **One thing was added so the game can still be played:** a herald that catches you could not be
   refused, which with this much health meant every journey ended in its third week. You can now break
