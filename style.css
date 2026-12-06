@@ -218,3 +218,4 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 #keys { position: fixed; z-index: 90; width: 236px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; }
 #keys .key { padding: 8px 10px 9px; font-size: 14px; line-height: 1.22; color: var(--text); text-align: left; }
 #keys .key b { display: block; font: 700 12px 'Silk'; text-transform: uppercase; margin-bottom: 3px; }
+#speed { position: absolute; right: 22px; bottom: 256px; font-size: 13px; padding: 8px 14px 9px; }

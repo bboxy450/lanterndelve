@@ -151,6 +151,7 @@ Gloom King. A journey is about sixty days and ninety fights.
 | `A`, or the Auto button | Let the built-in player take your turns in a fight; press again to take over |
 | Auto fights, on the map | On by default: every battle plays itself with the built-in player and you choose the rewards. Switch it off, or press `A` in a fight, to play the cards yourself |
 | `Esc` | Put the card back |
+| `F`, or the Speed button | 1x, 2x, 4x or 8x in a fight. It changes how long things take to show, never what happens |
 | Point at a card | A column beside it explains its enchantment, its element and every keyword on it |
 
 Add `?seed=1234` to the address to play a particular map.

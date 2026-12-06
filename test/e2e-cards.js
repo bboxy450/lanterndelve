@@ -25,9 +25,13 @@
     }
     await until(() => !b.busy, `${id}${up ? '+' : ''} to resolve`);
     if (c.hand.includes(card)) throw new Error(`${id}${up ? '+' : ''} was not played`);
-    played++;
+    played++; if (played % 80 === 0) console.log(`${played} played, ${Math.round(performance.now() / 1000)} s`);
+    // Every Power ever played would still be in force, and with thirty of them answering every hit each later
+    // play takes seconds. This checks the screen, not the pile-up: keep at most six at a time, and never the ones that play more cards.
+    for (const k of Object.keys(c.player.pw)) seenPowers.add(k);
+    if (Object.keys(c.player.pw).length > 6 || ['order', 'spree', 'chainreact', 'chamber'].some((k) => c.player.pw[k])) { c.player.pw = {}; b.disp.player.pw = {}; for (const f of c.foes) for (const k in f.st) if (k !== 'str') { f.st[k] = 0; b.dispOf(f.who).st[k] = 0; } }
   };
-  let played = 0, chosen = 0;
+  let played = 0, chosen = 0; const seenPowers = new Set();
   c.foes[0].hp = 1; await play('slash', false); // someone falls first, so the bones are there to spend
   if (c.foes[0].alive || !b.units[0].bones) throw new Error('a slain foe left no bones on the field');
   for (const id of Object.keys(CARDS)) if (!CARDS[id].unplayable) for (const up of [false, true]) if (!up || CARDS[id].up) await play(id, up);
@@ -36,5 +40,5 @@
   for (const k of Object.keys(ENCHANTS)) for (const id of Object.keys(CARDS).filter((x) => enchantsFor({ id: x }).includes(k)).slice(0, 3)) { await play(id, false, k); enchanted++; }
   if (!document.querySelector('#hand .card.ench .rune') && !c.hand.some((x) => x.ench)) console.log('note: no enchanted card left in hand to look at');
   b.endTurn(); await until(() => !b.busy, 'the last turn to pass');
-  return `ok: ${played} cards played on screen, ${enchanted} of them enchanted, ${chosen} through the chooser, ${Object.keys(c.player.pw).length} powers showing`;
+  return `ok: ${played} cards played on screen, ${enchanted} of them enchanted, ${chosen} through the chooser, ${seenPowers.size} powers shown`;
 })()

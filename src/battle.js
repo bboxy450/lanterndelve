@@ -167,11 +167,13 @@ export class Battle {
 <div id="discardpile" class="panel pile"><small>discard</small><span></span>${icon('deck', '#c8a0a0', 3)}</div>
 <div id="exhaustpile" class="panel pile hidden"><small>exhausted</small><span></span></div>
 <button id="endturn" class="btn" title="Space">End Turn</button>
-<button id="autoplay" class="btn stone" title="A: let the built-in player take your turns">Auto</button>`;
+<button id="autoplay" class="btn stone" title="A: let the built-in player take your turns">Auto</button>
+<button id="speed" class="btn stone" title="F: how fast the fight plays">Speed 1x</button>`;
     document.body.appendChild(root);
     this.handEl = root.querySelector('#hand');
     root.querySelector('#endturn').onclick = () => this.endTurn();
     root.querySelector('#autoplay').onclick = (e) => { e.stopPropagation(); this.setAuto(!this.auto); };
+    root.querySelector('#speed').onclick = (e) => { e.stopPropagation(); this.setSpeed(); }; this.setSpeed(0);
     root.querySelector('#drawpile').onclick = () => showDeck('Draw pile', this.combat.draw);
     root.querySelector('#discardpile').onclick = () => showDeck('Discard pile', this.combat.discard);
     root.querySelector('#exhaustpile').onclick = () => showDeck('Exhausted', this.combat.exhaust);
@@ -371,6 +373,14 @@ export class Battle {
   // Auto: the built-in player (rankMoves in combat.js, the one the simulations use) plays for you, one
   // card at a time so you can watch, until you switch it off or the battle ends.
   setAuto(on) { this.auto = on; this.onAuto?.(on); const b = this.root.querySelector('#autoplay'); b.classList.toggle('on', on); b.textContent = on ? 'Auto: on' : 'Auto'; }
+  // Speed: 1x, 2x, 4x, 8x, remembered. It only changes how long the animations take, never what happens.
+  setSpeed(step = 1) {
+    const all = [1, 2, 4, 8]; let now = 1; try { now = +localStorage.getItem('lanternmarch-speed') || 1; } catch { /* play on */ }
+    if (gfx.speed > 8) { this.root.querySelector('#speed').classList.add('hidden'); return; } // a test is driving: leave its speed alone
+    now = all[(Math.max(0, all.indexOf(now)) + step) % all.length]; gfx.speed = now;
+    try { localStorage.setItem('lanternmarch-speed', now); } catch { /* play on */ }
+    this.root.querySelector('#speed').textContent = `Speed ${now}x`;
+  }
   autoStep() {
     if (!this.auto || this.busy || this.combat.over || this.root.querySelector('.chooser')) return;
     const m = rankMoves(this.combat)[0];
@@ -379,6 +389,7 @@ export class Battle {
 
   key(e) {
     if ((e.key === 'a' || e.key === 'A') && !document.querySelector('#modal')) { this.setAuto(!this.auto); return; }
+    if ((e.key === 'f' || e.key === 'F') && !document.querySelector('#modal')) { this.setSpeed(); return; }
     if (this.busy || document.querySelector('#modal')) return;
     if (e.key === 'Escape') this.deselect();
     else if (e.key === ' ' || e.key === 'e' || e.key === 'E') { e.preventDefault(); this.endTurn(); } // Space ends the turn here, as it ends the day on the map

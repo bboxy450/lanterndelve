@@ -84,7 +84,7 @@ function fight(o, title) {
         onEnd: (result, info) => {
           r.stats.fights++;
           fade(() => {
-            G.battle.destroy(); G.battle = null; G.mode = 'map'; audio.mode = 'map'; gfx.flash = 0;
+            G.battle.destroy(); G.battle = null; G.mode = 'map'; if (gfx.speed <= 8) gfx.speed = 1; audio.mode = 'map'; gfx.flash = 0;
             $('#mapbar').classList.remove('hidden'); $('#hint').classList.remove('hidden'); $('#minimap').classList.remove('hidden');
             if (result === 'win') { r.hero.hp = info.hp; r.hero.gold += info.gold; r.stats.gold += info.gold; afterWin(r, o); } else r.hero.hp = 0;
             hud();
