@@ -488,7 +488,8 @@ export const goldGain = (run, n) => Math.round(n * (run.hero.relics.includes('id
 
 // What things are worth. The game (main.js) and the simulated runs (test/sim.mjs) both ask here.
 export const fightGold = (run, tier) => goldGain(run, tier >= 4 ? 70 : run.rng.range(9, 15) * tier);
-export const lean = (run) => HEROES[run.hero.cls].els;
+// The elements the hero is offered most: their own, and any other they already hold three cards of.
+export const lean = (run) => { const n = {}; for (const c of run.hero.deck) { const el = CARDS[c.id].el; if (el) n[el] = (n[el] || 0) + 1; } return [...new Set([...HEROES[run.hero.cls].els, ...Object.keys(n).filter((el) => n[el] >= 3)])]; };
 export const fightCards = (run, tier) => rollCards(run.rng, 3, { lean: lean(run), rareBoost: tier >= 4 ? 45 : tier === 3 ? 10 : 0, rare: tier >= 4 ? 1 : 0, upChance: (run.hero.relics.includes('anvil') ? 0.3 : 0) + run.week * 0.04, enchChance: tier >= 4 ? 0.5 : 0.04 * tier });
 export const pileGold = (run, o) => goldGain(run, 18 + o.tier * 14 + run.rng.int(12));
 export const chestGold = (run, o) => goldGain(run, (35 + o.tier * 25 + run.rng.int(20)) * (o.rich ? 1.6 : 1));

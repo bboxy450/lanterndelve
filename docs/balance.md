@@ -383,6 +383,20 @@ worth more went first, and in a looping turn the 150-card limit came before the 
   and the extra health lost is small, and wardens beat it 79% of the time instead of 91% (138 warden
   fights before, 154 after). It won 2 journeys in 200 instead of none; these runs are noisy.
 
+## Cards from outside your elements (2026-12-06)
+
+The operator wanted it easier to find cards outside a hero's elements, to combine things or to pivot.
+A card of a hero's own elements was offered at 2.2 times its weight and any other element at 0.45, so
+about one offered card in eight came from outside.
+
+- **The far card (`rollCards`):** in every offer of three or more (fights, chests, the Library, the
+  Exchange, the Archive, a merchant's five) the last card is from an element the hero does not lean to.
+  It keeps the offer's rarity.
+- **Pivot (`lean` in world.js):** an element you hold three cards of counts as your own from then on, so
+  it is offered at the higher weight, and the far card moves on to the elements still out of reach.
+- 200 journeys after it: the built-in player does no better or worse (wardens beat it 91% of the time,
+  125 of 137). That also says the 79% recorded above for Powers first was within the noise.
+
 ## Not done yet
 
 - One-use items (the usual buffer for warden and boss fights).

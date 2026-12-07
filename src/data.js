@@ -789,9 +789,11 @@ export const RARITY_WEIGHT = { common: 60, uncommon: 32, rare: 8 };
 export function rollCards(rng, n, { rareBoost = 0, upChance = 0, rare = 0, lean = null, only = null, enchChance = 0 } = {}) {
   const w = (c) => (RARITY_WEIGHT[c.rarity] + (c.rarity === 'rare' ? rareBoost : 0)) * (!lean || !c.el ? 1 : lean.includes(c.el) ? 2.2 : 0.45);
   const all = Object.values(CARDS).filter((c) => RARITY_WEIGHT[c.rarity] && (!only || c.rarity === only)), rares = all.filter((c) => c.rarity === 'rare');
+  // In an offer of three or more, the last card is from outside the hero's elements: something to combine with, or to turn to.
+  const far = lean && n >= 3 ? all.filter((c) => c.el && !lean.includes(c.el)) : [];
   const out = [];
   while (out.length < n) {
-    const pool = out.length < rare ? rares : all; // the first `rare` cards are guaranteed rare
+    const pool = out.length < rare ? rares : out.length === n - 1 && far.length ? far : all; // the first `rare` cards are guaranteed rare
     const total = pool.reduce((s, c) => s + w(c), 0);
     let r = rng.next() * total, pick = pool[0];
     for (const c of pool) { r -= w(c); if (r <= 0) { pick = c; break; } }

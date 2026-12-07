@@ -99,6 +99,8 @@ Gloom King. A journey is about sixty days and ninety fights.
   every knife. Standing Order, Killing Spree and Chain Reaction play the top of your deck when a turn
   begins, a foe dies or a reaction goes off; Echo Chamber plays your first card each turn twice. Four
   rare relics do the same kind of thing. A turn can play itself forty times before it runs out of breath.
+- **Cards from elsewhere.** Every offer of three ends on a card from outside your hero's elements, to
+  combine with or to turn to. Hold three cards of an element and it becomes one of yours.
 - **One heavy blow.** Flat bonuses favour many small hits, so there are percentages for the big ones:
   Heavy Hand, the Ogre's Gauntlet and the Mighty and Colossal enchantments multiply Attacks that cost 2
   or more, and Wind Up triples the next one. Maul, Worldsplitter, Giant Killer and Hammerfall (all your

@@ -633,6 +633,22 @@ ok('the built-in player puts Powers down before anything else, free ones first',
   assert.equal(d.hand[moves[0].i].id, 'bladework');
   assert.ok(paid.score < 50, `a paid Power is not forced while dying (${paid.score})`);
 });
+ok('every offer of three has a card from outside the hero\'s elements, and three cards of an element make it theirs', () => {
+  const r = new Rng(11), run = World.newRun(3, 'ember'), own = HEROES.ember.els;
+  assert.deepEqual(World.lean(run), own);
+  for (let i = 0; i < 300; i++) {
+    const cards = World.fightCards(run, 1 + (i % 4)), last = CARDS[cards[2].id];
+    assert.ok(last.el && !own.includes(last.el), `offer ${i} ends on ${last.name}`);
+    assert.equal(new Set(cards.map((c) => c.id)).size, 3);
+  }
+  for (const c of rollCards(r, 3, { lean: own, only: 'rare' })) assert.equal(CARDS[c.id].rarity, 'rare'); // the far card keeps the offer's rarity
+  run.hero.deck.push({ id: 'jolt' }, { id: 'jolt' });
+  assert.ok(!World.lean(run).includes('storm'));
+  run.hero.deck.push({ id: 'jolt' });
+  assert.ok(World.lean(run).includes('storm'), 'three Storm cards and Storm is offered like their own');
+  let storm = 0; for (let i = 0; i < 200; i++) if (CARDS[World.fightCards(run, 1)[2].id].el === 'storm') storm++;
+  assert.equal(storm, 0, 'and the far card moves on to the elements still out of reach');
+});
 ok('broken control: a rule that duplicates a card is caught', () => {
   class Leaky extends Combat { exhaustCard(card) { super.exhaustCard(card); this.discard.push(card); } }
   const c = new Leaky({ hero: hero(['rally', 'rally', 'rally', 'rally', 'rally']), foes: ['golem'], rng: new Rng(5) });
