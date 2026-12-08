@@ -1,6 +1,7 @@
-// Lanternmarch — https://github.com/bboxy450/lanternmarch
-// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
-// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanternmarch.
+// Lanterndelve — https://github.com/bboxy450/lanterndelve
+// Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md
+// Copied from Lanternmarch (https://github.com/bboxy450/lanternmarch), the game this one shares an engine with.
+// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanterndelve.
 
 // All sound is synthesised: square/triangle blips, noise bursts and a slow generative tune.
 

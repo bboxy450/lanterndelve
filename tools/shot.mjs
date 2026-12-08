@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Lanternmarch — https://github.com/bboxy450/lanternmarch
-// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
+// Lanterndelve — https://github.com/bboxy450/lanterndelve
+// Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md
+// Copied from Lanternmarch (https://github.com/bboxy450/lanternmarch), the game this one shares an engine with.
 //
 // Drive the game in headless Chrome over the DevTools protocol. No dependencies (Node 22+).
 //   node tools/shot.mjs <url> [WxH] op:arg ...

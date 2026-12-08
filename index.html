@@ -1,52 +1,49 @@
 <!doctype html>
-<!-- Lanternmarch — https://github.com/bboxy450/lanternmarch
-     Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md -->
+<!-- Lanterndelve — https://github.com/bboxy450/lanterndelve
+     Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Lanternmarch</title>
-<meta name="description" content="Lanternmarch: march a lantern across a dark vale, build a deck, cross seven lands, break five sigils and face the Gloom King. A 3D pixel-art adventure-map deck-builder that runs in the browser.">
+<title>Lanterndelve</title>
+<meta name="description" content="Lanterndelve: carry a lantern through seven dark lands, in real time. Fight packs and wardens, set the elements off against each other, and wear what they drop. A 3D pixel-art action RPG that runs in the browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#05070d">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2305070d'/%3E%3Cpath d='M7 1h2v2H7zM5 3h6v1H5zM5 4h1v7H5zM10 4h1v7h-1zM5 11h6v1H5zM6 12h4v2H6z' fill='%234a4e5c'/%3E%3Cpath d='M6 4h4v7H6z' fill='%23ffb040'/%3E%3Cpath d='M7 6h2v4H7z' fill='%23fff0b0'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2305070d'/%3E%3Cpath d='M7 1h2v2H7zM5 3h6v1H5zM5 4h1v7H5zM10 4h1v7h-1zM5 11h6v1H5zM6 12h4v2H6z' fill='%234a4e5c'/%3E%3Cpath d='M6 4h4v7H6z' fill='%23b264ff'/%3E%3Cpath d='M7 6h2v4H7z' fill='%23f0d8ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <canvas id="gl"></canvas>
-<canvas id="fx"></canvas>
 
 <div id="hud" class="hidden">
+  <div id="zone" class="panel chip"></div>
   <div id="level" class="panel chip click"></div>
-  <div id="hp" class="panel chip"></div>
   <div id="gold" class="panel chip"></div>
-  <div id="day" class="panel chip"></div>
-  <div id="move" class="panel chip"></div>
-  <div id="sigils" class="panel chip"></div>
-  <div id="relics"></div>
+  <div id="buffs"></div>
   <div class="grow"></div>
+  <div id="pack" class="panel chip click"></div>
   <div id="codex" class="panel chip click"></div>
-  <div id="deck" class="panel chip click"></div>
   <div id="sound" class="panel chip click"></div>
 </div>
+<div id="target" class="panel hidden"></div>
 <div id="toasts"></div>
-<div id="mapbar" class="hidden">
-  <button id="autofights" class="btn stone" title="Let the built-in player fight your battles. You still choose the rewards.">Auto fights: on</button>
-  <button id="center" class="btn stone">Find hero</button>
-  <button id="endday" class="btn">End day</button>
+<div id="minimap" class="panel hidden"><canvas width="58" height="58"></canvas></div>
+<div id="bar" class="hidden">
+  <div id="life" class="orb"><i></i><span></span></div>
+  <div class="mid"><div id="xp"><i></i></div><div id="slots"></div></div>
+  <div id="mana" class="orb"><i></i><span></span></div>
 </div>
-<div id="minimap" class="panel hidden"><canvas width="72" height="54"></canvas><small></small></div>
-<div id="hint" class="hidden">Click to travel. Drag or WASD to look around, wheel to zoom. Space ends the day, and your turn in a fight.</div>
+<div id="hint" class="hidden">Hold the left button to walk and to strike. Right button or 1 to 4: skills. Q and E: draughts. I: pack. K: skills. T: the lantern's road home and back.</div>
 
 <div id="title">
-  <h1>Lantern<br>march</h1>
-  <div class="sub">The Gloom has swallowed the vale. Ride out from the Keep, gather cards and relics, cross six lands, break the five sigils and put out the Gloom King.</div>
+  <h1>Lantern<br>delve</h1>
+  <div class="sub">The Gloom did not end at the throne. Take the lantern down through seven lands, break what holds each road, and wear what the dark drops.</div>
   <button id="continue" class="btn hidden">Continue</button>
   <button id="newgame" class="btn">New Journey</button>
-  <div class="keys">An adventure map with deck-building battles · <a href="https://github.com/bboxy450/lanternmarch">source</a></div>
+  <div class="keys">An action RPG in real time · <a href="https://github.com/bboxy450/lanterndelve">source</a> · sister to <a href="https://bboxy450.github.io/lanternmarch/">Lanternmarch</a></div>
 </div>
 
-<noscript>Lanternmarch needs JavaScript and WebGL.</noscript>
+<noscript>Lanterndelve needs JavaScript and WebGL.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

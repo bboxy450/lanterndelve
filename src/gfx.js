@@ -1,6 +1,7 @@
-// Lanternmarch — https://github.com/bboxy450/lanternmarch
-// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
-// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanternmarch.
+// Lanterndelve — https://github.com/bboxy450/lanterndelve
+// Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md
+// Copied from Lanternmarch (https://github.com/bboxy450/lanternmarch), the game this one shares an engine with.
+// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanterndelve.
 //
 // The "3D pixel art" look: draw the scene small into an HDR target, blur what is out of focus
 // (tilt-shift), bloom the lights, tone-map, then snap colours to a few levels with an ordered

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Lanternmarch — https://github.com/bboxy450/lanternmarch
-// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
+// Lanterndelve — https://github.com/bboxy450/lanterndelve
+// Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md
 //
 // End-to-end check in headless Chrome: serve the repository, open the game, play the opening of a
-// journey with real input events, reload and resume. Exit code 0 means it all worked and the page
+// journey with real input events, reload and resume, then let the built-in player ride the real page. Exit code 0 means it all worked and the page
 // logged no exception.
 //   node test/e2e.mjs            against this checkout
 //   node test/e2e.mjs <url>      against a deployed copy
@@ -37,14 +37,12 @@ const stage = (name, target, ops, need, ms = 240000) => new Promise((done) => {
   const timer = setTimeout(() => { console.error(`${name} timed out`); child.kill(); }, ms);
   child.on('close', (status) => { clearTimeout(timer); const oks = (out.match(/eval> "ok:/g) || []).length; if (status !== 0 || oks !== need) console.error(`${name} FAILED (exit ${status}, ${oks}/${need} parts ok)`); done(status === 0 && oks === need); });
 });
-const fresh = ['until:window.ready', 'eval:localStorage.removeItem("lanternmarch-save"),location.reload(),1', 'wait:800', 'until:window.ready'];
+const fresh = ['until:window.ready', 'eval:localStorage.removeItem("lanterndelve-save"),location.reload(),1', 'wait:800', 'until:window.ready'];
 // 1. the opening of a journey with real input, then reload and resume
-// 2. every card in the game played on the battle screen
-// 3. two weeks of a journey ridden by a plain player: every scene, picker, fight and a waygate
+// 2. ten minutes of a journey played on the real page by the built-in player, eight times as fast
 const results = [
-  await stage('opening', `${url}${sep}seed=3`, [...fresh, 'eval:' + page('e2e-page.js'), 'eval:location.reload(),1', 'wait:800', 'until:window.ready', 'eval:' + page('e2e-resume.js')], 2),
-  await stage('cards', `${url}${sep}battle=golem,golem,golem&fast`, ['until:window.ready', 'eval:' + page('e2e-cards.js')], 1),
-  await stage('soak', `${url}${sep}play&seed=11&hero=dusk&fast`, [...fresh, 'eval:' + page('e2e-soak.js')], 1),
+  await stage('opening', url, [...fresh, 'eval:' + page('e2e-page.js'), 'eval:location.reload(),1', 'wait:800', 'until:window.ready', 'eval:' + page('e2e-resume.js')], 2),
+  await stage('soak', `${url}${sep}play&seed=11&hero=tide&bot&fast=8`, [...fresh, 'eval:' + page('e2e-soak.js')], 1),
 ];
 server?.close();
 if (!results.every(Boolean)) { console.error('e2e FAILED'); process.exit(1); }

@@ -1,6 +1,7 @@
-// Lanternmarch — https://github.com/bboxy450/lanternmarch
-// Origin and credit policy: https://github.com/bboxy450/lanternmarch/blob/main/ATTRIBUTION.md
-// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanternmarch.
+// Lanterndelve — https://github.com/bboxy450/lanterndelve
+// Origin and credit policy: https://github.com/bboxy450/lanterndelve/blob/main/ATTRIBUTION.md
+// Copied from Lanternmarch (https://github.com/bboxy450/lanternmarch), the game this one shares an engine with.
+// Reusing this? Keep this notice and credit it as "Copied from", "Adapted from" or "Inspired by" Lanterndelve.
 
 // Every model in the game is a handful of coloured boxes written out below. No asset files.
 // Units are voxels: 16 to a map tile. Models face +z. `glow` boxes are unlit and feed the bloom.
