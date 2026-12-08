@@ -171,7 +171,7 @@ function explode(g, u) {
   const st = u.st, n = st.oil, big = has(g, 'flint') ? 1.5 : 1;
   st.oil = 0; st.oilT = 0;
   react(g, u, 'explode');
-  if (isHero(g, u)) { hurtHero(g, n * 0.05 * g.hero.d.life, 'fire', null); return; }
+  if (isHero(g, u)) { hurtHero(g, n * 0.03 * g.hero.d.life, 'fire', null); return; }
   const dmg = n * g.hero.d.avg * 0.85 * big * (1 + (g.hero.d.oilPct + g.hero.d.firePct) / 100), burn = g.hero.d.avg * 0.2;
   for (const m of [...g.mobs]) { const d = dist(m, u); if (m !== u && d < 2.5 * big) { rawDamage(g, m, dmg * 0.5, 'blast'); if (m.hp > 0) addMark(g, m, 'burn', burn); } }
   rawDamage(g, u, dmg, 'blast');
@@ -482,7 +482,7 @@ function mobShot(g, m, ang, k = 1) { shoot(g, m, ang, { by: 'mob', speed: m.boss
 function mobMark(g, m) {
   const h = g.hero, mk = m.champ === 'burning' ? ['burn', 2] : m.champ === 'frostbound' ? ['chill', 2] : m.def.mark;
   if (!mk || h.dead) return;
-  addMark(g, h, mk[0], mk[0] === 'burn' || mk[0] === 'poison' ? mk[1] * m.dmg * 0.12 : mk[1]);
+  addMark(g, h, mk[0], mk[0] === 'burn' || mk[0] === 'poison' ? mk[1] * m.dmg * 0.07 : mk[1]);
 }
 function stepMob(g, m, dt, half) {
   const h = g.hero, z = g.zone, def = m.def, st = m.st;
@@ -555,7 +555,7 @@ function stepShots(g, dt) {
       }
     } else if (!gone && !h.dead && Math.hypot(h.x - s.x, h.y - s.y) < h.r + 0.25) {
       const src = g.mobs.find((m) => m.id === s.src) || { lvl: s.lvl, st: newMarks(), hp: 0 };
-      hurtHero(g, s.dmg, s.el, src); if (s.mark && !h.dead) addMark(g, h, s.mark[0], s.mark[0] === 'burn' || s.mark[0] === 'poison' ? s.mark[1] * s.dmg * 0.12 : s.mark[1]);
+      hurtHero(g, s.dmg, s.el, src); if (s.mark && !h.dead) addMark(g, h, s.mark[0], s.mark[0] === 'burn' || s.mark[0] === 'poison' ? s.mark[1] * s.dmg * 0.07 : s.mark[1]);
       gone = true;
     }
     if (gone) {
