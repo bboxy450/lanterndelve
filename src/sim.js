@@ -5,15 +5,16 @@
 
 // The rules, in real time. No DOM, no rendering: orders in, events out, so `node test/sim.mjs` can play it.
 //
+// An autobattler: the hero strikes and casts by itself (autoCast); the player only says where to go.
 // State: g = { hero, zone, mobs[], shots[], pools[], sentries[], drops[], ev[] } and the journey around it
-//        (seed, depth, found lands, opened ways).
-// Actions: order(g, o), cast(g, skill, x, y), drink(g, kind), equip/unequip/sell/buy/gamble, travel(g, land),
-//          and step(g, dt), which moves time on. Everything that happened is left in g.ev for whoever draws it.
-// Invariants (checked by test/sim.mjs after every step): 0 <= life <= max, 0 <= mana <= max, nobody stands in a
-//          wall, every number is finite, a dead foe is gone from g.mobs, the pack never holds more than INV.
+//        (seed, depth, found lands, opened ways, the next horde).
+// Actions: order(g, o) or hero.dir to move, drink(g), equip/unequip/sell/buy/gamble, travel(g, land), and
+//          step(g, dt), which moves time on. Everything that happened is left in g.ev for whoever draws it.
+// Invariants (checked by test/sim.mjs after every step): 0 <= life <= max, nobody stands in a wall, every number
+//          is finite, a dead foe is gone from g.mobs, the pack never holds more than INV.
 
 import { Rng } from './util.js';
-import { HEROES, SKILLS, FOES, ZONES, ORDER, DEPTH_LEVELS, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, xpToNext } from './data.js';
+import { HEROES, SKILLS, FOES, ZONES, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, POWER, xpToNext } from './data.js';
 import { genZone, findPath, flowFrom, fits, clearShot, blocked, KINDS } from './zone.js';
 
 export const INV = 24;
@@ -31,7 +32,7 @@ export function makeItem(rng, ilvl, { find = 0, least = 'plain', slot = null } =
   const roll = rng.next() / (1 + find / 100), order = ['plain', 'magic', 'rare', 'unique'];
   let rarity = roll < 0.012 ? 'unique' : roll < 0.09 ? 'rare' : roll < 0.4 || slot === 'charm' ? 'magic' : 'plain';
   if (order.indexOf(rarity) < order.indexOf(least)) rarity = least;
-  const scale = (b) => { const o = {}; for (const k in b) o[k] = k === 'dmg' ? [Math.max(1, Math.round(grow(b.dmg[0], ilvl))), Math.max(2, Math.round(grow(b.dmg[1], ilvl)))] : k === 'aps' ? b.aps : r1(grow(b[k], ilvl, 0.11)); return o; };
+  const scale = (b) => { const o = {}; for (const k in b) o[k] = k === 'dmg' ? [Math.max(1, Math.round(grow(b.dmg[0], ilvl))), Math.max(2, Math.round(grow(b.dmg[1], ilvl)))] : k === 'aps' || PCT.includes(k) ? b[k] : r1(grow(b[k], ilvl, 0.11)); return o; };
   if (rarity === 'unique') {
     const pool = UNIQUES.filter((u) => u.slot === slot), u = pool.length ? rng.pick(pool) : null;
     if (u) { const stats = {}; for (const k in u.stats) stats[k] = PCT.includes(k) ? u.stats[k] : r1(grow(u.stats[k], ilvl, 0.1)); return { slot, name: u.name, art: u.art, rarity, ilvl, base: scale(u.base), stats, u: u.u, text: u.text }; }
@@ -50,7 +51,7 @@ export function makeItem(rng, ilvl, { find = 0, least = 'plain', slot = null } =
   return { slot, name, kind: base, art, rarity, ilvl, base: scale(b), stats };
 }
 // One number for "is this better": what the built-in player and the green arrow both go by.
-const WORTH = { dmgFlat: 3, dmgPct: 0.7, apsPct: 0.8, armor: 0.7, life: 0.5, mana: 0.25, movePct: 0.6, findPct: 0.15, goldPct: 0.05, crit: 1.2, lifeRegen: 5, manaRegen: 4, lifeOnHit: 4, thorns: 0.8, manaOnKill: 1, firePct: 0.2, waterPct: 0.2, frostPct: 0.2, stormPct: 0.2, airPct: 0.2, oilPct: 0.2, earthPct: 0.2, resAll: 1.2, skills: 14 };
+const WORTH = { dmgFlat: 3, dmgPct: 0.7, apsPct: 0.8, armor: 0.7, life: 0.5, cdPct: 1.5, movePct: 0.6, findPct: 0.15, goldPct: 0.05, crit: 1.2, lifeRegen: 5, lifeOnHit: 4, thorns: 0.8, lifeOnKill: 1, firePct: 0.2, waterPct: 0.2, frostPct: 0.2, stormPct: 0.2, airPct: 0.2, oilPct: 0.2, earthPct: 0.2, resAll: 1.2, skills: 14 };
 export function itemScore(it) {
   if (!it) return 0;
   let s = it.u ? 12 : 0;
@@ -65,7 +66,7 @@ export const gamblePrice = (g) => 60 + 22 * g.hero.level;
 
 // --- the hero ------------------------------------------------------------------------------------------------
 function newHero(cls, rng) {
-  const who = HEROES[cls], h = { cls, level: 1, xp: 0, gold: 0, x: 0, y: 0, face: 0, r: 0.3, life: who.life, mana: who.mana, inv: [], eq: {}, ranks: {}, points: 0, potions: { life: 3, mana: 2 }, cds: {}, buffs: {}, st: newMarks(), busy: 0, order: null, path: null, dir: null, swing: null, kills: 0, deaths: 0, rmb: who.skills[0], tick: 0 };
+  const who = HEROES[cls], h = { cls, level: 1, xp: 0, gold: 0, x: 0, y: 0, face: 0, r: 0.3, life: who.life, inv: [], eq: {}, ranks: {}, points: 0, potions: { life: 3 }, cds: {}, buffs: {}, st: newMarks(), atk: 0, order: null, path: null, dir: null, kills: 0, deaths: 0, tick: 0 };
   h.ranks[who.skills[0]] = 1;
   h.eq.weapon = { slot: 'weapon', name: cls === 'dusk' ? 'Twin Daggers' : cls === 'ember' ? 'Mace' : 'Shortsword', kind: 'x', art: cls === 'dusk' ? 'daggers' : cls === 'ember' ? 'mace' : 'sword', rarity: 'plain', ilvl: 1, base: { dmg: [3, 6], aps: 1 }, stats: {} };
   return h;
@@ -75,19 +76,19 @@ export const slotKeys = () => Object.entries(SLOTS).flatMap(([s, [, n]]) => (n >
 export function refresh(g) {
   const h = g.hero, who = HEROES[h.cls], d = {};
   for (const k of Object.keys(WORTH)) d[k] = 0;
-  Object.assign(d, { dmg: [1, 3], aps: 1, armor: 0, life: who.life + who.grow[0] * (h.level - 1), mana: who.mana + who.grow[1] * (h.level - 1), lifeRegen: 0.6 + 0.05 * h.level, manaRegen: 1.2 + 0.08 * h.level, u: [] });
+  Object.assign(d, { dmg: [1, 3], aps: 1, armor: 0, life: who.life + who.grow[0] * (h.level - 1), lifeRegen: 0.6 + 0.05 * h.level, u: [] });
   for (const it of Object.values(h.eq)) {
     if (!it) continue;
     if (it.base.dmg) { d.dmg = [...it.base.dmg]; d.aps = it.base.aps; }
     for (const src of [it.base, it.stats]) for (const k in src) if (k !== 'dmg' && k !== 'aps') d[k] += src[k];
     if (it.u) d.u.push(it.u);
   }
-  d.dmg = [Math.round((d.dmg[0] + d.dmgFlat) * (1 + d.dmgPct / 100)), Math.round((d.dmg[1] + d.dmgFlat) * (1 + d.dmgPct / 100))];
+  d.dmg = d.dmg.map((n) => Math.round((n + d.dmgFlat) * (1 + d.dmgPct / 100) * POWER));
   d.avg = (d.dmg[0] + d.dmg[1]) / 2;
   d.aps = d.aps * who.basic.aps * (1 + d.apsPct / 100);
   d.move = 4.3 * (1 + d.movePct / 100);
-  d.life = Math.round(d.life); d.mana = Math.round(d.mana); d.resAll = Math.min(60, d.resAll); d.crit = 5 + d.crit;
-  h.d = d; h.life = Math.min(h.life, d.life); h.mana = Math.min(h.mana, d.mana);
+  d.life = Math.round(d.life); d.resAll = Math.min(60, d.resAll); d.crit = 5 + d.crit; d.cdPct = Math.min(50, d.cdPct);
+  h.d = d; h.life = Math.min(h.life, d.life);
   return d;
 }
 const has = (g, u) => g.hero.d.u.includes(u);
@@ -95,14 +96,14 @@ export const rankOf = (g, id) => (g.hero.ranks[id] ? Math.min(MAX_RANK + 3, g.he
 
 export function newGame(seed, cls = 'ember') {
   const g = { v: 1, kept: {}, back: null, seed: seed >>> 0, rng: new Rng(seed ^ 0x51f15e), t: 0, depth: 0, found: ['keep'], opened: [], visits: 0, ev: [], nextId: 1, stats: { kills: 0, gold: 0 } };
-  g.hero = newHero(cls, g.rng); refresh(g); g.hero.life = g.hero.d.life; g.hero.mana = g.hero.d.mana;
+  g.hero = newHero(cls, g.rng); refresh(g); g.hero.life = g.hero.d.life;
   enterZone(g, 'keep');
   return g;
 }
 
 // --- lands -----------------------------------------------------------------------------------------------------
 function spawnMob(g, key, x, y, extra = {}) {
-  const def = FOES[key], z = g.zone, lvl = z.lvl + (def.boss ? 2 : g.rng.int(3)), m = { id: g.nextId++, key, def, lvl, x, y, r: 0.3 * (def.size || (def.tier >= 3 ? 1.15 : 1)), st: newMarks(), awake: false, cd: g.rng.next(), wind: 0, act: null, casts: 0, moveAt: 3 + g.rng.next() * 2, dash: 0, dashCd: 0, ...extra };
+  const def = FOES[key], z = g.zone, lvl = z.lvl + (def.boss ? 2 : g.rng.int(3)) + (extra.up || 0), m = { id: g.nextId++, key, def, lvl, x, y, r: 0.3 * (def.size || (def.tier >= 3 ? 1.15 : 1)), st: newMarks(), awake: false, cd: g.rng.next(), wind: 0, act: null, casts: 0, moveAt: 3 + g.rng.next() * 2, dash: 0, dashCd: 0, ...extra };
   const k = lvl - 1;
   m.maxHp = Math.round(def.hp * (1 + 0.26 * k + 0.008 * k * k) * (m.champ === 'stout' ? 3 : m.champ ? 1.8 : 1));
   m.hp = m.maxHp; m.dmg = def.dmg * (1 + 0.15 * k) * (m.champ ? 1.25 : 1); m.spd = def.spd * (m.champ === 'swift' ? 1.5 : 1);
@@ -115,19 +116,19 @@ function spawnMob(g, key, x, y, extra = {}) {
 // another; any other is made anew from the seed. `at` puts the hero somewhere other than its gate.
 export function enterZone(g, key, at = null) {
   const h = g.hero;
-  if (g.zone && !g.zone.safe) g.kept = { [g.zoneKey]: { zone: g.zone, mobs: g.mobs, drops: g.drops, bossId: g.bossId } };
+  if (g.zone && !g.zone.safe) g.kept = { [g.zoneKey]: { zone: g.zone, mobs: g.mobs.filter((m) => !m.horde), drops: g.drops, bossId: g.bossId } };
   if (!ZONES[key].safe && !g.kept[key]) g.kept = {};
   const kept = g.kept[key];
-  g.zoneKey = key; g.shots = []; g.pools = []; g.sentries = []; g.flow = null; g.flowAt = -1;
+  g.zoneKey = key; g.shots = []; g.pools = []; g.sentries = []; g.flow = null; g.flowAt = -1; g.wave = 3; g.waves = 0;
   if (kept) { g.zone = kept.zone; g.mobs = kept.mobs; g.drops = kept.drops; g.bossId = kept.bossId; for (const m of g.mobs) { m.awake = false; m.wind = 0; m.act = null; } }
   else {
     g.zone = genZone(key, (g.seed + g.visits++ * 7919) >>> 0, g.depth); g.mobs = []; g.drops = []; g.bossId = 0;
     for (const p of g.zone.packs) p.keys.forEach((k, i) => spawnMob(g, k, p.x + (g.rng.next() - 0.5) * 2.4, p.y + (g.rng.next() - 0.5) * 2.4, p.champ && i === 0 ? { champ: g.rng.pick(Object.keys(CHAMPS)) } : {}));
     if (g.zone.boss) { const b = spawnMob(g, g.zone.boss.key, g.zone.boss.x, g.zone.boss.y, { boss: true }); if (b) g.bossId = b.id; }
   }
-  h.x = (at || g.zone.spawn).x; h.y = (at || g.zone.spawn).y; h.order = null; h.path = null; h.dir = null; h.swing = null; h.busy = 0; h.st = newMarks();
+  h.x = (at || g.zone.spawn).x; h.y = (at || g.zone.spawn).y; h.order = null; h.path = null; h.dir = null; h.st = newMarks();
   if (!g.found.includes(key)) g.found.push(key);
-  if (g.zone.safe) { h.life = h.d.life; h.mana = h.d.mana; h.buffs = {}; }
+  if (g.zone.safe) { h.life = h.d.life; h.buffs = {}; }
   emit(g, { t: 'zone', key });
 }
 export function travel(g, key) { if (g.found.includes(key) && !g.hero.dead) enterZone(g, key); }
@@ -238,22 +239,23 @@ function kill(g, m) {
   if (m.brood) return; // what a warden calls up is worth nothing
   g.stats.kills++; h.kills++;
   const tier = m.def.tier, find = h.d.findPct, ilvl = m.lvl;
-  gainXp(g, [0, 5, 9, 14, 70, 180][tier] * (1 + 0.22 * (m.lvl - 1)) * (m.champ ? 3 : 1) * (h.buffs.lore ? 1.5 : 1));
-  if (h.d.manaOnKill) h.mana = Math.min(h.d.mana, h.mana + h.d.manaOnKill);
+  gainXp(g, [0, 5, 9, 14, 70, 180][tier] * (1 + 0.22 * (m.lvl - 1)) * (m.champ ? 3 : 1) * (m.horde ? 0.4 : 1) * (h.buffs.lore ? 1.5 : 1));
+  if (h.d.lifeOnKill) h.life = Math.min(h.d.life, h.life + h.d.lifeOnKill);
   if (has(g, 'cleaver')) h.life = Math.min(h.d.life, h.life + h.d.life * 0.1);
   if (has(g, 'spurs')) h.buffs.haste = Math.max(h.buffs.haste || 0, 3);
   const drop = (d) => dropAt(g, m.x, m.y, d);
   if (m.boss) {
     drop({ item: makeItem(g.rng, ilvl + 2, { find, least: 'rare' }) }); drop({ item: makeItem(g.rng, ilvl + 2, { find, least: 'magic' }) }); drop({ item: makeItem(g.rng, ilvl + 1, { find, least: 'magic' }) });
-    drop({ gold: Math.round((40 + ilvl * 12) * (1 + h.d.goldPct / 100)) }); drop({ potion: 'life' }); drop({ potion: 'mana' });
+    drop({ gold: Math.round((40 + ilvl * 12) * (1 + h.d.goldPct / 100)) }); drop({ potion: 'life' }); drop({ potion: 'life' });
     if (!g.opened.includes(g.zoneKey)) g.opened.push(g.zoneKey);
     emit(g, { t: 'sigil', key: m.key, king: m.key === 'king' });
     return;
   }
+  const rich = m.horde ? 0.3 : 1; // a horde is many, and carries little
   if (m.champ) drop({ item: makeItem(g.rng, ilvl + 1, { find, least: 'magic' }) });
-  else if (g.rng.chance(0.1 + 0.02 * tier)) drop({ item: makeItem(g.rng, ilvl, { find }) });
-  if (g.rng.chance(0.4)) drop({ gold: Math.max(1, Math.round((2 + ilvl * 1.4) * (0.6 + g.rng.next()) * tier * (m.champ ? 3 : 1) * (1 + h.d.goldPct / 100))) });
-  if (g.rng.chance(0.08)) drop({ potion: g.rng.chance(0.6) ? 'life' : 'mana' });
+  else if (g.rng.chance((0.1 + 0.02 * tier) * rich)) drop({ item: makeItem(g.rng, ilvl, { find }) });
+  if (g.rng.chance(0.4 * rich)) drop({ gold: Math.max(1, Math.round((2 + ilvl * 1.4) * (0.6 + g.rng.next()) * tier * (m.champ ? 3 : 1) * (1 + h.d.goldPct / 100))) });
+  if (g.rng.chance(0.06 * rich)) drop({ potion: 'life' });
 }
 export function gainXp(g, n) {
   const h = g.hero, who = HEROES[h.cls];
@@ -261,7 +263,7 @@ export function gainXp(g, n) {
   while (h.xp >= xpToNext(h.level)) {
     h.xp -= xpToNext(h.level); h.level++; h.points++;
     for (const id of who.skills) if (!h.ranks[id] && SKILLS[id].at <= h.level) { h.ranks[id] = 1; emit(g, { t: 'learn', id }); }
-    refresh(g); h.life = h.d.life; h.mana = h.d.mana;
+    refresh(g); h.life = h.d.life;
     emit(g, { t: 'level', level: h.level });
   }
 }
@@ -288,14 +290,14 @@ function hurtHero(g, n, el, src) {
     if (src.hp > 0 && has(g, 'thornmail')) addMark(g, src, 'poison', d.avg * 0.12);
     if (src.hp > 0 && h.buffs.aegis) addMark(g, src, 'chill', SKILLS.aegis.chillBack);
   }
-  if (h.life <= 0) { h.life = 0; h.dead = true; h.order = null; h.path = null; h.swing = null; emit(g, { t: 'dead' }); }
+  if (h.life <= 0) { h.life = 0; h.dead = true; h.order = null; h.path = null; emit(g, { t: 'dead' }); }
 }
 
 // --- what the player can ask for -------------------------------------------------------------------------------------
-// An order: { kind: 'move', x, y } | { kind: 'attack', id } | { kind: 'pick', id } | { kind: 'use', id }.
+// An order: { kind: 'move', x, y } | { kind: 'pick', id } | { kind: 'use', id }. Fighting is not an order: it happens.
 export function order(g, o) {
   const h = g.hero, was = h.order;
-  if (h.dead) return;
+  if (h.dead || !['move', 'pick', 'use'].includes(o.kind)) return;
   if (was && was.kind === o.kind && (o.kind === 'move' ? Math.hypot(was.x - o.x, was.y - o.y) < 0.4 && h.path : was.id === o.id)) return; // the same order again: carry on
   h.order = o; h.path = null; h.repath = 0;
 }
@@ -305,14 +307,14 @@ const within = (g, x, y, r) => g.mobs.filter((m) => Math.hypot(m.x - x, m.y - y)
 function shoot(g, from, ang, o) { g.shots.push({ id: g.nextId++, x: from.x, y: from.y, vx: Math.cos(ang) * o.speed, vy: Math.sin(ang) * o.speed, life: (o.range || 9) / o.speed, hit: [], ...o }); }
 export function canCast(g, id) {
   const h = g.hero, s = SKILLS[id];
-  return !!s && rankOf(g, id) > 0 && !h.dead && !g.zone.safe && h.busy <= 0 && !(h.cds[id] > 0) && h.mana >= s.mana;
+  return !!s && rankOf(g, id) > 0 && !h.dead && !g.zone.safe && !(h.cds[id] > 0);
 }
 export function cast(g, id, tx, ty) {
   if (!canCast(g, id)) return false;
   const h = g.hero, s = SKILLS[id], rank = rankOf(g, id), k = 1 + 0.15 * (rank - 1);
   let ang = Math.atan2(ty - h.y, tx - h.x);
   if (!Number.isFinite(ang)) ang = h.face;
-  h.mana -= s.mana; h.cds[id] = s.cd * (has(g, 'hourglass') ? 0.75 : 1); h.busy = 0.22; h.face = ang; h.swing = null; h.order = h.order && h.order.kind === 'attack' ? h.order : null; h.path = null;
+  h.cds[id] = s.cd * (has(g, 'hourglass') ? 0.75 : 1) * (1 - h.d.cdPct / 100);
   const d = h.d, markOf = (m) => (m ? [m[0], m[0] === 'burn' ? m[1] * d.avg * 0.13 * k : m[0] === 'poison' ? m[1] * d.avg * 0.1 * k : m[1]] : null), mark = markOf(s.mark);
   const reach = Math.min(Math.hypot(tx - h.x, ty - h.y), s.range || 99), px = h.x + Math.cos(ang) * reach, py = h.y + Math.sin(ang) * reach;
   emit(g, { t: 'cast', id, el: s.el, kind: s.kind, x: px, y: py, r: s.r || 0, ang });
@@ -332,7 +334,7 @@ export function cast(g, id, tx, ty) {
   } else if (s.kind === 'dash') {
     let x = h.x, y = h.y; const hit = [];
     for (let i = 0; i < reach * 4; i++) { const nx = x + Math.cos(ang) * 0.25, ny = y + Math.sin(ang) * 0.25; if (!fits(g.zone, nx, ny, h.r)) break; x = nx; y = ny; for (const m of within(g, x, y, 0.9)) if (!hit.includes(m)) { hit.push(m); hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, crit: crit(g), blade: true }); } }
-    h.x = x; h.y = y; h.buffs.haste = Math.max(h.buffs.haste || 0, s.haste);
+    h.x = x; h.y = y; h.path = null; h.buffs.haste = Math.max(h.buffs.haste || 0, s.haste);
   } else if (s.kind === 'buff') {
     if (id === 'thunderhead') { h.buffs.storm = s.dur; h.buffs.stormN = s.strike.dmg * k; h.buffs.stormAt = 0.2; }
     else if (id === 'aegis') h.buffs.aegis = s.dur + rank * 0.4;
@@ -340,12 +342,11 @@ export function cast(g, id, tx, ty) {
   } else if (s.kind === 'sentry') { if (g.sentries.length >= 3) g.sentries.shift(); g.sentries.push({ id: g.nextId++, x: px, y: py, t: s.dur, rate: s.rate, next: 0.3, range: s.range, dmg: s.dmg * k, el: s.el, mark }); }
   return true;
 }
-export function drink(g, kind) {
+export function drink(g, kind = 'life') {
   const h = g.hero;
-  if (h.dead || h.potions[kind] <= 0 || h.cds['potion' + kind] > 0) return false;
-  if (kind === 'life' ? h.life >= h.d.life : h.mana >= h.d.mana) return false;
+  if (h.dead || !(h.potions[kind] > 0) || h.cds['potion' + kind] > 0 || h.life >= h.d.life) return false;
   h.potions[kind]--; h.cds['potion' + kind] = 1.5;
-  if (kind === 'life') h.life = Math.min(h.d.life, h.life + h.d.life * 0.45); else h.mana = Math.min(h.d.mana, h.mana + h.d.mana * 0.6);
+  h.life = Math.min(h.d.life, h.life + h.d.life * 0.45);
   emit(g, { t: 'drink', kind });
   return true;
 }
@@ -379,7 +380,7 @@ function use(g, o) {
   const h = g.hero, k = o.kind;
   if (k === 'gate') emit(g, { t: 'gate' });
   else if (k === 'merchant') emit(g, { t: 'shop' });
-  else if (k === 'keep') { h.life = h.d.life; h.mana = h.d.mana; emit(g, { t: 'rest' }); }
+  else if (k === 'keep') { h.life = h.d.life; emit(g, { t: 'rest' }); }
   else if (k === 'exit') {
     if (sealed(g)) { emit(g, { t: 'sealed', boss: g.zone.boss.key }); return; }
     if (g.zoneKey === 'hollow') { g.depth++; g.opened = []; g.found = ['keep']; g.kept = {}; g.back = null; emit(g, { t: 'deeper', depth: g.depth }); enterZone(g, 'keep'); } else enterZone(g, o.to);
@@ -390,7 +391,7 @@ function use(g, o) {
     dropAt(g, h.x, h.y, { gold: Math.round((8 + g.zone.lvl * 4) * (0.7 + g.rng.next()) * (1 + h.d.goldPct / 100)) });
     emit(g, { t: 'open', id: o.id });
   } else if (k === 'stone') { o.used = true; h.buffs[o.stat] = 60; emit(g, { t: 'shrine', stat: o.stat, id: o.id }); }
-  else if (k === 'spring') { o.used = true; h.life = h.d.life; h.mana = h.d.mana; h.st = newMarks(); emit(g, { t: 'well', id: o.id }); }
+  else if (k === 'spring') { o.used = true; h.life = h.d.life; h.st = newMarks(); emit(g, { t: 'well', id: o.id }); }
 }
 
 // --- time ----------------------------------------------------------------------------------------------------------------
@@ -418,7 +419,7 @@ function tickMarks(st, dt, half, hurt) {
 function stepHero(g, dt) {
   const h = g.hero, d = h.d, z = g.zone, who = HEROES[h.cls];
   if (h.dead) return;
-  h.life = Math.min(d.life, h.life + d.lifeRegen * dt); h.mana = Math.min(d.mana, h.mana + d.manaRegen * dt);
+  h.life = Math.min(d.life, h.life + d.lifeRegen * dt);
   for (const k in h.cds) if (h.cds[k] > 0) h.cds[k] -= dt;
   for (const k of ['aegis', 'venom', 'storm', 'haste', 'atk', 'def', 'lore']) if (h.buffs[k] > 0 && (h.buffs[k] -= dt) <= 0) delete h.buffs[k];
   const half = (h.tick += dt) >= 0.5; if (half) h.tick -= 0.5;
@@ -430,20 +431,9 @@ function stepHero(g, dt) {
     if (near.length) { const m = g.rng.pick(near); emit(g, { t: 'arc', x0: h.x, y0: h.y - 0.4, x1: m.x, y1: m.y, sky: true }); hitMob(g, m, roll(g) * h.buffs.stormN, { el: 'storm' }); }
   }
   if (has(g, 'wisp') && !z.safe && (h.wispAt = (h.wispAt || 0) - dt) <= 0) { h.wispAt = 1; const m = within(g, h.x, h.y, 6).sort((a, b) => dist(a, h) - dist(b, h))[0]; if (m) { emit(g, { t: 'arc', x0: h.x, y0: h.y, x1: m.x, y1: m.y, wisp: true }); hitMob(g, m, roll(g) * 0.6, { el: 'fire' }); } }
-  // gold and draughts are picked up by walking near them
-  for (const dr of [...g.drops]) if (!dr.item && dist(dr, h) < 1.3) pickUp(g, dr);
-  if (h.busy > 0) {
-    h.busy -= dt;
-    if (h.swing && h.busy <= h.swing.at) { // the blow lands
-      const sw = h.swing, m = g.mobs.find((x) => x.id === sw.id), b = who.basic; h.swing = null;
-      if (m) {
-        const dmg = roll(g) * (b.dmg || 1), mark = b.mark ? [b.mark[0], b.mark[0] === 'burn' ? b.mark[1] * d.avg * 0.13 : b.mark[1]] : null;
-        if (b.shot) shoot(g, h, Math.atan2(m.y - h.y, m.x - h.x), { by: 'hero', speed: b.shot, dmg, el: b.el, mark, pierce: 0, splash: 0, crit: crit(g), basic: true });
-        else if (dist(m, h) <= b.range + m.r + 0.5) hitMob(g, m, dmg, { el: b.el, mark, crit: crit(g), basic: true });
-      }
-    }
-    return;
-  }
+  // the magnet: gold and draughts come from a little way off, an item when you walk over it
+  for (const dr of [...g.drops]) if (dist(dr, h) < (dr.item ? 0.9 : 2.6) && !(dr.item && h.inv.length >= INV)) pickUp(g, dr);
+  if (!z.safe) { strike(g, dt); autoCast(g); }
   const speed = d.move * (h.buffs.haste ? 1.3 : 1) * (h.st.chill > 0 || h.st.slow > 0 ? 0.7 : 1);
   if (h.dir) { const n = Math.hypot(h.dir.x, h.dir.y) || 1; h.face = Math.atan2(h.dir.y, h.dir.x); slide(z, h, h.dir.x / n * speed * dt, h.dir.y / n * speed * dt); h.order = null; h.path = null; h.moving = true; return; }
   h.moving = false;
@@ -451,16 +441,10 @@ function stepHero(g, dt) {
   if (!o) return;
   let goal = null, reach = 0, act = null;
   if (o.kind === 'move') { goal = o; reach = 0.12; act = () => { h.order = null; }; }
-  else if (o.kind === 'attack') {
-    const m = g.mobs.find((x) => x.id === o.id);
-    if (!m || z.safe) { h.order = null; return; }
-    goal = m; reach = who.basic.range + m.r;
-    if (who.basic.shot && !clearShot(z, h.x, h.y, m.x, m.y)) reach = 1.2;
-    act = () => { h.face = Math.atan2(m.y - h.y, m.x - h.x); h.busy = 1 / d.aps; h.swing = { id: m.id, at: h.busy * 0.55 }; emit(g, { t: 'swing', who: 'hero' }); };
-  } else if (o.kind === 'pick') { const dr = g.drops.find((x) => x.id === o.id); if (!dr) { h.order = null; return; } goal = dr; reach = 1.0; act = () => { pickUp(g, dr); h.order = null; }; }
+  else if (o.kind === 'pick') { const dr = g.drops.find((x) => x.id === o.id); if (!dr) { h.order = null; return; } goal = dr; reach = 1.0; act = () => { pickUp(g, dr); h.order = null; }; }
   else if (o.kind === 'use') { const ob = z.objects[o.id]; if (!ob) { h.order = null; return; } goal = { x: ob.x + 0.5, y: ob.y + (KINDS[ob.kind].big ? 0 : 0.5) }; reach = KINDS[ob.kind].big ? 2.4 : 1.6; act = () => { h.order = null; h.path = null; use(g, ob); }; }
   if (dist(goal, h) <= reach) { h.path = null; act(); return; }
-  if (!h.path || (h.repath -= dt) <= 0) { h.path = findPath(z, h.x, h.y, goal.x, goal.y); h.repath = o.kind === 'attack' ? 0.3 : 2;
+  if (!h.path || (h.repath -= dt) <= 0) { h.path = findPath(z, h.x, h.y, goal.x, goal.y); h.repath = 2;
     // no way there on foot (across water, say): give it up, and remember that it is out of reach
     const end = h.path && h.path.length ? h.path[h.path.length - 1] : h;
     if (o.kind !== 'move' && dist(end, goal) > reach + 0.3) { (o.kind === 'use' ? z.objects[o.id] : goal).far = g.t + 6; h.order = null; h.path = null; emit(g, { t: 'noway' }); return; }
@@ -475,6 +459,63 @@ function stepHero(g, dt) {
   // skip to the farthest bend that can be walked to in a straight line
   while (h.path.length > 1 && straight(z, h, h.path[1])) h.path.shift();
   if (walkTo(g, h, h.path[0].x, h.path[0].y, speed, dt)) { h.path.shift(); if (!h.path.length && o.kind === 'move') { h.path = null; h.order = null; } }
+}
+// --- what the hero does by itself -------------------------------------------------------------------------------
+const nearest = (g, r, from = g.hero) => { let best = null, bd = r; for (const m of g.mobs) { const d = dist(m, from) - m.r; if (d < bd) { bd = d; best = m; } } return best; };
+function densest(g, r, reach) { // the foe with the most others around it
+  const h = g.hero; let best = null, bn = 0;
+  for (const m of g.mobs) { if (dist(m, h) > reach) continue; let n = 0; for (const f of g.mobs) if (dist(f, m) < r) n++; if (n > bn) { bn = n; best = m; } }
+  return best;
+}
+// The plain attack: at the nearest foe in reach, whenever it is ready. A blade sweeps everything in front of it;
+// a bolt flies at the one.
+function strike(g, dt) {
+  const h = g.hero, d = h.d, b = HEROES[h.cls].basic;
+  if ((h.atk -= dt) > 0) return;
+  const m = nearest(g, b.range + 0.3);
+  if (!m || (b.shot && !clearShot(g.zone, h.x, h.y, m.x, m.y))) { h.atk = 0; return; }
+  h.atk = 1 / d.aps;
+  const ang = Math.atan2(m.y - h.y, m.x - h.x), mark = b.mark ? [b.mark[0], b.mark[0] === 'burn' ? b.mark[1] * d.avg * 0.13 : b.mark[1]] : null;
+  if (!h.moving) h.face = ang;
+  emit(g, { t: 'swing', who: 'hero' });
+  if (b.shot) { shoot(g, h, ang, { by: 'hero', speed: b.shot, dmg: roll(g) * (b.dmg || 1), el: b.el, mark, pierce: 0, splash: 0, crit: crit(g), basic: true }); return; }
+  for (const f of within(g, h.x, h.y, b.range + 0.3)) {
+    let da = Math.atan2(f.y - h.y, f.x - h.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+    if (f === m || Math.abs(da) < 1.1) hitMob(g, f, roll(g) * (b.dmg || 1), { el: b.el, mark, crit: crit(g), basic: true });
+  }
+}
+// Every learned skill casts itself when it is ready and has something worth casting at.
+export function autoCast(g) {
+  const h = g.hero;
+  for (const id of HEROES[h.cls].skills) {
+    if (!canCast(g, id)) continue;
+    const s = SKILLS[id];
+    let t = null;
+    if (s.kind === 'burst') t = densest(g, s.r, s.range);
+    else if (s.kind === 'nova') t = nearest(g, s.r - 0.4) && h;
+    else if (s.kind === 'cone') t = nearest(g, s.r - 0.3);
+    else if (s.kind === 'buff') t = nearest(g, 5.5) && h;
+    else if (s.kind === 'sentry') t = nearest(g, s.range - 1) && h;
+    else if (s.kind === 'dash') t = h.moving && nearest(g, 6) ? { x: h.x + Math.cos(h.face) * s.range, y: h.y + Math.sin(h.face) * s.range } : null; // a burst of the way you run
+    else t = nearest(g, s.range || 8.5); // bolt, chain
+    if (t) cast(g, id, t.x, t.y);
+  }
+}
+// The hordes: out in the wild more foes keep coming from beyond sight: sooner, more of them and a level higher
+// every 12 waves, the longer you stay. They are worth less than the packs the land was made with.
+export const HORDE_CAP = 70;
+function stepHorde(g, dt) {
+  const z = g.zone, h = g.hero;
+  if (z.safe || h.dead || (g.wave -= dt) > 0) return;
+  g.waves++; g.wave = Math.max(1.2, 3.5 - g.waves * 0.05);
+  if (g.mobs.filter((m) => m.horde).length >= HORDE_CAP) return;
+  const keys = g.rng.pick(ZONES[g.zoneKey].groups), n = 4 + Math.min(10, Math.floor(g.waves / 4));
+  for (let tries = 0; tries < 12; tries++) {
+    const a = g.rng.next() * 6.283, r = 11 + g.rng.next() * 4, x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r, tx = Math.floor(x), ty = Math.floor(y);
+    if (tx < 0 || ty < 0 || tx >= z.W || ty >= z.H || !(g.flow[ty * z.W + tx] >= 9 && g.flow[ty * z.W + tx] < 20)) continue;
+    for (let i = 0; i < n; i++) spawnMob(g, keys[i % keys.length], x + (g.rng.next() - 0.5) * 2, y + (g.rng.next() - 0.5) * 2, { horde: true, awake: true, up: Math.floor(g.waves / 12) });
+    return;
+  }
 }
 function straight(z, a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4); for (let i = 1; i <= n; i++) if (!fits(z, a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n, a.r)) return false; return true; }
 
@@ -491,7 +532,7 @@ function stepMob(g, m, dt, half) {
   if (def.regen && half && m.hp < m.maxHp) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * def.regen / 2);
   const d = dist(m, h);
   if (!m.awake) { if (d < (m.boss ? 9 : 8) && !h.dead) { m.awake = true; if (m.boss) emit(g, { t: 'boss', key: m.key, id: m.id }); for (const f of g.mobs) if (!f.awake && dist(f, m) < 4) f.awake = true; } return; }
-  if (d > 24 || h.dead) { m.awake = false; m.wind = 0; return; }
+  if (d > 24 || h.dead) { if (m.horde) g.mobs.splice(g.mobs.indexOf(m), 1); m.awake = false; m.wind = 0; return; }
   if (st.frozen > 0) return;
   const slow = (st.chill > 0 ? (m.boss ? 0.8 : 0.6) : 1) * (st.slow > 0 ? 0.65 : 1), speed = m.spd * slow, ang = Math.atan2(h.y - m.y, h.x - m.x);
   m.face = ang;
@@ -571,6 +612,7 @@ export function step(g, dt) {
   stepHero(g, dt);
   const tile = Math.floor(h.y) * g.zone.W + Math.floor(h.x);
   if (tile !== g.flowAt || !g.flow) { g.flow = flowFrom(g.zone, h.x, h.y, 22); g.flowAt = tile; }
+  stepHorde(g, dt);
   const half = Math.floor(g.t * 2) !== Math.floor((g.t - dt) * 2);
   for (const m of [...g.mobs]) if (m.hp > 0) stepMob(g, m, dt, half);
   // nobody stands inside anybody: awake foes push apart, and away from the hero
@@ -596,15 +638,16 @@ export const isSealed = sealed;
 
 // --- saving: the journey and the hero; a land is made again from its seed whenever you walk into it --------------------
 export function saveGame(g) {
-  const { d, order: _o, path: _p, swing: _s, dir: _d, ...hero } = g.hero;
+  const { d, order: _o, path: _p, dir: _d, ...hero } = g.hero;
   return JSON.stringify({ v: 1, seed: g.seed, depth: g.depth, found: g.found, opened: g.opened, visits: g.visits, stats: g.stats, rng: g.rng.s, hero });
 }
 export function loadGame(json) {
   const s = JSON.parse(json);
   if (s.v !== 1) throw new Error('unknown save version');
+  delete s.hero.mana; delete s.hero.potions.mana; // saves from before skills cast themselves
   const g = newGame(s.seed, s.hero.cls);
   Object.assign(g, { depth: s.depth, found: s.found, opened: s.opened, visits: s.visits, stats: s.stats });
-  g.rng.s = s.rng; g.hero = { ...g.hero, ...s.hero, order: null, path: null, swing: null, dir: null, dead: false, busy: 0, buffs: {}, cds: {} };
+  g.rng.s = s.rng; g.hero = { ...g.hero, ...s.hero, order: null, path: null, dir: null, dead: false, atk: 0, buffs: {}, cds: {} };
   refresh(g); enterZone(g, 'keep'); g.ev = [];
   return g;
 }

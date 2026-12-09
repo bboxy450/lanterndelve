@@ -173,7 +173,7 @@ export function pickHero() {
         const w = el('div', 'panel heropick');
         w.innerHTML = `<img src="${portrait(cls)}" alt=""><h3>${h.name}</h3>
 <div class="els">${h.els.map((e) => `<span class="elgem" style="--el:${ELEMENTS[e].color}">${icon(ELEMENTS[e].icon, '#14121c', 2)}</span><i style="color:${ELEMENTS[e].color}">${ELEMENTS[e].name}</i>`).join(' ')}</div>
-<p>${h.blurb}</p><div class="sig">${icon('heart', '#ff5a4a', 2)} <b>${h.life}</b> life · ${icon('drop', '#4aa8ff', 2)} <b>${h.mana}</b> mana</div><div class="sig">${h.sig}</div><div class="sig"><b>${h.skills.map((s) => SKILLS[s].name).join(', ')}</b></div>`;
+<p>${h.blurb}</p><div class="sig">${icon('heart', '#ff5a4a', 2)} <b>${h.life}</b> life</div><div class="sig">${h.sig}</div><div class="sig"><b>${h.skills.map((s) => SKILLS[s].name).join(', ')}</b></div>`;
         w.onclick = () => close(cls); row.appendChild(w);
       }
       p.appendChild(row);

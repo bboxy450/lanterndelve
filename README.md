@@ -1,7 +1,8 @@
 # Lanterndelve
 
-An action RPG in real time, in 3D pixel art, in your browser. Seven lands, packs of foes and the
-wardens who hold the roads, elements that set each other off, and things to wear that the dark drops.
+An autobattler action RPG in 3D pixel art, in your browser. Your hero strikes and casts by itself:
+you only move and dodge, through hordes that keep coming. Seven lands, the wardens who hold the roads,
+elements that set each other off, and things to wear that the dark drops.
 
 **[Play it](https://bboxy450.github.io/lanterndelve/)**
 
@@ -17,9 +18,21 @@ wardens who hold the roads, elements that set each other off, and things to wear
 
 Lanterndelve is the sister of [Lanternmarch](https://github.com/bboxy450/lanternmarch) and runs on the
 same engine: the same renderer, the same box models, the same lands, foes and elements. Lanternmarch is
-an adventure map with card battles, in turns. This one is in real time: you walk, strike, cast and loot.
+an adventure map with card battles, in turns. This one is in real time, and the fighting runs itself:
+you choose where to stand, what to wear and which skills to deepen.
 
 ## What is in it
+
+- **You move, the hero fights.** The plain attack strikes the nearest foe in reach whenever it is
+  ready: a blade sweeps everything in front, a bolt flies at the one. Every skill you have learned casts
+  itself as soon as it is ready and has something worth casting at: a bolt at the nearest foe, a
+  burst where they are thickest, a ring when they are close, a shield when they press in. Skills cost
+  nothing but their cooldown. Your part is where to stand: walk out of the red, away from bolts, and
+  keep the horde in front of you.
+- **Hordes.** Out in the wild more foes keep coming from beyond sight, sooner and more of them the
+  longer you stay, and a level higher every 12 waves; up to 70 at once. A horde is worth less
+  experience and carries less loot than the packs a land is made with, and it stays behind when you
+  leave.
 
 - **Seven lands, crossed on foot.** The Lantern Vale, the Drowned Mire, the Bone Barrows, the Cinder
   Marches, the Rimewaste, the Thunder Steps and the Hollow. Each is made anew from a seed: a road that
@@ -43,7 +56,7 @@ an adventure map with card battles, in turns. This one is in real time: you walk
 - **Things to wear.** A weapon, an off hand, head, body, feet and two charms. Items are plain, magic
   (one or two properties), rare (three or four) or unique: ten one-of-a-kind things, each with a rule
   of its own, such as the Copper Rod (conducted lightning arcs at full strength) or the Wisp Jar (a
-  wisp that strikes what you strike). 23 properties, from damage and attack speed to life with every
+  wisp that strikes what you strike). 22 properties, from damage, attack speed and skills ready sooner to life with every
   blow, better finds and +1 to every skill. Deeper lands drop stronger things. A green corner in the
   pack marks what scores higher than what you wear.
 - **Home.** The Wardens' Keep heals you. The quartermaster sells draughts, buys what you do not want
@@ -63,14 +76,11 @@ an adventure map with card battles, in turns. This one is in real time: you walk
 
 | Input | Action |
 | --- | --- |
-| Hold the left button on the ground | Walk there. Keep holding and the hero follows the pointer |
-| Hold the left button on a foe | Walk up and strike it, again and again |
-| Click a name on the ground | Pick that item up. Gold and draughts are picked up by walking near |
-| Click a chest, a shrine, a well, a gate, the way on | Walk to it and use it |
-| Right button | Cast the skill with the gold frame at the pointer |
-| `1` to `4` | Cast that skill at the pointer, and give it the gold frame |
-| `Q`, `E` | Drink a red draught (life), a blue one (mana) |
+| Hold the left button | Walk there. Keep holding and the hero follows the pointer |
 | `W` `A` `S` `D` | Walk without the mouse |
+| Click a name on the ground | Pick that item up. Items are picked up by walking over them, gold and draughts from a little way off |
+| Click a chest, a shrine, a well, a gate, the way on | Walk to it and use it |
+| `Q` | Drink a red draught |
 | `I` or `C` | The pack and what you wear. Click to wear or take off, shift and click to drop |
 | `K` | Skills: spend the points levels give you |
 | `T` | The lantern's road home, and back |

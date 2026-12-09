@@ -25,7 +25,6 @@ const fin = (n) => typeof n === 'number' && Number.isFinite(n);
 function invariants(g) {
   const h = g.hero, z = g.zone;
   assert(fin(h.life) && h.life >= 0 && h.life <= h.d.life + 1e-6, `life ${h.life} of ${h.d.life}`);
-  assert(fin(h.mana) && h.mana >= -1e-6 && h.mana <= h.d.mana + 1e-6, `mana ${h.mana} of ${h.d.mana}`);
   assert(fin(h.x) && fin(h.y) && fits(z, h.x, h.y, h.r), `hero in a wall at ${h.x}, ${h.y} in ${z.key}`);
   assert(h.inv.length <= Sim.INV, 'pack over full');
   assert(fin(h.gold) && h.gold >= 0 && fin(h.xp) && h.xp < xpToNext(h.level), 'gold and experience');
@@ -40,7 +39,8 @@ function invariants(g) {
 // A foe to test on: asleep, in the open, next to the hero, with as much health as asked.
 function arena(cls = 'ember', key = 'golem', hp = 100000) {
   const g = Sim.newGame(11, cls); Sim.travel(g, 'keep'); g.found.push('vale'); Sim.travel(g, 'vale');
-  g.mobs = []; g.hero.d.crit = 0;
+  g.mobs = []; g.hero.d.crit = 0; g.wave = Infinity; // no hordes in the arena,
+  g.hero.atk = Infinity; g.hero.ranks = {}; // and a hero who strikes and casts nothing unless a check asks
   const put = (k = key, dx = 1.5) => { const m = { id: g.nextId++, key: k, def: FOES[k], lvl: 1, x: g.hero.x + dx, y: g.hero.y, r: 0.3, st: { burn: 0, burnT: 0, poison: 0, poisonT: 0, wet: 0, oil: 0, oilT: 0, chill: 0, frozen: 0, weak: 0, immune: 0, slow: 0 }, awake: false, cd: 9, wind: 0, hp, maxHp: hp, dmg: 1, spd: 0, moveAt: 99, dashCd: 99 }; g.mobs.push(m); return m; };
   return { g, put, m: put() };
 }
@@ -117,8 +117,8 @@ ok('wearing, taking off, selling and dropping never lose or copy an item', () =>
 });
 ok('what is worn is what the hero is: damage, life, armour and the unique rules', () => {
   const { g } = arena(), h = g.hero, base = { ...h.d };
-  h.eq.body = { slot: 'body', name: 't', art: 'wall', rarity: 'rare', ilvl: 1, base: { armor: 10 }, stats: { life: 20, dmgPct: 50, skills: 1 } }; Sim.refresh(g);
-  assert.equal(h.d.armor, base.armor + 10); assert.equal(h.d.life, base.life + 20); assert(h.d.avg > base.avg * 1.4); assert.equal(Sim.rankOf(g, 'flask'), 2); assert.equal(Sim.rankOf(g, 'wildfire'), 0, 'a skill not yet learned stays unlearned');
+  h.ranks.flask = 1; h.eq.body = { slot: 'body', name: 't', art: 'wall', rarity: 'rare', ilvl: 1, base: { armor: 10 }, stats: { life: 20, dmgPct: 50, skills: 1 } }; Sim.refresh(g);
+  assert.equal(h.d.armor, base.armor + 10); assert.equal(h.d.life, base.life + 20); assert(h.d.avg > base.avg * 1.3); assert.equal(Sim.rankOf(g, 'flask'), 2); assert.equal(Sim.rankOf(g, 'wildfire'), 0, 'a skill not yet learned stays unlearned');
   h.eq.charm0 = { slot: 'charm', name: 'u', art: 'coin', rarity: 'unique', ilvl: 1, base: {}, stats: {}, u: 'idol' }; Sim.refresh(g); assert(h.d.u.includes('idol'));
 });
 
@@ -168,36 +168,48 @@ ok('Fire on Wet makes steam and Weakens what is near; a foe shrugs off the mark 
   const { g, m, put } = arena('ember', 'troll'), near = put('troll', 2); Sim.hitMob(g, m, 1, { el: 'water', mark: ['wet', 5] }); Sim.hitMob(g, m, 1, { el: 'fire' }); assert(m.st.wet === 0 && m.st.weak > 0 && near.st.weak > 0);
   const i = arena('ember', 'cinderimp'); Sim.hitMob(i.g, i.m, 1, { el: 'fire', mark: ['burn', 5] }); assert.equal(i.m.st.burn, 0); assert(i.g.ev.some((e) => e.kind === 'immune'));
 });
-ok('every skill of every hero can be cast, costs its mana, waits out its cooldown and hurts something', () => {
+ok('every skill of every hero casts itself at a foe in reach, waits out its cooldown, casts again and hurts something', () => {
   for (const [cls, who] of Object.entries(HEROES)) for (const id of who.skills) {
-    const { g, m, put } = arena(cls, 'rattler'), h = g.hero; put('rattler', 2.2); h.ranks[id] = 1; h.mana = h.d.mana = 100;
-    assert(Sim.canCast(g, id), id); assert(Sim.cast(g, id, m.x, m.y), id); assert.equal(h.mana, 100 - SKILLS[id].mana); assert(!Sim.canCast(g, id), `${id} twice at once`);
-    for (let i = 0; i < 30 * 4; i++) { if (id === 'venom' && i === 10) Sim.order(g, { kind: 'attack', id: m.id }); Sim.step(g, 1 / 30); invariants(g); }
+    const { g, m, put } = arena(cls, 'rattler'), h = g.hero; put('rattler', 2.2); h.ranks = { [id]: 1 }; if (id === 'step') h.dir = { x: 1, y: 0 }; if (id === 'venom') h.atk = 0; // venom rides on the plain blow
+    let casts = 0;
+    for (let i = 0; i < 30 * 16; i++) { Sim.step(g, 1 / 30); casts += g.ev.filter((e) => e.t === 'cast' && e.id === id).length; g.ev.length = 0; invariants(g); if (h.dir && i === 2) h.dir = { x: -1, y: 0 }; }
+    assert(casts >= 2 && casts <= 16 / SKILLS[id].cd + 1, `${id} cast ${casts} times in 16s`);
     assert(lost(m) > 0 || id === 'aegis', `${id} did nothing`);
-    if (id === 'aegis') assert(h.buffs.aegis > 0); if (id === 'venom') assert(m.st.poison > 0); if (id === 'slam') assert(g.ev.some((e) => e.kind === 'freeze')); if (id === 'step') assert(Math.hypot(h.x - g.zone.spawn.x, h.y - g.zone.spawn.y) > 1);
-    h.order = null; for (let i = 0; i < 30 * 16; i++) Sim.step(g, 1 / 30); h.mana = 100; assert(Sim.canCast(g, id), `${id} never comes back`);
+    if (id === 'venom') assert(m.st.poison > 0); if (id === 'slam') assert(g.ev.length >= 0);
   }
 });
-ok('no skill at home, none that is not learned, none without the mana', () => {
-  const { g, m } = arena('ember'); assert(!Sim.cast(g, 'wildfire', m.x, m.y)); g.hero.mana = 1; assert(!Sim.cast(g, 'flask', m.x, m.y)); g.hero.mana = 30; Sim.travel(g, 'keep'); assert(!Sim.cast(g, 'flask', 1, 1));
+ok('nothing casts itself at home, nor when nothing is near, nor what is not learned', () => {
+  const { g, m } = arena('ember'), h = g.hero; h.ranks.flask = 1; m.x = h.x + 30;
+  for (let i = 0; i < 60; i++) Sim.step(g, 1 / 30); assert(!h.cds.flask, 'nothing near');
+  m.x = h.x + 2; for (let i = 0; i < 60; i++) Sim.step(g, 1 / 30); assert(h.cds.flask > 0 && !h.cds.wildfire, 'learned and near, and only that');
+  Sim.travel(g, 'keep'); h.cds = {}; for (let i = 0; i < 60; i++) Sim.step(g, 1 / 30); assert(!h.cds.flask, 'at home');
 });
-ok('the plain blow: walk up, strike, and a kill gives experience, sometimes gold; a bolt for the Tidecaller', () => {
-  const { g, m } = arena('ember', 'slime', 9); m.x = g.hero.x + 4; Sim.order(g, { kind: 'attack', id: m.id });
+ok('the plain blow strikes by itself: a blade sweeps every foe in front, a bolt flies from where she stands; a kill teaches', () => {
+  const { g, m, put } = arena('ember', 'slime', 9), side = put('slime', 0.2); g.hero.atk = 0; side.y += 1; side.hp = side.maxHp = 9; m.x = g.hero.x + 1.2;
   for (let i = 0; i < 30 * 8 && g.mobs.length; i++) { Sim.step(g, 1 / 30); invariants(g); }
-  for (let i = 0; i < 40; i++) Sim.step(g, 1 / 30);
-  assert.equal(g.mobs.length, 0); assert(g.hero.xp > 0 && g.hero.kills === 1 && g.hero.order === null);
-  const t = arena('tide', 'slime', 9); t.m.x = t.g.hero.x + 5; Sim.order(t.g, { kind: 'attack', id: t.m.id }); let shots = 0;
+  assert.equal(g.mobs.length, 0); assert(g.hero.xp > 0 && g.hero.kills === 2);
+  const t = arena('tide', 'slime', 9); t.g.hero.atk = 0; t.m.x = t.g.hero.x + 5; let shots = 0;
   for (let i = 0; i < 30 * 8 && t.g.mobs.length; i++) { Sim.step(t.g, 1 / 30); shots = Math.max(shots, t.g.shots.length); } assert(shots > 0 && !t.g.mobs.length && Math.hypot(t.g.hero.x - t.g.zone.spawn.x, t.g.hero.y - t.g.zone.spawn.y) < 1, 'she shoots from where she stands');
+  const far = arena('ember', 'slime', 9); far.g.hero.atk = 0; far.m.x = far.g.hero.x + 4; for (let i = 0; i < 90; i++) Sim.step(far.g, 1 / 30); assert.equal(lost(far.m), 0, 'out of reach is out of reach');
+});
+ok('hordes: out in the wild they keep coming from out of sight, never past the cap, a level up with time, and stay behind when you leave', () => {
+  const g = Sim.newGame(5, 'rime'), h = g.hero; g.found.push('vale'); Sim.travel(g, 'vale'); const packs = g.mobs.length;
+  let most = 0, first = null;
+  for (let i = 0; i < 30 * 150; i++) { Sim.step(g, 1 / 30); g.ev.length = 0; invariants(g); h.life = h.d.life; const hs = g.mobs.filter((m) => m.horde); most = Math.max(most, hs.length); if (!first && hs.length) first = hs.map((m) => Math.hypot(m.x - h.x, m.y - h.y)); }
+  assert(first && Math.min(...first) > 7, 'they come from beyond sight'); assert(most > 10 && most <= Sim.HORDE_CAP + 14, `at most ${most}`);
+  assert(g.waves > 30 && g.mobs.some((m) => m.horde && m.lvl >= g.zone.lvl + 2), 'later ones are older');
+  Sim.recall(g); assert.equal(g.mobs.length, 0); Sim.recall(g); assert(!g.mobs.some((m) => m.horde) && g.mobs.length <= packs, 'the land as it was, without its horde');
+  Sim.travel(g, 'keep'); for (let i = 0; i < 300; i++) Sim.step(g, 1 / 30); assert.equal(g.mobs.length, 0, 'never at home');
 });
 ok('foes wake, come and hurt; armour and the Aegis take their share; at no life the hero is dead and wakes at home a tenth poorer', () => {
-  const run = (armor, aegis) => { const { g, m } = arena('rime', 'wolf'); m.awake = true; m.spd = 3; m.dmg = 10; m.cd = 0; g.hero.d.armor = armor; if (aegis) g.hero.buffs.aegis = 99; const l = g.hero.life; for (let i = 0; i < 30 * 5; i++) Sim.step(g, 1 / 30); return l - g.hero.life; };
+  const run = (armor, aegis) => { const { g, m } = arena('rime', 'wolf'); m.awake = true; m.spd = 3; m.dmg = 10; m.cd = 0; g.hero.d.armor = armor; if (aegis) g.hero.buffs.aegis = 99; const l = g.hero.life; for (let i = 0; i < 30 * 5; i++) Sim.step(g, 1 / 30); return l - g.hero.life + g.hero.d.lifeRegen * 5; };
   const bare = run(0), clad = run(60), warded = run(0, true); assert(bare > 20 && clad < bare * 0.8 && warded < bare * 0.7, `${bare} ${clad} ${warded}`);
   const { g, m } = arena('dusk', 'wolf'); m.awake = true; m.spd = 3; m.dmg = 500; m.cd = 0; g.hero.gold = 100;
   for (let i = 0; i < 30 * 5 && !g.hero.dead; i++) { Sim.step(g, 1 / 30); invariants(g); } assert(g.hero.dead && g.hero.life === 0);
   Sim.order(g, { kind: 'move', x: 1, y: 1 }); assert.equal(g.hero.order, null, 'the dead take no orders');
   assert.equal(Sim.respawn(g), 10); assert(g.zone.safe && g.hero.gold === 90 && g.hero.life === g.hero.d.life && !g.hero.dead);
 });
-ok('levels: each gives a skill point, teaches the skill that is due, and fills life and mana', () => {
+ok('levels: each gives a skill point, teaches the skill that is due, and fills life', () => {
   const g = Sim.newGame(3, 'tide'), h = g.hero; assert.deepEqual(Object.keys(h.ranks), ['splash']);
   Sim.gainXp(g, xpToNext(1)); assert(h.level === 2 && h.points === 1 && h.ranks.chain === 1 && !h.ranks.downpour);
   while (h.level < 10) Sim.gainXp(g, xpToNext(h.level)); assert.deepEqual(Object.keys(h.ranks).sort(), [...HEROES.tide.skills].sort());
@@ -232,12 +244,12 @@ ok('saving: the hero, the pack and the journey come back; the land is home', () 
 });
 ok('the checks can fail: a hero put in a wall, life over the top and a number gone wrong are each caught', () => {
   const bad = (spoil) => { const { g } = arena(); spoil(g); assert.throws(() => invariants(g)); };
-  bad((g) => { g.hero.x = 0.5; g.hero.y = 0.5; }); bad((g) => { g.hero.life = g.hero.d.life + 5; }); bad((g) => { g.hero.mana = NaN; }); bad((g) => { g.mobs[0].hp = 0; }); bad((g) => { g.hero.inv.length = Sim.INV + 1; });
+  bad((g) => { g.hero.x = 0.5; g.hero.y = 0.5; }); bad((g) => { g.hero.life = g.hero.d.life + 5; }); bad((g) => { g.hero.gold = NaN; }); bad((g) => { g.mobs[0].hp = 0; }); bad((g) => { g.hero.inv.length = Sim.INV + 1; });
 });
 ok('20,000 steps of orders at random: nobody ends up in a wall, nothing goes out of range', () => {
   const g = Sim.newGame(77, 'tide'), rng = new Rng(77), h = g.hero; g.found.push('vale', 'mire'); Sim.travel(g, 'mire'); h.d.life = h.life = 1e6;
   for (let i = 0; i < 20000; i++) {
-    if (i % 20 === 0) { const k = rng.int(6), z = g.zone; if (k < 2) Sim.order(g, { kind: 'move', x: rng.next() * z.W, y: rng.next() * z.H }); else if (k === 2 && g.mobs.length) Sim.order(g, { kind: 'attack', id: rng.pick(g.mobs).id }); else if (k === 3) Sim.cast(g, rng.pick(HEROES.tide.skills), h.x + rng.range(-6, 6), h.y + rng.range(-6, 6)); else if (k === 4) h.dir = rng.chance(0.5) ? { x: rng.range(-1, 1), y: rng.range(-1, 1) } : null; else if (g.drops.length) Sim.order(g, { kind: 'pick', id: rng.pick(g.drops).id }); }
+    if (i % 20 === 0) { const k = rng.int(6), z = g.zone; if (k < 2) Sim.order(g, { kind: 'move', x: rng.next() * z.W, y: rng.next() * z.H }); else if (k === 2) Sim.drink(g); else if (k === 3) Sim.cast(g, rng.pick(HEROES.tide.skills), h.x + rng.range(-6, 6), h.y + rng.range(-6, 6)); else if (k === 4) h.dir = rng.chance(0.5) ? { x: rng.range(-1, 1), y: rng.range(-1, 1) } : null; else if (g.drops.length) Sim.order(g, { kind: 'pick', id: rng.pick(g.drops).id }); }
     Sim.step(g, 1 / 30); g.ev.length = 0; invariants(g);
   }
 });

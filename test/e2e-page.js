@@ -23,7 +23,7 @@
   await until(() => G.mode === 'play', 'the journey to start'); await idle();
   const g = G.g, h = g.hero;
   check(h.cls === 'dusk' && g.zone.safe && h.level === 1 && h.ranks.knives === 1, 'a fresh Duskblade at the Keep, with her first skill');
-  check(document.querySelector('#life span').textContent === `${h.d.life}/${h.d.life}` && document.querySelectorAll('#slots .skill').length === 7, 'the bar shows life, five attacks and two draughts');
+  check(document.querySelector('#life span').textContent === `${h.d.life}/${h.d.life}` && document.querySelectorAll('#slots .skill').length === 6, 'the bar shows life, five attacks and a draught');
   check(document.querySelector('#zone').textContent.includes("Wardens' Keep"), 'and where she is');
 
   // walk by holding the left button on the ground
@@ -35,12 +35,12 @@
   const y1 = h.y; dispatchEvent(new KeyboardEvent('keydown', { key: 'w', bubbles: true })); await sleep(500); dispatchEvent(new KeyboardEvent('keyup', { key: 'w', bubbles: true }));
   check(h.y < y1 - 0.5, 'W walks up the screen');
 
-  // the pack opens and closes; a skill cannot be cast at home
+  // the pack opens and closes; nothing casts itself at home
   key('i'); await until(() => document.querySelector('#modal .sheet2'), 'the pack window');
   check(document.querySelectorAll('#modal .grid .item').length === Sim.INV && document.querySelectorAll('#modal .worn .item').length === 7, 'the pack has 24 places and the hero seven slots');
   press('Close'); await idle();
   key('k'); await until(() => document.querySelectorAll('#modal .skillrow').length === 4, 'the skills window'); press('Close'); await idle();
-  const mana = h.mana; key('1'); await sleep(200); check(h.mana >= mana, 'no skills at home');
+  await sleep(300); check(!h.cds.knives, 'no skill casts itself at home');
 
   // the quartermaster: buy a draught with real clicks
   h.gold = 500; const shop = g.zone.objects.find((o) => o.kind === 'merchant'); Sim.order(g, { kind: 'use', id: shop.id });
@@ -56,25 +56,17 @@
   await until(() => document.querySelector('#zone').textContent.includes('Lantern Vale'), 'the bar to name the Vale');
   check(g.mobs.length > 30 && g.found.includes('vale'), `the Vale, full of foes (${g.mobs.length})`);
 
-  // find a pack, walk near, and strike a foe by holding the button on it
-  const foe = [...g.mobs].filter((m) => !m.boss).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
+  // find a pack and walk near: the blows and the knives come by themselves
+  const near = () => [...g.mobs].filter((m) => !m.boss).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
   h.d.life = h.life = 9999; // the test is about the hands, not about surviving
-  Sim.order(g, { kind: 'move', x: foe.x, y: foe.y });
-  await until(() => Math.hypot(foe.x - h.x, foe.y - h.y) < 6 && G.view.mobs.has(foe.id), 'to come within sight of a foe', 60000);
-  const kills = h.kills, mp = h.mana;
-  for (let i = 0; i < 400 && h.kills === kills; i++) {
-    const m = g.mobs.includes(foe) ? foe : g.mobs.filter((x) => G.view.mobs.has(x.id)).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
-    if (!m) { await sleep(50); continue; }
-    const p = G.view.screenOf(m.x, m.y, 0.4); ptr('pointermove', p.x, p.y); if (i % 10 === 0) { ptr('pointerup', p.x, p.y); ptr('pointerdown', p.x, p.y); }
-    if (i === 3) { key('1'); await sleep(60); check(h.mana < mp, 'key 1 throws her knives and spends mana'); }
-    await sleep(50);
-  }
-  ptr('pointerup', 0, 0);
-  check(h.kills > kills && h.xp > 0, 'a foe struck down with the mouse, and experience for it');
-  check(document.querySelectorAll('.float').length >= 0 && G.view.mobs.size > 0, 'the land shows its foes');
+  const kills = h.kills; let threw = false;
+  await until(() => { threw ||= h.cds.knives > 0; const m = near(); if (m && Math.hypot(m.x - h.x, m.y - h.y) > 1.2) Sim.order(g, { kind: 'move', x: m.x, y: m.y }); return h.kills > kills && threw; }, 'a foe to fall to blows nobody pressed a key for', 60000);
+  Sim.order(g, { kind: 'move', x: h.x, y: h.y });
+  check(h.xp > 0 && threw, 'foes fall to her blows and her knives, and she learns from it');
+  check(G.view.mobs.size > 0, 'the land shows its foes');
 
   // something on the ground: click its name to pick it up
-  g.drops.push({ id: g.nextId++, x: h.x + 0.8, y: h.y + 0.5, item: Sim.makeItem(g.rng, 3, { least: 'rare', slot: 'weapon' }) });
+  g.drops.push({ id: g.nextId++, x: h.x + 1.4, y: h.y + 0.6, item: Sim.makeItem(g.rng, 3, { least: 'rare', slot: 'weapon' }) });
   await until(() => document.querySelector('.droplabel:not(.hidden)'), 'the name of what fell');
   const n = h.inv.length; document.querySelector('.droplabel:not(.hidden)').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
   await until(() => h.inv.length === n + 1, 'the item to be picked up');

@@ -20,7 +20,7 @@ export const KINDS = {
   exit: { name: 'The way on', block: true, tip: 'The road to the next land.' },
   chest: { name: 'Chest', block: true, tip: 'Something is in it.' },
   stone: { name: 'Shrine', block: true, tip: 'It lends its strength for a minute.' },
-  spring: { name: 'Moonwell', block: true, tip: 'Drink: life and mana are made whole.' },
+  spring: { name: 'Moonwell', block: true, tip: 'Drink: your life is made whole.' },
   camp: { name: 'Campfire', block: true, tip: 'Warm, and nothing more.' },
 };
 
