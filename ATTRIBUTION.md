@@ -34,3 +34,15 @@ directions.
 | `vendor/pixelify-sans-*.woff2` | **Copied from** [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) by Stefie Justprince, via Fontsource. | SIL OFL 1.1, `vendor/LICENSE-pixelify-sans.txt` |
 | `vendor/silkscreen-*.woff2` | **Copied from** [Silkscreen](https://github.com/googlefonts/silkscreen) by Jason Kottke, via Fontsource. | SIL OFL 1.1, `vendor/LICENSE-silkscreen.txt` |
 | Genre | The action RPG seen from above (click to walk and strike, packs of foes with champions among them, a town to go home to, waypoints, a belt of potions, items in plain, magic, rare and unique kinds with rolled properties, a harder lap after the last boss) is a set of conventions set by many games over thirty years. Lanterndelve's world, names, heroes, skills, foes, items, art and code are original. | |
+
+## bboxy450 Software License
+
+[bboxy450 Software License 1.0-Draft](LICENSE-bboxy450)
+uses the identifier `LicenseRef-bboxy450-Software-License-1.0-Draft`.
+
+This is an additional license for software contributions whose copyright bboxy450 holds. The [existing repository license](LICENSE) and third-party notices continue to apply to the material they cover.
+
+Retain applicable origin and license notices. Identify reused material as
+“Copied from”, “Adapted from”, or “Translated from”, with the original source
+and what was reused. Credit independent inspiration as “Inspired by” when
+possible. Follow the terms of the license governing the material.
