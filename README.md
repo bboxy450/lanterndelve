@@ -30,9 +30,19 @@ you choose where to stand, what to wear and which skills to deepen.
   nothing but their cooldown. Your part is where to stand: walk out of the red, away from bolts, and
   keep the horde in front of you.
 - **Hordes.** Out in the wild more foes keep coming from beyond sight, sooner and more of them the
-  longer you stay, and a level higher every 12 waves; up to 70 at once. A horde is worth less
+  longer you stay, and a level higher every 8 waves; up to 70 at once. A horde is worth a quarter of the
   experience and carries less loot than the packs a land is made with, and it stays behind when you
   leave.
+- **Three cards a level.** Every level stops the fight and puts three cards on the table; take one
+  (click, or `1` to `3`). A card is a new skill (one that is due is always among them), another rank of
+  a skill you have, or a perk: Whetstone (damage), Quick Hands (attack speed), Clear Mind (skills
+  sooner), Wide Lantern (area), Spare Quiver (one more bolt in every throw), Stout Heart, Mending, Iron
+  Skin, Keen Eye, Fleet Foot, Lodestone (pickup reach) and Lantern Lore (experience). Each perk goes
+  to rank 5, the quiver to 3.
+- **Chests choose too.** Things to wear come only from chests, champions and wardens, and never lie
+  on the ground for the taking: each puts three cards up, two things to wear (one magic at least, rare
+  from a warden) and the forge for something you already wear. Wear a new thing and the old one goes
+  to your pack; forge, and everything it gives is a fifth more, up to +5.
 
 - **Seven lands, crossed on foot.** The Lantern Vale, the Drowned Mire, the Bone Barrows, the Cinder
   Marches, the Rimewaste, the Thunder Steps and the Hollow. Each is made anew from a seed: a road that
@@ -44,7 +54,8 @@ you choose where to stand, what to wear and which skills to deepen.
 - **Four heroes, four skills each.** The Ember Warden soaks foes in Oil and lights it. The Tidecaller
   drenches them and calls lightning, and her plain attack is a bolt. The Rimeguard chills, freezes and
   shatters, and takes half damage behind an Aegis. The Duskblade throws knives, steps through foes and
-  poisons. Skills come at levels 1, 2, 6 and 10; every level gives a point to deepen one, up to rank 10.
+  poisons. Each has a skill from the start; the others can be dealt from levels 2, 6 and 10, and each
+  grows to rank 10.
 - **Elements that react.** Oil, then Fire or Storm: an explosion that catches everything near. Wet,
   then Storm: double, arcing to the foes around. Wet, then Frost (or Chill, then Water): frozen solid,
   and the next blow shatters for double. Fire on Wet: steam, which weakens. Water on Burn: a scald.
@@ -52,13 +63,13 @@ you choose where to stand, what to wear and which skills to deepen.
   in the top bar lists the reactions.
 - **Packs and champions.** 25 kinds of foe: some walk up and hit, some keep away and shoot, some
   charge from afar, some hex. About one pack in seven is led by a champion with a name of its own:
-  Swift, Stout, Burning, Frostbound, Volatile or Leeching. A champion always drops something magic.
+  Swift, Stout, Burning, Frostbound, Volatile or Leeching. A champion leaves a hoard to choose from.
 - **Things to wear.** A weapon, an off hand, head, body, feet and two charms. Items are plain, magic
   (one or two properties), rare (three or four) or unique: ten one-of-a-kind things, each with a rule
   of its own, such as the Copper Rod (conducted lightning arcs at full strength) or the Wisp Jar (a
   wisp that strikes what you strike). 22 properties, from damage, attack speed and skills ready sooner to life with every
-  blow, better finds and +1 to every skill. Deeper lands drop stronger things. A green corner in the
-  pack marks what scores higher than what you wear.
+  blow, better finds and +1 to every skill. Deeper lands give stronger things. A card or the pack says
+  whether a thing scores higher than what you wear.
 - **Home.** The Wardens' Keep heals you. The quartermaster sells draughts, buys what you do not want
   and keeps a crate of things unseen. The waygate opens on every land you have reached, and `T` is the
   lantern's road: from anywhere straight home, and from home back to the very spot.
@@ -82,7 +93,8 @@ you choose where to stand, what to wear and which skills to deepen.
 | Click a chest, a shrine, a well, a gate, the way on | Walk to it and use it |
 | `Q` | Drink a red draught |
 | `I` or `C` | The pack and what you wear. Click to wear or take off, shift and click to drop |
-| `K` | Skills: spend the points levels give you |
+| `1` `2` `3` | Take a card when a level or a chest puts three up |
+| `K` | Your skills and perks |
 | `T` | The lantern's road home, and back |
 | Mouse wheel, `+` `-` | Zoom |
 

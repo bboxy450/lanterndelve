@@ -33,7 +33,7 @@ export const MARKS = {
 // --- skills ---------------------------------------------------------------------------------------------
 // kind: bolt (things that fly), burst (lands at a point), nova (around you), cone (in front of you), chain,
 // dash, buff, sentry. `dmg` is a multiple of your weapon's damage; `mark` is [mark, amount]; `at` is the
-// level that teaches it; `cd` the seconds between casts. Skills cast themselves (sim.js autoCast): the player
+// level from which a level-up may offer it; `cd` the seconds between casts. Skills cast themselves (sim.js autoCast): the player
 // only moves. Every rank after the first adds 15% damage.
 const S = (name, el, kind, art, at, cd, text, p = {}) => ({ name, el, kind, art, at, cd, text, ...p });
 export const SKILLS = {
@@ -57,14 +57,33 @@ export const SKILLS = {
 
 // Heroes. `basic` is the plain attack, struck by itself at the nearest foe in reach; `grow` is the life a level adds.
 // POWER multiplies every hero's damage: a hero here fights hordes, not packs.
-export const POWER = 1.6;
+export const POWER = 1.3;
 export const HEROES = {
   ember: { name: 'Ember Warden', blurb: 'Soaks foes in oil and sets them alight.', els: ['fire', 'oil'], life: 70, grow: [9], basic: { range: 1.4, aps: 1.25, el: 'fire', mark: ['burn', 1] }, skills: ['flask', 'wave', 'flamesentry', 'wildfire'], sig: 'A lantern on a staff: your blows leave Burn.' },
   tide: { name: 'Tidecaller', blurb: 'Drenches the field, then calls the lightning.', els: ['water', 'storm'], life: 52, grow: [6], basic: { range: 7.5, aps: 1.2, el: 'storm', shot: 13 }, skills: ['splash', 'chain', 'downpour', 'thunderhead'], sig: 'A storm glass: your plain attack is a bolt of lightning.' },
   rime: { name: 'Rimeguard', blurb: 'Stands behind a wall of ice and freezes what comes.', els: ['frost', 'water'], life: 84, grow: [11], basic: { range: 1.7, aps: 1.2, el: 'frost', mark: ['chill', 1.5] }, skills: ['shards', 'aegis', 'blizzard', 'slam'], sig: 'An ice spear: long reach, and your blows Chill.' },
   dusk: { name: 'Duskblade', blurb: 'Strikes fast and often, and is gone before the answer comes.', els: ['air', 'earth'], life: 60, grow: [7], basic: { range: 1.3, aps: 1.9, el: 'air', dmg: 0.72 }, skills: ['knives', 'step', 'venom', 'whirl'], sig: 'A blade in each hand: quick blows, each a little lighter.' },
 };
-export const xpToNext = (level) => Math.round(60 * Math.pow(level, 1.7));
+// Perks: what a level can offer besides a skill. Each card adds `n` to the hero's `stat` once more, up to `max` times.
+// area: skills reach further; bolts: more bolts in every throw; magnet: gold and draughts come from further off;
+// guard: you take that much less; xpPct: kills teach more.
+const P = (name, art, stat, n, text, max = 5) => ({ name, art, stat, n, text, max });
+export const PERKS = {
+  edge: P('Whetstone', 'sword', 'dmgPct', 12, '+12% damage'),
+  haste: P('Quick Hands', 'daggers', 'apsPct', 10, '+10% attack speed'),
+  focus: P('Clear Mind', 'hourglass', 'cdPct', 7, 'Skills ready 7% sooner'),
+  reach: P('Wide Lantern', 'lantern', 'area', 15, 'Rings, bursts, waves and splashes reach 15% further'),
+  volley: P('Spare Quiver', 'fan', 'bolts', 1, 'One more bolt in every throw', 3),
+  heart: P('Stout Heart', 'heart', 'life', 25, '+25 life'),
+  mend: P('Mending', 'vine', 'lifeRegen', 1, '+1 life a second'),
+  guard: P('Iron Skin', 'helm', 'guard', 6, 'You take 6% less'),
+  luck: P('Keen Eye', 'star', 'crit', 6, '+6% chance of a double blow'),
+  stride: P('Fleet Foot', 'boot', 'movePct', 8, '+8% movement'),
+  magnet: P('Lodestone', 'coin', 'magnet', 40, 'Gold and draughts come to you from 40% further'),
+  lore: P('Lantern Lore', 'crown', 'xpPct', 12, 'Kills teach you 12% more'),
+};
+export const FORGE = 0.2; // forging a worn item makes it this much more of everything it gives
+export const xpToNext = (level) => Math.round(60 * Math.pow(level, 1.85));
 export const MAX_RANK = 10;
 
 // --- foes -------------------------------------------------------------------------------------------------

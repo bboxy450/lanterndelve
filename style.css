@@ -126,3 +126,6 @@ svg.px { display: inline-block; vertical-align: -2px; image-rendering: pixelated
 #title #continue.hidden + #newgame { background: var(--gold); color: #2a1a06; box-shadow: 0 0 0 3px var(--ink), inset 0 -4px 0 var(--gold2), inset 0 3px 0 #ffe39a; }
 #title .keys { margin-top: 18px; color: var(--dim); font-size: 14px; text-shadow: 2px 2px 0 #000; } #title a { color: var(--blue); }
 @media (max-width: 900px) { .orb { width: 70px; height: 70px; } .orb span { top: 26px; font-size: 11px; } .skill { width: 48px; height: 48px; } #slots { gap: 6px; } #minimap canvas { width: 116px; height: 116px; } #hint { display: none; } .sheet2 { flex-direction: column; align-items: center; } .grid { grid-template-columns: repeat(6, 54px); } }
+/* the cards a level or a chest puts on the table */
+.cards { min-width: 480px; } .cards .opt { position: relative; padding-right: 30px; } .cards .opt .ic img { image-rendering: pixelated; display: block; }
+.cards .opt .key { position: absolute; right: 9px; top: 7px; font: 700 12px 'Silk'; font-style: normal; color: var(--gold); }

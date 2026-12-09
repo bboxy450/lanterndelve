@@ -9,7 +9,7 @@ import { View } from './view.js';
 import * as Sim from './sim.js';
 import { botThink } from './bot.js';
 import { KINDS } from './zone.js';
-import { HEROES, SKILLS, FOES, ZONES, ORDER, ELEMENTS, MARKS, CHAMPS, SLOTS, RARITY, POTIONS, POTION_MAX, SHRINES, LOOKS, MAX_RANK, xpToNext } from './data.js';
+import { HEROES, SKILLS, FOES, ZONES, ORDER, ELEMENTS, MARKS, CHAMPS, SLOTS, RARITY, POTIONS, POTION_MAX, SHRINES, LOOKS, MAX_RANK, PERKS, xpToNext } from './data.js';
 import { $, el, icon, art, portrait, toast, banner, modal, showTip, tipOn, itemTip, itemEl, pickHero, showCodex } from './ui.js';
 import { sfx, audio, unlockAudio, setMuted } from './audio.js';
 
@@ -54,7 +54,7 @@ function hud() {
   $('#life i').style.height = Math.max(0, h.life / d.life * 100) + '%'; $('#life span').textContent = `${Math.ceil(h.life)}/${d.life}`;
   $('#xp i').style.width = Math.min(100, h.xp / xpToNext(h.level) * 100) + '%';
   $('#zone').innerHTML = `${icon('sun', '#ffd98a', 3)}<span>${g.zone.name}</span><small>${g.zone.safe ? 'home' : `foes of level ${g.zone.lvl}`}${g.depth ? ` · depth ${g.depth + 1}` : ''}</small>`;
-  $('#level').innerHTML = `${icon('star', '#c08aff', 3)}<span>Lv ${h.level}</span>${h.points ? `<small style="color:#7de08a">+${h.points}</small>` : ''}`;
+  $('#level').innerHTML = `${icon('star', '#c08aff', 3)}<span>Lv ${h.level}</span>`;
   $('#gold').innerHTML = `${icon('coin', '#f2c14a', 3)}<span>${h.gold}</span>`;
   $('#pack').innerHTML = `${icon('pouch', '#9ad0ff', 3)}<span>${h.inv.length}/${Sim.INV}</span>`;
   $('#sound').innerHTML = icon(audio.muted ? 'mute' : 'sound', audio.muted ? '#7a7488' : '#e9e2d0', 3);
@@ -134,25 +134,55 @@ ${shop ? `<div class="row shop"></div><p class="hint">Click something in your pa
     buttons: [{ label: 'Close', cls: 'stone' }],
   }).then(save);
 }
+// What the hero has become: skills and perks. Nothing to spend here; levels and chests bring the choices.
 function skillWindow() {
   const g = G.g, h = g.hero, who = HEROES[h.cls];
   return modal({
-    title: 'Skills',
+    title: 'Skills and perks',
     build(p) {
       const s = el('div', 'skilllist');
-      const draw = () => {
-        s.innerHTML = `<p>${h.points ? `You have <b>${h.points}</b> ${h.points > 1 ? 'points' : 'point'} to spend. Each rank adds 15% to a skill.` : 'Every level gives a point to deepen a skill you know.'}</p>`;
-        who.skills.forEach((id) => {
-          const k = SKILLS[id], rank = h.ranks[id] || 0, E = ELEMENTS[k.el];
-          const row = el('div', 'panel skillrow' + (rank ? '' : ' off'), `<img src="${art(k.art, 0x14121c)}" alt=""><div><h4 style="color:${E.color}">${k.name} <small>${rank ? `rank ${rank} of ${MAX_RANK}` : `learned at level ${k.at}`}</small></h4><span>${k.text}</span><small>casts itself every ${k.cd}s</small></div>`);
-          const b = el('button', 'btn', '+'); b.disabled = !h.points || !rank || rank >= MAX_RANK; b.onclick = () => { if (Sim.learn(g, id)) { sfx.buff(); draw(); hud(); } }; row.appendChild(b);
-          s.appendChild(row);
-        });
-      };
-      draw(); p.appendChild(s);
+      for (const id of who.skills) {
+        const k = SKILLS[id], rank = Sim.rankOf(g, id), E = ELEMENTS[k.el];
+        s.appendChild(el('div', 'panel skillrow' + (rank ? '' : ' off'), `<img src="${art(k.art, 0x14121c)}" alt=""><div><h4 style="color:${E.color}">${k.name} <small>${rank ? `rank ${rank} of ${MAX_RANK}` : `offered from level ${k.at}`}</small></h4><span>${k.text}</span><small>casts itself every ${k.cd}s</small></div>`));
+      }
+      const perks = Object.keys(h.perks);
+      s.appendChild(el('p', '', perks.length ? perks.map((k) => `<b>${PERKS[k].name}</b> ${h.perks[k]}/${PERKS[k].max} <small>${PERKS[k].text}</small>`).join('<br>') : 'No perks yet. Every level offers three cards.'));
+      p.appendChild(s);
     },
     buttons: [{ label: 'Close', cls: 'stone' }],
-  }).then(save);
+  });
+}
+// A level, a chest, a champion or a warden: three cards, take one. The game waits. Keys 1 to 3 choose too.
+function cardHtml(c) {
+  const h = G.g.hero, opt = (img, name, color, line, small) => `<span class="ic"><img src="${img}" alt="" width="40" height="40"></span><span class="tx"><b style="color:${color}">${name}</b>${line}<small>${small}</small></span>`;
+  if (c.t === 'learn' || c.t === 'rank') { const k = SKILLS[c.id]; return opt(art(k.art, 0x14121c), k.name, ELEMENTS[k.el].color, c.t === 'learn' ? 'New skill' : `Rank ${h.ranks[c.id] + 1}: 15% harder`, k.text); }
+  if (c.t === 'perk') { const k = PERKS[c.key]; return opt(art(k.art, 0x14121c), k.name, '#ffd98a', `Perk ${(h.perks[c.key] || 0) + 1} of ${k.max}`, k.text); }
+  if (c.t === 'item') { const it = c.item; return opt(art(it.art), it.name, RARITY[it.rarity][1], `Wear it: ${SLOTS[it.slot][0]}`, 'What it replaces goes to your pack.'); }
+  const it = h.eq[c.key]; return opt(art(it.art), `Forge your ${it.name}`, '#ff9a3a', `+${(it.plus || 0) + 1}`, 'Everything it gives, a fifth more.');
+}
+async function offerWindow() {
+  const g = G.g, h = g.hero, o = Sim.offer(g);
+  if (!o) return;
+  G.choosing = true;
+  const i = await modal({
+    title: o.kind === 'level' ? `Level ${h.level}${h.offers.length > 1 ? ` · ${h.offers.length} choices waiting` : ''}` : o.from ? `${FOES[o.from].name} leaves a hoard` : 'A chest',
+    text: 'Choose one.',
+    build(p, close) {
+      const box = el('div', 'opts cards');
+      const keys = (e) => { if (e.key >= '1' && e.key <= String(o.cards.length)) { e.stopPropagation(); removeEventListener('keydown', keys, true); close(+e.key - 1); } };
+      addEventListener('keydown', keys, true);
+      o.cards.forEach((c, n) => {
+        const b = el('button', 'opt', cardHtml(c) + `<i class="key">${n + 1}</i>`);
+        b.onclick = () => { removeEventListener('keydown', keys, true); close(n); };
+        if (c.t === 'item') { const slot = Sim.slotKeys().filter((k) => k.startsWith(c.item.slot)), worn = slot.every((k) => h.eq[k]) ? slot.map((k) => h.eq[k]).sort((a, b) => Sim.itemScore(a) - Sim.itemScore(b))[0] : null; tipOn(b, () => itemTip(c.item, worn)); }
+        if (c.t === 'forge') tipOn(b, () => itemTip(h.eq[c.key], undefined, 'Forging makes all of this a fifth more.'));
+        box.appendChild(b);
+      });
+      p.appendChild(box);
+    },
+  });
+  Sim.choose(g, i); sfx.buff(); buildBar(); hud(); save();
+  G.choosing = false;
 }
 async function gateWindow() {
   const g = G.g, here = g.zoneKey, lands = ['keep', ...ORDER].filter((k) => g.found.includes(k) && k !== here);
@@ -185,8 +215,7 @@ function react(events) {
     else if (e.t === 'rest') { toast('You rest by the hearth. Your life is whole.'); sfx.heal(); }
     else if (e.t === 'dead') died();
     else if (e.t === 'hit') G.lastHit = e.id;
-    else if (e.t === 'learn') toast(`Learned: <b>${SKILLS[e.id].name}</b>`);
-    else if (e.t === 'level') { toast('A point to spend on a skill: press <b>K</b>.'); save(); }
+    else if (e.t === 'level') sfx.turn();
     else if (e.t === 'full') toast('Your pack is full.');
     else if (e.t === 'noway') toast('There is no way there on foot.');
     else if (e.t === 'spent') toast('Nothing more here.');
@@ -241,7 +270,7 @@ function input(dt) {
   if (G.ptr.down && (G.moveAt -= dt) <= 0) { G.moveAt = 0.09; if (G.held !== 'obj') press(); } // holding the button: keep walking after the pointer
 }
 for (const [id, fn] of [['pack', () => packWindow()], ['level', () => skillWindow()], ['codex', () => showCodex()], ['sound', () => { setMuted(!audio.muted); hud(); }]]) $('#' + id).onclick = () => { unlockAudio(); if (G.mode === 'play' && !$('#modal')) { sfx.click(); fn(); } };
-const tips = { zone: ['Where you are', 'Walk the road to the way on. A warden holds it.'], level: ['Level', 'Kills teach you. Every level gives a point to deepen a skill. Click, or press K.'], gold: ['Gold', 'The quartermaster at the Keep takes it.'], pack: ['Pack', 'What you carry and wear. Click, or press I.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'], life: ['Life', 'At nothing, you wake at the Keep. Q drinks a red draught.'] };
+const tips = { zone: ['Where you are', 'Walk the road to the way on. A warden holds it.'], level: ['Level', 'Kills teach you. Every level offers three cards: a skill, a rank or a perk. K shows what you have.'], gold: ['Gold', 'The quartermaster at the Keep takes it.'], pack: ['Pack', 'What you carry and wear. Click, or press I.'], codex: ['Elements', 'How Fire, Water, Oil, Frost and Storm react.'], life: ['Life', 'At nothing, you wake at the Keep. Q drinks a red draught.'] };
 for (const id in tips) tipOn($('#' + id), () => `<h4>${tips[id][0]}</h4>${tips[id][1]}`);
 $('#continue').onclick = () => { unlockAudio(); sfx.click(); const g = saved(); if (g) fade(() => start(g)); };
 $('#newgame').onclick = async () => { unlockAudio(); sfx.click(); const cls = await pickHero(); if (!cls) return; const seed = +params.get('seed') || (Math.random() * 1e9) | 0; fade(() => start(Sim.newGame(seed, cls))); };
@@ -267,6 +296,7 @@ function frame(now) {
     if (G.hover?.obj && !G.ptr.down) { const o = G.hover.obj; showTip(`<h4>${o.kind === 'stone' ? SHRINES[o.stat][0] : o.kind === 'exit' ? (Sim.isSealed(g) ? 'The way on, sealed' : `To ${ZONES[o.to].name}`) : KINDS[o.kind].name}</h4>${o.used ? 'Spent.' : o.kind === 'stone' ? SHRINES[o.stat][2] : o.kind === 'exit' && Sim.isSealed(g) ? `${FOES[g.zone.boss.key].name} holds it.` : KINDS[o.kind].tip}`, G.ptr.x, G.ptr.y); G.tipped = true; } else if (G.tipped) { showTip(null); G.tipped = false; }
     G.view.sealed = Sim.isSealed(g);
     if ((hudAt -= dt) <= 0) { hudAt = 0.1; hud(); targetBar(); minimap(); }
+    if (!G.bot && !G.choosing && !$('#modal') && g.hero.offers.length && !g.hero.dead) offerWindow(); // the built-in player chooses for itself
     if ((saveAt -= dt) <= 0) { saveAt = 20; save(); }
   } else if (G.mode === 'title' && v) { const t = gfx.time * 0.06; v.follow = false; v.goal.set(v.W / 2 + Math.cos(t) * 10, 0, v.H / 2 + Math.sin(t * 1.3) * 10); }
   if (G.view) { G.view.update(dt, G.mode === 'play' ? G.hover : null); G.view.render(); }

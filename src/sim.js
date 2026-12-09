@@ -8,13 +8,14 @@
 // An autobattler: the hero strikes and casts by itself (autoCast); the player only says where to go.
 // State: g = { hero, zone, mobs[], shots[], pools[], sentries[], drops[], ev[] } and the journey around it
 //        (seed, depth, found lands, opened ways, the next horde).
-// Actions: order(g, o) or hero.dir to move, drink(g), equip/unequip/sell/buy/gamble, travel(g, land), and
+// Actions: order(g, o) or hero.dir to move, choose(g, card) when offer(g) has one, drink(g), equip/unequip/
+//          sell/buy/gamble, travel(g, land), and
 //          step(g, dt), which moves time on. Everything that happened is left in g.ev for whoever draws it.
 // Invariants (checked by test/sim.mjs after every step): 0 <= life <= max, nobody stands in a wall, every number
 //          is finite, a dead foe is gone from g.mobs, the pack never holds more than INV.
 
 import { Rng } from './util.js';
-import { HEROES, SKILLS, FOES, ZONES, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, POWER, xpToNext } from './data.js';
+import { HEROES, SKILLS, FOES, ZONES, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, POWER, PERKS, FORGE, xpToNext } from './data.js';
 import { genZone, findPath, flowFrom, fits, clearShot, blocked, KINDS } from './zone.js';
 
 export const INV = 24;
@@ -66,7 +67,7 @@ export const gamblePrice = (g) => 60 + 22 * g.hero.level;
 
 // --- the hero ------------------------------------------------------------------------------------------------
 function newHero(cls, rng) {
-  const who = HEROES[cls], h = { cls, level: 1, xp: 0, gold: 0, x: 0, y: 0, face: 0, r: 0.3, life: who.life, inv: [], eq: {}, ranks: {}, points: 0, potions: { life: 3 }, cds: {}, buffs: {}, st: newMarks(), atk: 0, order: null, path: null, dir: null, kills: 0, deaths: 0, tick: 0 };
+  const who = HEROES[cls], h = { cls, level: 1, xp: 0, gold: 0, x: 0, y: 0, face: 0, r: 0.3, life: who.life, inv: [], eq: {}, ranks: {}, perks: {}, offers: [], potions: { life: 3 }, cds: {}, buffs: {}, st: newMarks(), atk: 0, order: null, path: null, dir: null, kills: 0, deaths: 0, tick: 0 };
   h.ranks[who.skills[0]] = 1;
   h.eq.weapon = { slot: 'weapon', name: cls === 'dusk' ? 'Twin Daggers' : cls === 'ember' ? 'Mace' : 'Shortsword', kind: 'x', art: cls === 'dusk' ? 'daggers' : cls === 'ember' ? 'mace' : 'sword', rarity: 'plain', ilvl: 1, base: { dmg: [3, 6], aps: 1 }, stats: {} };
   return h;
@@ -76,7 +77,10 @@ export const slotKeys = () => Object.entries(SLOTS).flatMap(([s, [, n]]) => (n >
 export function refresh(g) {
   const h = g.hero, who = HEROES[h.cls], d = {};
   for (const k of Object.keys(WORTH)) d[k] = 0;
-  Object.assign(d, { dmg: [1, 3], aps: 1, armor: 0, life: who.life + who.grow[0] * (h.level - 1), lifeRegen: 0.6 + 0.05 * h.level, u: [] });
+  Object.assign(d, { area: 0, bolts: 0, magnet: 0, guard: 0, xpPct: 0 });
+  for (const k in h.perks) d[PERKS[k].stat] += PERKS[k].n * h.perks[k];
+  Object.assign(d, { dmg: [1, 3], aps: 1, armor: 0, lifeRegen: d.lifeRegen + 0.6 + 0.05 * h.level, u: [] });
+  d.life += who.life + who.grow[0] * (h.level - 1);
   for (const it of Object.values(h.eq)) {
     if (!it) continue;
     if (it.base.dmg) { d.dmg = [...it.base.dmg]; d.aps = it.base.aps; }
@@ -87,7 +91,7 @@ export function refresh(g) {
   d.avg = (d.dmg[0] + d.dmg[1]) / 2;
   d.aps = d.aps * who.basic.aps * (1 + d.apsPct / 100);
   d.move = 4.3 * (1 + d.movePct / 100);
-  d.life = Math.round(d.life); d.resAll = Math.min(60, d.resAll); d.crit = 5 + d.crit; d.cdPct = Math.min(50, d.cdPct);
+  d.life = Math.round(d.life); d.resAll = Math.min(60, d.resAll); d.crit = 5 + d.crit; d.cdPct = Math.min(50, d.cdPct); d.guard = Math.min(60, d.guard);
   h.d = d; h.life = Math.min(h.life, d.life);
   return d;
 }
@@ -238,39 +242,74 @@ function kill(g, m) {
   if (m.champ === 'volatile') { emit(g, { t: 'react', kind: 'explode', x: m.x, y: m.y }); if (dist(m, h) < 2.4) hurtHero(g, m.dmg * 1.6, 'fire', null); }
   if (m.brood) return; // what a warden calls up is worth nothing
   g.stats.kills++; h.kills++;
-  const tier = m.def.tier, find = h.d.findPct, ilvl = m.lvl;
-  gainXp(g, [0, 5, 9, 14, 70, 180][tier] * (1 + 0.22 * (m.lvl - 1)) * (m.champ ? 3 : 1) * (m.horde ? 0.4 : 1) * (h.buffs.lore ? 1.5 : 1));
+  const tier = m.def.tier, ilvl = m.lvl;
+  gainXp(g, [0, 5, 9, 14, 70, 180][tier] * (1 + 0.22 * (m.lvl - 1)) * (m.champ ? 3 : 1) * (m.horde ? 0.25 : 1) * (h.buffs.lore ? 1.5 : 1) * (1 + h.d.xpPct / 100));
   if (h.d.lifeOnKill) h.life = Math.min(h.d.life, h.life + h.d.lifeOnKill);
   if (has(g, 'cleaver')) h.life = Math.min(h.d.life, h.life + h.d.life * 0.1);
   if (has(g, 'spurs')) h.buffs.haste = Math.max(h.buffs.haste || 0, 3);
   const drop = (d) => dropAt(g, m.x, m.y, d);
   if (m.boss) {
-    drop({ item: makeItem(g.rng, ilvl + 2, { find, least: 'rare' }) }); drop({ item: makeItem(g.rng, ilvl + 2, { find, least: 'magic' }) }); drop({ item: makeItem(g.rng, ilvl + 1, { find, least: 'magic' }) });
+    h.offers.push({ kind: 'chest', lvl: ilvl + 2, least: 'rare', from: m.key });
     drop({ gold: Math.round((40 + ilvl * 12) * (1 + h.d.goldPct / 100)) }); drop({ potion: 'life' }); drop({ potion: 'life' });
     if (!g.opened.includes(g.zoneKey)) g.opened.push(g.zoneKey);
     emit(g, { t: 'sigil', key: m.key, king: m.key === 'king' });
     return;
   }
   const rich = m.horde ? 0.3 : 1; // a horde is many, and carries little
-  if (m.champ) drop({ item: makeItem(g.rng, ilvl + 1, { find, least: 'magic' }) });
-  else if (g.rng.chance((0.1 + 0.02 * tier) * rich)) drop({ item: makeItem(g.rng, ilvl, { find }) });
+  if (m.champ) h.offers.push({ kind: 'chest', lvl: ilvl + 1, least: 'magic', from: m.key }); // things to wear come only as a choice
   if (g.rng.chance(0.4 * rich)) drop({ gold: Math.max(1, Math.round((2 + ilvl * 1.4) * (0.6 + g.rng.next()) * tier * (m.champ ? 3 : 1) * (1 + h.d.goldPct / 100))) });
   if (g.rng.chance(0.06 * rich)) drop({ potion: 'life' });
 }
 export function gainXp(g, n) {
-  const h = g.hero, who = HEROES[h.cls];
+  const h = g.hero;
   h.xp += Math.round(n);
   while (h.xp >= xpToNext(h.level)) {
-    h.xp -= xpToNext(h.level); h.level++; h.points++;
-    for (const id of who.skills) if (!h.ranks[id] && SKILLS[id].at <= h.level) { h.ranks[id] = 1; emit(g, { t: 'learn', id }); }
+    h.xp -= xpToNext(h.level); h.level++; h.offers.push({ kind: 'level', level: h.level });
     refresh(g); h.life = h.d.life;
     emit(g, { t: 'level', level: h.level });
   }
 }
-export function learn(g, id) {
-  const h = g.hero;
-  if (h.points <= 0 || !h.ranks[id] || h.ranks[id] >= MAX_RANK) return false;
-  h.ranks[id]++; h.points--; return true;
+
+// --- choices: a level puts three cards on the table, and so does a chest, a champion or a warden -----------------------
+// An offer is { kind: 'level', level } or { kind: 'chest', lvl, least }, queued on hero.offers. Its cards are drawn the
+// first time it is looked at, so each draw sees the choices made before it. A card is { t: 'learn' | 'rank', id } |
+// { t: 'perk', key } | { t: 'item', item } | { t: 'forge', key }: wear this, or make what is worn there better.
+function draw(g, o) {
+  const h = g.hero, rng = g.rng, skills = HEROES[h.cls].skills, cards = [];
+  if (o.kind === 'level') {
+    const due = skills.filter((id) => !h.ranks[id] && SKILLS[id].at <= h.level);
+    if (due.length) cards.push({ t: 'learn', id: rng.pick(due) }); // a skill that is due is always on the table
+    const pool = [...skills.filter((id) => h.ranks[id] && h.ranks[id] < MAX_RANK).map((id) => ({ t: 'rank', id })), ...Object.keys(PERKS).filter((k) => (h.perks[k] || 0) < PERKS[k].max).map((key) => ({ t: 'perk', key }))];
+    while (cards.length < 3 && pool.length) cards.push(pool.splice(rng.int(pool.length), 1)[0]);
+  } else {
+    const slots = ['weapon', 'weapon', 'offhand', 'head', 'body', 'feet', 'charm'];
+    const worn = slotKeys().filter((k) => h.eq[k] && !(h.eq[k].plus >= MAX_FORGE)), n = worn.length ? 2 : 3;
+    for (let i = 0; i < n; i++) { const slot = rng.pick(slots); slots.splice(0, slots.length, ...slots.filter((x) => x !== slot)); cards.push({ t: 'item', item: makeItem(rng, o.lvl, { find: h.d.findPct + 40, least: o.least, slot }) }); }
+    if (worn.length) cards.push({ t: 'forge', key: worn.includes('weapon') && rng.chance(0.5) ? 'weapon' : rng.pick(worn) });
+  }
+  return cards;
+}
+export function offer(g) { const o = g.hero.offers[0]; if (o && !o.cards) o.cards = draw(g, o); return o || null; }
+export function choose(g, i) {
+  const h = g.hero, o = offer(g), c = o && o.cards[i];
+  if (!c) return false;
+  if (c.t === 'learn' || c.t === 'rank') h.ranks[c.id] = (h.ranks[c.id] || 0) + 1;
+  else if (c.t === 'perk') h.perks[c.key] = (h.perks[c.key] || 0) + 1;
+  else if (c.t === 'item') { h.inv.push(c.item); equip(g, h.inv.length - 1); if (h.inv.length > INV) dropAt(g, h.x, h.y, { item: h.inv.pop() }); } // what it replaces goes to the pack
+  else if (c.t === 'forge' && h.eq[c.key] && !(h.eq[c.key].plus >= MAX_FORGE)) forge(h.eq[c.key]);
+  const was = h.d.life; h.offers.shift(); refresh(g); h.life = Math.min(h.d.life, h.life + Math.max(0, h.d.life - was)); // more life comes filled
+  emit(g, { t: 'chose', card: c });
+  return true;
+}
+// Forging: everything an item gives, a fifth more (whole numbers at least one more), and a +1 on its name; at most
+// MAX_FORGE times, so no number runs away.
+export const MAX_FORGE = 5;
+export function forge(it) {
+  const up = (n) => Math.max(n + 1, Math.round(n * (1 + FORGE)));
+  it.plus = (it.plus || 0) + 1; it.name = it.name.replace(/ \+\d+$/, '') + ' +' + it.plus;
+  if (it.base.dmg) it.base.dmg = it.base.dmg.map(up);
+  for (const src of [it.base, it.stats]) for (const k in src) if (k !== 'dmg' && k !== 'aps' && k !== 'skills') src[k] = PCT.includes(k) ? up(src[k]) : r1(src[k] * (1 + FORGE));
+  return it;
 }
 // A foe (or the ground) hurts the hero.
 function hurtHero(g, n, el, src) {
@@ -281,6 +320,7 @@ function hurtHero(g, n, el, src) {
   if (el) k *= 1 - d.resAll / 100;
   if (h.buffs.aegis) k *= SKILLS.aegis.ward;
   if (h.buffs.def) k *= 0.67;
+  k *= 1 - d.guard / 100;
   if (src && src.st.weak > 0) k *= 0.75;
   n = Math.max(1, Math.round(n * k));
   h.life -= n;
@@ -316,14 +356,14 @@ export function cast(g, id, tx, ty) {
   if (!Number.isFinite(ang)) ang = h.face;
   h.cds[id] = s.cd * (has(g, 'hourglass') ? 0.75 : 1) * (1 - h.d.cdPct / 100);
   const d = h.d, markOf = (m) => (m ? [m[0], m[0] === 'burn' ? m[1] * d.avg * 0.13 * k : m[0] === 'poison' ? m[1] * d.avg * 0.1 * k : m[1]] : null), mark = markOf(s.mark);
-  const reach = Math.min(Math.hypot(tx - h.x, ty - h.y), s.range || 99), px = h.x + Math.cos(ang) * reach, py = h.y + Math.sin(ang) * reach;
-  emit(g, { t: 'cast', id, el: s.el, kind: s.kind, x: px, y: py, r: s.r || 0, ang });
-  if (s.kind === 'bolt') { const n = s.n || 1; for (let i = 0; i < n; i++) shoot(g, h, ang + (i - (n - 1) / 2) * (s.spread || 0), { by: 'hero', speed: s.speed, dmg: roll(g) * s.dmg * k, el: s.el, mark, pierce: s.pierce || 0, splash: s.splash || 0, crit: crit(g), blade: id === 'knives' }); }
+  const R = (s.r || 0) * (1 + d.area / 100), reach = Math.min(Math.hypot(tx - h.x, ty - h.y), s.range || 99), px = h.x + Math.cos(ang) * reach, py = h.y + Math.sin(ang) * reach;
+  emit(g, { t: 'cast', id, el: s.el, kind: s.kind, x: px, y: py, r: R, ang });
+  if (s.kind === 'bolt') { const n = (s.n || 1) + d.bolts; for (let i = 0; i < n; i++) shoot(g, h, ang + (i - (n - 1) / 2) * (s.spread || 0.18), { by: 'hero', speed: s.speed, dmg: roll(g) * s.dmg * k, el: s.el, mark, pierce: s.pierce || 0, splash: (s.splash || 0) * (1 + d.area / 100), crit: crit(g), blade: id === 'knives' }); }
   else if (s.kind === 'burst') {
-    for (const m of within(g, px, py, s.r)) hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark });
-    if (s.zone) g.pools.push({ x: px, y: py, r: s.r, t: s.zone.dur, tick: s.zone.tick, next: s.zone.tick, dmg: s.zone.dmg * k, el: s.el, mark, slow: s.zone.slow || 0 });
-  } else if (s.kind === 'nova') { for (let i = 0; i < (s.hits || 1); i++) for (const m of within(g, h.x, h.y, s.r)) { hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark, crit: crit(g), blade: id === 'whirl' }); if (s.freeze && m.hp > 0) freeze(g, m, s.freeze); } }
-  else if (s.kind === 'cone') { for (const m of within(g, h.x, h.y, s.r)) { let da = Math.atan2(m.y - h.y, m.x - h.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < s.arc || dist(m, h) < 1) hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark, crit: crit(g) }); } }
+    for (const m of within(g, px, py, R)) hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark });
+    if (s.zone) g.pools.push({ x: px, y: py, r: R, t: s.zone.dur, tick: s.zone.tick, next: s.zone.tick, dmg: s.zone.dmg * k, el: s.el, mark, slow: s.zone.slow || 0 });
+  } else if (s.kind === 'nova') { for (let i = 0; i < (s.hits || 1); i++) for (const m of within(g, h.x, h.y, R)) { hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark, crit: crit(g), blade: id === 'whirl' }); if (s.freeze && m.hp > 0) freeze(g, m, s.freeze); } }
+  else if (s.kind === 'cone') { for (const m of within(g, h.x, h.y, R)) { let da = Math.atan2(m.y - h.y, m.x - h.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < s.arc || dist(m, h) < 1) hitMob(g, m, roll(g) * s.dmg * k, { el: s.el, mark, crit: crit(g) }); } }
   else if (s.kind === 'chain') {
     let at = g.mobs.filter((m) => Math.hypot(m.x - tx, m.y - ty) < 2.5 && dist(m, h) < s.range + 2).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0] || within(g, h.x, h.y, s.range).sort((a, b) => dist(a, h) - dist(b, h))[0];
     let from = h, dmg = roll(g) * s.dmg * k; const done = [];
@@ -386,8 +426,7 @@ function use(g, o) {
     if (g.zoneKey === 'hollow') { g.depth++; g.opened = []; g.found = ['keep']; g.kept = {}; g.back = null; emit(g, { t: 'deeper', depth: g.depth }); enterZone(g, 'keep'); } else enterZone(g, o.to);
   } else if (o.used) emit(g, { t: 'spent' });
   else if (k === 'chest') {
-    o.used = true; const find = h.d.findPct + 40;
-    for (let i = 0; i < 1 + g.rng.int(2); i++) dropAt(g, h.x, h.y, { item: makeItem(g.rng, g.zone.lvl + 1, { find }) });
+    o.used = true; h.offers.push({ kind: 'chest', lvl: g.zone.lvl + 1, least: 'magic' });
     dropAt(g, h.x, h.y, { gold: Math.round((8 + g.zone.lvl * 4) * (0.7 + g.rng.next()) * (1 + h.d.goldPct / 100)) });
     emit(g, { t: 'open', id: o.id });
   } else if (k === 'stone') { o.used = true; h.buffs[o.stat] = 60; emit(g, { t: 'shrine', stat: o.stat, id: o.id }); }
@@ -432,7 +471,7 @@ function stepHero(g, dt) {
   }
   if (has(g, 'wisp') && !z.safe && (h.wispAt = (h.wispAt || 0) - dt) <= 0) { h.wispAt = 1; const m = within(g, h.x, h.y, 6).sort((a, b) => dist(a, h) - dist(b, h))[0]; if (m) { emit(g, { t: 'arc', x0: h.x, y0: h.y, x1: m.x, y1: m.y, wisp: true }); hitMob(g, m, roll(g) * 0.6, { el: 'fire' }); } }
   // the magnet: gold and draughts come from a little way off, an item when you walk over it
-  for (const dr of [...g.drops]) if (dist(dr, h) < (dr.item ? 0.9 : 2.6) && !(dr.item && h.inv.length >= INV)) pickUp(g, dr);
+  for (const dr of [...g.drops]) if (dist(dr, h) < (dr.item ? 0.9 : 2.6 * (1 + h.d.magnet / 100)) && !(dr.item && h.inv.length >= INV)) pickUp(g, dr);
   if (!z.safe) { strike(g, dt); autoCast(g); }
   const speed = d.move * (h.buffs.haste ? 1.3 : 1) * (h.st.chill > 0 || h.st.slow > 0 ? 0.7 : 1);
   if (h.dir) { const n = Math.hypot(h.dir.x, h.dir.y) || 1; h.face = Math.atan2(h.dir.y, h.dir.x); slide(z, h, h.dir.x / n * speed * dt, h.dir.y / n * speed * dt); h.order = null; h.path = null; h.moving = true; return; }
@@ -502,7 +541,7 @@ export function autoCast(g) {
   }
 }
 // The hordes: out in the wild more foes keep coming from beyond sight: sooner, more of them and a level higher
-// every 12 waves, the longer you stay. They are worth less than the packs the land was made with.
+// every 8 waves, the longer you stay. They are worth less than the packs the land was made with.
 export const HORDE_CAP = 70;
 function stepHorde(g, dt) {
   const z = g.zone, h = g.hero;
@@ -513,7 +552,7 @@ function stepHorde(g, dt) {
   for (let tries = 0; tries < 12; tries++) {
     const a = g.rng.next() * 6.283, r = 11 + g.rng.next() * 4, x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r, tx = Math.floor(x), ty = Math.floor(y);
     if (tx < 0 || ty < 0 || tx >= z.W || ty >= z.H || !(g.flow[ty * z.W + tx] >= 9 && g.flow[ty * z.W + tx] < 20)) continue;
-    for (let i = 0; i < n; i++) spawnMob(g, keys[i % keys.length], x + (g.rng.next() - 0.5) * 2, y + (g.rng.next() - 0.5) * 2, { horde: true, awake: true, up: Math.floor(g.waves / 12) });
+    for (let i = 0; i < n; i++) spawnMob(g, keys[i % keys.length], x + (g.rng.next() - 0.5) * 2, y + (g.rng.next() - 0.5) * 2, { horde: true, awake: true, up: Math.floor(g.waves / 8) });
     return;
   }
 }
@@ -644,7 +683,8 @@ export function saveGame(g) {
 export function loadGame(json) {
   const s = JSON.parse(json);
   if (s.v !== 1) throw new Error('unknown save version');
-  delete s.hero.mana; delete s.hero.potions.mana; // saves from before skills cast themselves
+  delete s.hero.mana; delete s.hero.potions.mana; // saves from before skills cast themselves,
+  s.hero.perks ||= {}; s.hero.offers ||= Array.from({ length: s.hero.points || 0 }, () => ({ kind: 'level', level: s.hero.level })); delete s.hero.points; // and from before levels were cards
   const g = newGame(s.seed, s.hero.cls);
   Object.assign(g, { depth: s.depth, found: s.found, opened: s.opened, visits: s.visits, stats: s.stats });
   g.rng.s = s.rng; g.hero = { ...g.hero, ...s.hero, order: null, path: null, dir: null, dead: false, atk: 0, buffs: {}, cds: {} };

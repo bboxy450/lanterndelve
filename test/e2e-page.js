@@ -12,6 +12,8 @@
   const key = (k) => { dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true })); };
   const press = (label) => { const b = [...document.querySelectorAll('#modal .btn')].find((e) => e.textContent.includes(label)); check(b, `a "${label}" button`); b.click(); };
   const idle = () => until(() => G.mode === 'play' && !document.querySelector('#modal') && !G.onDark, 'the game to be running');
+  const cards = () => document.querySelectorAll('#modal .cards .opt');
+  const settle = async () => { for (let i = 0; i < 200 && (h.offers.length || cards().length); i++) { if (cards().length) cards()[0].click(); await sleep(60); } await idle(); }; // take the first card of whatever is on the table
 
   // title -> a new journey
   check(!document.querySelector('#title').classList.contains('hidden') && G.mode === 'title', 'the title screen shows first');
@@ -60,21 +62,35 @@
   const near = () => [...g.mobs].filter((m) => !m.boss).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
   h.d.life = h.life = 9999; // the test is about the hands, not about surviving
   const kills = h.kills; let threw = false;
-  await until(() => { threw ||= h.cds.knives > 0; const m = near(); if (m && Math.hypot(m.x - h.x, m.y - h.y) > 1.2) Sim.order(g, { kind: 'move', x: m.x, y: m.y }); return h.kills > kills && threw; }, 'a foe to fall to blows nobody pressed a key for', 60000);
+  await until(() => { if (cards().length) cards()[0].click(); threw ||= h.cds.knives > 0; const m = near(); if (m && Math.hypot(m.x - h.x, m.y - h.y) > 1.2) Sim.order(g, { kind: 'move', x: m.x, y: m.y }); return h.kills > kills && threw; }, 'a foe to fall to blows nobody pressed a key for', 60000);
   Sim.order(g, { kind: 'move', x: h.x, y: h.y });
   check(h.xp > 0 && threw, 'foes fall to her blows and her knives, and she learns from it');
   check(G.view.mobs.size > 0, 'the land shows its foes');
+  g.wave = Infinity; // from here on the test is about windows: no more hordes
+
+  // a level puts three cards on the table and the game waits; key 2 takes the second
+  await idle(); const lv = h.level; Sim.gainXp(g, 6000);
+  await until(() => cards().length === 3, 'three cards for the level');
+  const t0 = g.t; await sleep(300); check(g.t === t0, 'the game waits while you choose');
+  const left = h.offers.length, c2 = Sim.offer(g).cards[1]; key('2'); await until(() => h.offers.length === left - 1, 'the choice to be taken');
+  check(c2.t === 'perk' ? h.perks[c2.key] > 0 : h.ranks[c2.id] > 0, `key 2 took the second card (${c2.t} ${c2.key || c2.id}), level ${lv} to ${h.level}`);
+  await settle();
+  // a chest: two things to wear, or the forge; a click on the forge makes the weapon +1
+  h.offers.push({ kind: 'chest', lvl: 3, least: 'magic' }); await until(() => cards().length === 3, 'the chest to open its three cards');
+  const fi = Sim.offer(g).cards.findIndex((c) => c.t === 'forge'), fk = Sim.offer(g).cards[fi].key, was0 = h.eq[fk].name;
+  cards()[fi].click(); await until(() => !h.offers.length, 'the forge to be chosen'); check(h.eq[fk].name === was0 + ' +1', `the forge: ${h.eq[fk].name}`); await idle();
 
   // something on the ground: click its name to pick it up
-  g.drops.push({ id: g.nextId++, x: h.x + 1.4, y: h.y + 0.6, item: Sim.makeItem(g.rng, 3, { least: 'rare', slot: 'weapon' }) });
+  g.drops.push({ id: g.nextId++, x: h.x + 0.75, y: h.y + 0.6, item: Sim.makeItem(g.rng, 3, { least: 'rare', slot: 'weapon' }) });
   await until(() => document.querySelector('.droplabel:not(.hidden)'), 'the name of what fell');
-  const n = h.inv.length; document.querySelector('.droplabel:not(.hidden)').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+  await settle(); const n = h.inv.length; document.querySelector('.droplabel:not(.hidden)').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
   await until(() => h.inv.length === n + 1, 'the item to be picked up');
-  key('i'); await until(() => document.querySelector('#modal .grid .item:not(.empty)'), 'it to show in the pack');
+  await settle(); key('i'); await until(() => document.querySelector('#modal .grid .item:not(.empty)'), 'it to show in the pack');
   const was = h.eq.weapon; document.querySelector('#modal .grid .item:not(.empty)').click(); await sleep(100);
   check(h.eq.weapon !== was && h.inv.includes(was), 'a click wears it and puts the old one in the pack'); press('Close'); await idle();
 
   // the lantern's road home, and the save
+  await settle();
   key('t'); await until(() => g.zone.safe && G.view.z === g.zone, 'the road home'); await idle();
   check(g.back && g.back.key === 'vale', 'home, with the way back remembered');
   await sleep(300);

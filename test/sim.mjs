@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { HEROES, SKILLS, FOES, ZONES, ORDER, BASES, AFFIXES, UNIQUES, SLOTS, STAT_TEXT, CHAMPS, LOOKS, ELEMENTS, REACTIONS, MARKS, xpToNext } from '../src/data.js';
+import { HEROES, SKILLS, FOES, ZONES, ORDER, BASES, AFFIXES, UNIQUES, SLOTS, STAT_TEXT, CHAMPS, LOOKS, ELEMENTS, REACTIONS, MARKS, PERKS, MAX_RANK, xpToNext } from '../src/data.js';
 import { genZone, findPath, fits, blocked, KINDS } from '../src/zone.js';
 import * as Sim from '../src/sim.js';
 import { botThink } from '../src/bot.js';
@@ -209,11 +209,42 @@ ok('foes wake, come and hurt; armour and the Aegis take their share; at no life 
   Sim.order(g, { kind: 'move', x: 1, y: 1 }); assert.equal(g.hero.order, null, 'the dead take no orders');
   assert.equal(Sim.respawn(g), 10); assert(g.zone.safe && g.hero.gold === 90 && g.hero.life === g.hero.d.life && !g.hero.dead);
 });
-ok('levels: each gives a skill point, teaches the skill that is due, and fills life', () => {
-  const g = Sim.newGame(3, 'tide'), h = g.hero; assert.deepEqual(Object.keys(h.ranks), ['splash']);
-  Sim.gainXp(g, xpToNext(1)); assert(h.level === 2 && h.points === 1 && h.ranks.chain === 1 && !h.ranks.downpour);
-  while (h.level < 10) Sim.gainXp(g, xpToNext(h.level)); assert.deepEqual(Object.keys(h.ranks).sort(), [...HEROES.tide.skills].sort());
-  assert(Sim.learn(g, 'chain') && h.ranks.chain === 2 && h.points === 8); assert(h.d.life > HEROES.tide.life && h.life === h.d.life);
+ok('levels: each puts three different cards on the table, the skill that is due always among them, and fills life', () => {
+  const g = Sim.newGame(3, 'tide'), h = g.hero; assert.deepEqual(Object.keys(h.ranks), ['splash']); assert.equal(Sim.offer(g), null);
+  Sim.gainXp(g, xpToNext(1)); assert(h.level === 2 && h.offers.length === 1 && !h.ranks.chain, 'a level alone teaches nothing');
+  const o = Sim.offer(g); assert.equal(o.cards.length, 3); assert.deepEqual(o.cards[0], { t: 'learn', id: 'chain' }); assert.equal(new Set(o.cards.map((c) => JSON.stringify(c))).size, 3);
+  assert(Sim.choose(g, 0) && h.ranks.chain === 1 && !h.offers.length && !Sim.choose(g, 0), 'chosen, and gone');
+  while (h.level < 10) Sim.gainXp(g, xpToNext(h.level) - h.xp); assert.equal(h.offers.length, 8);
+  for (let o2 = Sim.offer(g); o2; o2 = Sim.offer(g)) { for (const c of o2.cards) { if (c.t === 'learn') assert(!h.ranks[c.id] && SKILLS[c.id].at <= h.level); if (c.t === 'rank') assert(h.ranks[c.id] > 0 && h.ranks[c.id] < MAX_RANK); if (c.t === 'perk') assert((h.perks[c.key] || 0) < PERKS[c.key].max); } Sim.choose(g, 0); }
+  assert.deepEqual(Object.keys(h.ranks).sort(), [...HEROES.tide.skills].sort(), 'every due skill was offered first'); assert(h.d.life > HEROES.tide.life && h.life === h.d.life);
+});
+ok('perks: each card adds its share to what the hero is, up to its most; more bolts fly, rings reach further', () => {
+  const { g, m } = arena('dusk', 'troll'), h = g.hero, before = { ...h.d };
+  for (const k of Object.keys(PERKS)) { h.perks[k] = PERKS[k].max; } Sim.refresh(g);
+  for (const [k, p] of Object.entries(PERKS)) assert(h.d[p.stat] > before[p.stat] || ['cdPct', 'guard'].includes(p.stat) && h.d[p.stat] > 0, k);
+  assert(h.d.avg >= before.avg * 1.45 && h.d.life === before.life + 125);
+  h.ranks.knives = 1; Sim.cast(g, 'knives', m.x, m.y); assert.equal(g.shots.length, 3 + 3, 'three knives and three spare');
+  h.ranks.whirl = 1; const e = g.ev.length; Sim.cast(g, 'whirl', m.x, m.y); assert(g.ev.slice(e).find((x) => x.t === 'cast').r > SKILLS.whirl.r * 1.7);
+  const hurt = (guard) => { const a = arena('rime', 'wolf'); a.g.hero.perks.guard = guard; Sim.refresh(a.g); const l = a.g.hero.life; a.m.awake = true; a.m.spd = 3; a.m.dmg = 30; a.m.cd = 0; for (let i = 0; i < 90; i++) Sim.step(a.g, 1 / 30); return l - a.g.hero.life; };
+  assert(hurt(5) < hurt(0) * 0.8, 'Iron Skin');
+});
+ok('chests, champions and wardens put things on the table: two to wear, or the forge for what is worn; nothing is lost', () => {
+  const { g } = arena('ember'), h = g.hero, chest = g.zone.objects.find((o) => o.kind === 'chest');
+  h.x = chest.x + 0.5; h.y = chest.y + 1.6; Sim.order(g, { kind: 'use', id: chest.id }); for (let i = 0; i < 90 && !h.offers.length; i++) Sim.step(g, 1 / 30);
+  const o = Sim.offer(g); assert(chest.used && o.kind === 'chest'); assert.deepEqual(o.cards.map((c) => c.t), ['item', 'item', 'forge']); assert.notEqual(o.cards[0].item.slot, o.cards[1].item.slot);
+  for (const c of o.cards.slice(0, 2)) assert(c.item.rarity !== 'plain' && c.item.ilvl === g.zone.lvl + 1);
+  const old = h.eq.weapon, want = o.cards.find((c) => c.t === 'item' && c.item.slot === 'weapon');
+  if (want) { Sim.choose(g, o.cards.indexOf(want)); assert(h.eq.weapon === want.item && h.inv.includes(old), 'worn, and the old one in the pack'); } else Sim.choose(g, 0);
+  const w = h.eq.weapon, dmg = [...w.base.dmg], avg = h.d.avg; h.offers.push({ kind: 'chest', lvl: 3, least: 'magic' }); const f = Sim.offer(g).cards.findIndex((c) => c.t === 'forge');
+  Sim.offer(g).cards[f] = { t: 'forge', key: 'weapon' }; Sim.choose(g, f); assert(w.base.dmg[0] > dmg[0] && w.base.dmg[1] > dmg[1] && w.name.endsWith(' +1') && h.d.avg > avg, 'forged');
+  Sim.forge(w); assert(w.name.endsWith(' +2') && !w.name.includes('+1'));
+  while (w.plus < Sim.MAX_FORGE) Sim.forge(w); for (const k of Sim.slotKeys()) if (h.eq[k]) while (!(h.eq[k].plus >= Sim.MAX_FORGE)) Sim.forge(h.eq[k]);
+  h.offers.push({ kind: 'chest', lvl: 3, least: 'magic' }); assert.deepEqual(Sim.offer(g).cards.map((c) => c.t), ['item', 'item', 'item'], 'all forged to the top: three things to wear instead'); h.offers.length = 0;
+  while (h.inv.length < Sim.INV) h.inv.push(Sim.makeItem(g.rng, 2, { slot: 'head' })); h.offers.push({ kind: 'chest', lvl: 3, least: 'magic' });
+  const all = () => h.inv.length + g.drops.filter((d) => d.item).length + Object.values(h.eq).filter(Boolean).length, n = all(); Sim.choose(g, 0);
+  assert(h.inv.length <= Sim.INV && all() === n + 1, 'a full pack drops what is replaced at your feet: one more thing, none lost');
+  const c = arena('ember', 'troll', 5); c.m.champ = 'stout'; c.g.hero.atk = 0; c.m.x = c.g.hero.x + 1; for (let i = 0; i < 300 && c.g.mobs.length; i++) Sim.step(c.g, 1 / 30); assert(c.g.hero.offers.some((x) => x.kind === 'chest' && x.least === 'magic'), 'a champion leaves a choice');
+  assert.equal(c.g.drops.filter((d) => d.item).length, 0, 'and nothing to wear lies on the ground');
 });
 ok('draughts: a share of what you lack, not when whole, not twice at once; the quartermaster sells them only at home', () => {
   const { g } = arena(), h = g.hero; assert(!Sim.drink(g, 'life'), 'whole'); h.life = 10; assert(Sim.drink(g, 'life')); assert(h.life > 30 && h.potions.life === 2); h.life = 10; assert(!Sim.drink(g, 'life'), 'too soon');
@@ -227,7 +258,7 @@ ok('the way on is sealed while the warden lives, opens when it falls, and the la
   g.hero.x = out.x + 0.5; g.hero.y = out.y + 1.5; Sim.order(g, { kind: 'use', id: out.id }); Sim.step(g, 1 / 30); assert.equal(g.zoneKey, 'mire'); assert(g.ev.some((e) => e.t === 'sealed'));
   const n = g.mobs.length; g.mobs.slice(0, 5).forEach((m) => { if (!m.boss) Sim.hitMob(g, m, 1e6, {}); });
   const spot = { x: g.hero.x, y: g.hero.y }; assert(Sim.recall(g) && g.zone.safe); assert(Sim.recall(g)); assert.equal(g.zoneKey, 'mire'); assert(g.mobs.length < n && g.mobs.includes(boss), 'as it was left'); assert.deepEqual({ x: g.hero.x, y: g.hero.y }, spot, 'and to the very spot');
-  Sim.hitMob(g, boss, 1e7, {}); assert(!Sim.isSealed(g) && g.opened.includes('mire') && g.drops.filter((d) => d.item).length >= 3 && g.ev.some((e) => e.t === 'sigil'));
+  Sim.hitMob(g, boss, 1e7, {}); assert(!Sim.isSealed(g) && g.opened.includes('mire') && g.hero.offers.some((o) => o.kind === 'chest' && o.least === 'rare') && g.ev.some((e) => e.t === 'sigil'));
   Sim.order(g, { kind: 'use', id: out.id }); Sim.step(g, 1 / 30); assert.equal(g.zoneKey, 'barrow'); assert(g.found.includes('barrow'));
   Sim.travel(g, 'mire'); assert.equal(g.mobs.length > n - 6, true, 'a land left behind for another fills again');
 });
@@ -239,7 +270,7 @@ ok('past the Gloom King the journey goes deeper: home again, every land 26 level
 ok('saving: the hero, the pack and the journey come back; the land is home', () => {
   const g = Sim.newGame(31, 'dusk'), h = g.hero, rng = new Rng(1); for (let i = 0; i < 6; i++) h.inv.push(Sim.makeItem(rng, 5)); Sim.equip(g, 0); Sim.gainXp(g, 900); h.gold = 77; g.found.push('vale', 'mire'); g.opened.push('mire'); g.depth = 1; Sim.travel(g, 'mire');
   const back = Sim.loadGame(Sim.saveGame(g)), b = back.hero; assert(back.zone.safe);
-  assert.deepEqual([b.cls, b.level, b.xp, b.gold, b.points, b.inv, b.eq, b.ranks, b.potions], [h.cls, h.level, h.xp, h.gold, h.points, h.inv, h.eq, h.ranks, h.potions]); assert.deepEqual([back.depth, back.found, back.opened], [1, g.found, g.opened]); assert.deepEqual(b.d, h.d);
+  assert.deepEqual([b.cls, b.level, b.xp, b.gold, b.offers, b.perks, b.inv, b.eq, b.ranks, b.potions], [h.cls, h.level, h.xp, h.gold, h.offers, h.perks, h.inv, h.eq, h.ranks, h.potions]); assert.deepEqual([back.depth, back.found, back.opened], [1, g.found, g.opened]); assert.deepEqual(b.d, h.d);
   assert.throws(() => Sim.loadGame('{"v":0}'));
 });
 ok('the checks can fail: a hero put in a wall, life over the top and a number gone wrong are each caught', () => {

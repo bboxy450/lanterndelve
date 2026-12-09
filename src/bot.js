@@ -8,10 +8,21 @@
 // blows, pick up what falls, wear what scores higher, open what can be opened, then walk to the way on. At home
 // it sells, stocks up on draughts and goes back to the deepest land it is strong enough for.
 
-import { HEROES, ZONES, ORDER, MAX_RANK } from './data.js';
-import { order, drink, equip, sell, buyPotion, gamble, gamblePrice, potionPrice, learn, travel, respawn, itemScore, isSealed, INV } from './sim.js';
+import { HEROES, ZONES, ORDER, SKILLS } from './data.js';
+import { order, drink, equip, sell, buyPotion, gamble, gamblePrice, potionPrice, offer, choose, travel, respawn, itemScore, isSealed, slotKeys, INV } from './sim.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+// Which card: a due skill first, then the newest skill, then perks in a fixed liking; from a chest, whatever adds
+// most to what is worn (an item against the worst worn in its slot, forging as a fifth of what is forged).
+const LIKE = ['edge', 'reach', 'volley', 'haste', 'focus', 'heart', 'guard', 'mend', 'luck', 'stride', 'lore', 'magnet'];
+function worth(g, c) {
+  const h = g.hero, slot = (s) => slotKeys().filter((k) => k.startsWith(s));
+  if (c.t === 'learn') return 1000;
+  if (c.t === 'rank') return 40 + SKILLS[c.id].at;
+  if (c.t === 'perk') return 39 - LIKE.indexOf(c.key) * 3 - (h.perks[c.key] || 0) * 2;
+  if (c.t === 'item') return itemScore(c.item) - Math.min(...slot(c.item.slot).map((k) => itemScore(h.eq[k])));
+  return itemScore(h.eq[c.key]) * 0.2;
+}
 export function botThink(g) {
   const h = g.hero, z = g.zone, who = HEROES[h.cls];
   if (h.dead) { respawn(g); return 'respawn'; }
@@ -19,7 +30,7 @@ export function botThink(g) {
   if (h.life < h.d.life * 0.45) drink(g);
   // wear anything better, spend skill points on the newest skill that can still grow
   for (let i = h.inv.length - 1; i >= 0; i--) { const it = h.inv[i], keys = Object.keys(h.eq).filter((k) => k.startsWith(it.slot)), worn = keys.map((k) => itemScore(h.eq[k])); if (keys.length < (it.slot === 'charm' ? 2 : 1) || itemScore(it) > Math.min(...worn)) equip(g, i); }
-  while (h.points > 0) { const id = [...who.skills].reverse().find((s) => h.ranks[s] && h.ranks[s] < MAX_RANK); if (!id || !learn(g, id)) break; }
+  for (let o = offer(g); o; o = offer(g)) { const w = o.cards.map((c) => worth(g, c)); if (!choose(g, w.indexOf(Math.max(...w)))) break; }
   if (z.safe) {
     while (h.inv.length) sell(g, 0);
     while (h.potions.life < 5 && h.gold >= potionPrice(g)) buyPotion(g, 'life');
