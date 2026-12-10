@@ -15,7 +15,7 @@
 //          is finite, a dead foe is gone from g.mobs, the pack never holds more than INV.
 
 import { Rng } from './util.js';
-import { HEROES, SKILLS, FOES, ZONES, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, POWER, PERKS, FORGE, xpToNext } from './data.js';
+import { HEROES, SKILLS, FOES, ZONES, BASES, AFFIXES, PCT, UNIQUES, SLOTS, POTION_MAX, CHAMPS, MAX_RANK, POWER, PERKS, FORGE, WEAPON_EL, xpToNext } from './data.js';
 import { genZone, findPath, flowFrom, fits, clearShot, blocked, KINDS } from './zone.js';
 
 export const INV = 24;
@@ -36,7 +36,7 @@ export function makeItem(rng, ilvl, { find = 0, least = 'plain', slot = null } =
   const scale = (b) => { const o = {}; for (const k in b) o[k] = k === 'dmg' ? [Math.max(1, Math.round(grow(b.dmg[0], ilvl))), Math.max(2, Math.round(grow(b.dmg[1], ilvl)))] : k === 'aps' || PCT.includes(k) ? b[k] : r1(grow(b[k], ilvl, 0.11)); return o; };
   if (rarity === 'unique') {
     const pool = UNIQUES.filter((u) => u.slot === slot), u = pool.length ? rng.pick(pool) : null;
-    if (u) { const stats = {}; for (const k in u.stats) stats[k] = PCT.includes(k) ? u.stats[k] : r1(grow(u.stats[k], ilvl, 0.1)); return { slot, name: u.name, art: u.art, rarity, ilvl, base: scale(u.base), stats, u: u.u, text: u.text }; }
+    if (u) { const stats = {}; for (const k in u.stats) stats[k] = PCT.includes(k) ? u.stats[k] : r1(grow(u.stats[k], ilvl, 0.1)); return { slot, name: u.name, art: u.art, rarity, ilvl, base: scale(u.base), stats, u: u.u, text: u.text, ...(u.el && { el: u.el }) }; }
     rarity = 'rare';
   }
   const [base, art, b] = rng.pick(BASES[slot]), n = rarity === 'rare' ? rng.range(3, 4) : rarity === 'magic' ? rng.range(1, 2) : 0;
@@ -47,15 +47,15 @@ export function makeItem(rng, ilvl, { find = 0, least = 'plain', slot = null } =
     const v = lo + rng.next() * (hi - lo);
     stats[stat] = stat === 'skills' ? 1 : PCT.includes(stat) ? Math.round(v) : r1(grow(v, ilvl, 0.1)); words.push([word, pre]);
   }
-  const pre = words.find((w) => w[1]), suf = words.find((w) => !w[1]);
-  const name = rarity === 'rare' ? `${rng.pick(RARE_A)} ${rng.pick(RARE_B)}` : `${pre ? pre[0] + ' ' : ''}${base}${suf ? ' ' + suf[0] : ''}`;
-  return { slot, name, kind: base, art, rarity, ilvl, base: scale(b), stats };
+  const pre = words.find((w) => w[1]), suf = words.find((w) => !w[1]), el = slot === 'weapon' ? rng.pick(Object.keys(WEAPON_EL)) : null;
+  const name = rarity === 'rare' ? `${rng.pick(RARE_A)} ${rng.pick(RARE_B)}` : `${pre ? pre[0] + ' ' : ''}${el ? WEAPON_EL[el][0] + ' ' : ''}${base}${suf ? ' ' + suf[0] : ''}`;
+  return { slot, name, kind: base, art, rarity, ilvl, base: scale(b), stats, ...(el && { el }) };
 }
 // One number for "is this better": what the built-in player and the green arrow both go by.
 const WORTH = { dmgFlat: 3, dmgPct: 0.7, apsPct: 0.8, armor: 0.7, life: 0.5, cdPct: 1.5, movePct: 0.6, findPct: 0.15, goldPct: 0.05, crit: 1.2, lifeRegen: 5, lifeOnHit: 4, thorns: 0.8, lifeOnKill: 1, firePct: 0.2, waterPct: 0.2, frostPct: 0.2, stormPct: 0.2, airPct: 0.2, oilPct: 0.2, earthPct: 0.2, resAll: 1.2, skills: 14 };
 export function itemScore(it) {
   if (!it) return 0;
-  let s = it.u ? 12 : 0;
+  let s = it.u ? 12 : it.el ? 6 : 0;
   if (it.base.dmg) s += (it.base.dmg[0] + it.base.dmg[1]) / 2 * it.base.aps * 4;
   for (const k in it.base) if (WORTH[k]) s += it.base[k] * WORTH[k];
   for (const k in it.stats) s += it.stats[k] * (WORTH[k] || 0);
@@ -86,7 +86,9 @@ export function refresh(g) {
     if (it.base.dmg) { d.dmg = [...it.base.dmg]; d.aps = it.base.aps; }
     for (const src of [it.base, it.stats]) for (const k in src) if (k !== 'dmg' && k !== 'aps') d[k] += src[k];
     if (it.u) d.u.push(it.u);
+    if (it.el) { d.wel = it.el; d[it.el + 'Pct'] += 15; if (it.el === 'air') d.apsPct += 12; }
   }
+  if (h.ranks.aegis) { const [n0, per] = SKILLS.aegis.guard; d.guard += n0 + per * Math.min(MAX_RANK + 3, h.ranks.aegis + d.skills); }
   d.dmg = d.dmg.map((n) => Math.round((n + d.dmgFlat) * (1 + d.dmgPct / 100) * POWER));
   d.avg = (d.dmg[0] + d.dmg[1]) / 2;
   d.aps = d.aps * who.basic.aps * (1 + d.apsPct / 100);
@@ -516,12 +518,18 @@ function strike(g, dt) {
   h.atk = 1 / d.aps;
   const ang = Math.atan2(m.y - h.y, m.x - h.x), mark = b.mark ? [b.mark[0], b.mark[0] === 'burn' ? b.mark[1] * d.avg * 0.13 : b.mark[1]] : null;
   if (!h.moving) h.face = ang;
-  emit(g, { t: 'swing', who: 'hero' });
-  if (b.shot) { shoot(g, h, ang, { by: 'hero', speed: b.shot, dmg: roll(g) * (b.dmg || 1), el: b.el, mark, pierce: 0, splash: 0, crit: crit(g), basic: true }); return; }
-  for (const f of within(g, h.x, h.y, b.range + 0.3)) {
-    let da = Math.atan2(f.y - h.y, f.x - h.x) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-    if (f === m || Math.abs(da) < 1.1) hitMob(g, f, roll(g) * (b.dmg || 1), { el: b.el, mark, crit: crit(g), basic: true });
-  }
+  emit(g, { t: 'swing', who: 'hero', r: b.shot ? 0 : b.range + 0.3, el: d.wel || b.el });
+  const hit = b.shot ? [] : within(g, h.x, h.y, b.range + 0.3);
+  if (b.shot) shoot(g, h, ang, { by: 'hero', speed: b.shot, dmg: roll(g) * (b.dmg || 1), el: b.el, mark, pierce: 0, splash: 0, crit: crit(g), basic: true });
+  for (const f of hit) { hitMob(g, f, roll(g) * (b.dmg || 1), { el: b.el, mark, crit: crit(g), basic: true }); weaponTouch(g, f); }
+}
+// What the worn weapon's element adds to a plain blow that landed on `m`.
+function weaponTouch(g, m) {
+  const d = g.hero.d, el = d.wel;
+  if (!el || m.hp <= 0) return;
+  const key = WEAPON_EL[el][2];
+  if (key) addMark(g, m, key, key === 'burn' ? d.avg * 0.1 : key === 'poison' ? d.avg * 0.08 : 1.2);
+  else if (el === 'storm' && g.rng.next() < 0.3) { const f = g.mobs.find((x) => x !== m && x.hp > 0 && dist(x, m) < 3.5); if (f) { emit(g, { t: 'arc', x0: m.x, y0: m.y, x1: f.x, y1: f.y }); hitMob(g, f, roll(g) * 0.5, { el: 'storm', arc: false }); } }
 }
 // Every learned skill casts itself when it is ready and has something worth casting at.
 export function autoCast(g) {
@@ -630,7 +638,7 @@ function stepShots(g, dt) {
         if (s.hit.includes(m.id) || Math.hypot(m.x - s.x, m.y - s.y) > m.r + 0.3) continue;
         s.hit.push(m.id);
         if (s.splash) { gone = true; break; }
-        hitMob(g, m, s.dmg, { el: s.el, mark: s.mark, crit: s.crit, basic: s.basic, blade: s.blade });
+        hitMob(g, m, s.dmg, { el: s.el, mark: s.mark, crit: s.crit, basic: s.basic, blade: s.blade }); if (s.basic) weaponTouch(g, m);
         if (s.pierce-- <= 0) { gone = true; break; }
       }
     } else if (!gone && !h.dead && Math.hypot(h.x - s.x, h.y - s.y) < h.r + 0.25) {

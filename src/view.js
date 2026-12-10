@@ -312,7 +312,7 @@ export class View {
         case 'splash': this.ring(e.x, e.y, e.r, EL_HEX[e.el] || 0xffffff, 0.28); sfx.splash(); break;
         case 'nova': this.ring(e.x, e.y, e.r, 0xff5a4a, 0.3); this.shake = 0.35; sfx.boom(); break;
         case 'wind': { const m = this.mobs.get(e.id); if (m) m.lunge = 1; if (e.r) this.ring(e.x, e.y, e.r, 0xff3a2a, e.wind, { from: 1, disc: true, opacity: 0.2 }); break; }
-        case 'swing': this.lunge = 1; break;
+        case 'swing': this.lunge = 1; if (e.r) { const h = this.g.hero; this.ring(h.x, h.y, e.r, EL_HEX[e.el] || 0xffffff, 0.16, { from: 0.5, disc: true, opacity: 0.22 }); } break;
         case 'hex': { const p = this.screenOf(e.x, e.y, 1.5); floatText('Weakened', p.x, p.y, '#9ad0ff', true); sfx.debuff(); break; }
         case 'pick': if (e.gold) { const p = this.screenOf(e.x, e.y, 0.6); floatText(`+${e.gold}`, p.x, p.y, '#f2c14a', true); sfx.coin(); } else sfx.click(); break;
         case 'drop': sfx.draw(); break;

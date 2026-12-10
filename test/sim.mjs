@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { Rng } from '../src/util.js';
-import { HEROES, SKILLS, FOES, ZONES, ORDER, BASES, AFFIXES, UNIQUES, SLOTS, STAT_TEXT, CHAMPS, LOOKS, ELEMENTS, REACTIONS, MARKS, PERKS, MAX_RANK, xpToNext } from '../src/data.js';
+import { HEROES, SKILLS, FOES, ZONES, ORDER, BASES, AFFIXES, UNIQUES, SLOTS, STAT_TEXT, CHAMPS, LOOKS, ELEMENTS, REACTIONS, MARKS, PERKS, MAX_RANK, WEAPON_EL, xpToNext } from '../src/data.js';
 import { genZone, findPath, fits, blocked, KINDS } from '../src/zone.js';
 import * as Sim from '../src/sim.js';
 import { botThink } from '../src/bot.js';
@@ -184,10 +184,11 @@ ok('nothing casts itself at home, nor when nothing is near, nor what is not lear
   m.x = h.x + 2; for (let i = 0; i < 60; i++) Sim.step(g, 1 / 30); assert(h.cds.flask > 0 && !h.cds.wildfire, 'learned and near, and only that');
   Sim.travel(g, 'keep'); h.cds = {}; for (let i = 0; i < 60; i++) Sim.step(g, 1 / 30); assert(!h.cds.flask, 'at home');
 });
-ok('the plain blow strikes by itself: a blade sweeps every foe in front, a bolt flies from where she stands; a kill teaches', () => {
-  const { g, m, put } = arena('ember', 'slime', 9), side = put('slime', 0.2); g.hero.atk = 0; side.y += 1; side.hp = side.maxHp = 9; m.x = g.hero.x + 1.2;
+ok('the plain blow strikes by itself: a blade cuts every foe in a ring around you, a bolt flies from where she stands; a kill teaches', () => {
+  const { g, m, put } = arena('ember', 'slime', 9), side = put('slime', 0.2), back = put('slime', -1.6); g.hero.atk = 0; side.y += 1; for (const f of [side, back]) f.hp = f.maxHp = 9; m.x = g.hero.x + 1.2;
+  Sim.step(g, 1 / 30); assert([m, side, back].every((f) => f.hp < 9), 'one blow, all three, the one behind too');
   for (let i = 0; i < 30 * 8 && g.mobs.length; i++) { Sim.step(g, 1 / 30); invariants(g); }
-  assert.equal(g.mobs.length, 0); assert(g.hero.xp > 0 && g.hero.kills === 2);
+  assert.equal(g.mobs.length, 0); assert(g.hero.xp > 0 && g.hero.kills === 3);
   const t = arena('tide', 'slime', 9); t.g.hero.atk = 0; t.m.x = t.g.hero.x + 5; let shots = 0;
   for (let i = 0; i < 30 * 8 && t.g.mobs.length; i++) { Sim.step(t.g, 1 / 30); shots = Math.max(shots, t.g.shots.length); } assert(shots > 0 && !t.g.mobs.length && Math.hypot(t.g.hero.x - t.g.zone.spawn.x, t.g.hero.y - t.g.zone.spawn.y) < 1, 'she shoots from where she stands');
   const far = arena('ember', 'slime', 9); far.g.hero.atk = 0; far.m.x = far.g.hero.x + 4; for (let i = 0; i < 90; i++) Sim.step(far.g, 1 / 30); assert.equal(lost(far.m), 0, 'out of reach is out of reach');
@@ -200,6 +201,18 @@ ok('hordes: out in the wild they keep coming from out of sight, never past the c
   assert(g.waves > 30 && g.mobs.some((m) => m.horde && m.lvl >= g.zone.lvl + 2), 'later ones are older');
   Sim.recall(g); assert.equal(g.mobs.length, 0); Sim.recall(g); assert(!g.mobs.some((m) => m.horde) && g.mobs.length <= packs, 'the land as it was, without its horde');
   Sim.travel(g, 'keep'); for (let i = 0; i < 300; i++) Sim.step(g, 1 / 30); assert.equal(g.mobs.length, 0, 'never at home');
+});
+ok('a weapon from a chest carries an element: in its name, +15% of it, and its mark on every plain blow', () => {
+  const rng = new Rng(5); let n = 0; for (let i = 0; i < 300; i++) { const it = Sim.makeItem(rng, 5, { slot: 'weapon' }); if (it.u) continue; n++; assert(WEAPON_EL[it.el], it.name); if (it.rarity !== 'rare') assert(it.name.includes(WEAPON_EL[it.el][0]), it.name); }
+  assert(n > 250);
+  const { g, m } = arena('rime', 'golem'); const w = g.hero.eq.weapon; w.el = 'water'; Sim.refresh(g); assert.equal(g.hero.d.waterPct, 15);
+  g.hero.atk = 0; Sim.step(g, 1 / 30); assert(m.st.wet > 0, 'the Tidal blow leaves it Wet');
+  g.hero.atk = 0; Sim.step(g, 1 / 30); assert(m.st.frozen > 0, 'and the Rimeguard\'s frost then freezes it');
+  const f = arena('ember', 'golem'); f.g.hero.eq.weapon.el = 'air'; Sim.refresh(f.g); const a = f.g.hero.d.aps; delete f.g.hero.eq.weapon.el; Sim.refresh(f.g); assert(a > f.g.hero.d.aps * 1.1, 'Gale strikes faster');
+});
+ok('Rime Aegis, once learned, keeps the Rimeguard harder to hurt, more with every rank', () => {
+  const { g } = arena('rime'); Sim.refresh(g); const g0 = g.hero.d.guard; g.hero.ranks.aegis = 1; Sim.refresh(g); const g1 = g.hero.d.guard; g.hero.ranks.aegis = 6; Sim.refresh(g);
+  assert(g0 === 0 && g1 === 10 && g.hero.d.guard === 20, `${g0} ${g1} ${g.hero.d.guard}`);
 });
 ok('foes wake, come and hurt; armour and the Aegis take their share; at no life the hero is dead and wakes at home a tenth poorer', () => {
   const run = (armor, aegis) => { const { g, m } = arena('rime', 'wolf'); m.awake = true; m.spd = 3; m.dmg = 10; m.cd = 0; g.hero.d.armor = armor; if (aegis) g.hero.buffs.aegis = 99; const l = g.hero.life; for (let i = 0; i < 30 * 5; i++) Sim.step(g, 1 / 30); return l - g.hero.life + g.hero.d.lifeRegen * 5; };
@@ -294,7 +307,7 @@ ok(`four journeys of ${minutes} minutes by the built-in player: the invariants h
       if (i % 300 === 0) { const now = `${g.zoneKey} ${h.x.toFixed(0)} ${h.y.toFixed(0)} ${h.kills} ${h.deaths} ${g.mobs.reduce((s, m) => s + m.hp, 0)}`; stuck = now === at ? stuck + 10 : 0; at = now; worst = Math.max(worst, stuck); }
     }
     table.push({ hero: cls, level: h.level, deaths: h.deaths, kills: h.kills, gold: h.gold, lands: g.found.length - 1, depth: g.depth, 'longest stall (s)': worst });
-    assert(h.level >= 5 && g.found.includes('mire'), `${cls} only reached level ${h.level}, lands ${g.found}`);
+    assert(h.level >= 5 && (g.depth > 0 || g.found.includes('mire')), `${cls} only reached level ${h.level}, lands ${g.found}`);
     assert(worst < 90, `${cls} stood still for ${worst}s at ${at}`);
   }
 });

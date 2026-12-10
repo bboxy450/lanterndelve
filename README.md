@@ -23,8 +23,8 @@ you choose where to stand, what to wear and which skills to deepen.
 
 ## What is in it
 
-- **You move, the hero fights.** The plain attack strikes the nearest foe in reach whenever it is
-  ready: a blade sweeps everything in front, a bolt flies at the one. Every skill you have learned casts
+- **You move, the hero fights.** The plain attack strikes whenever a foe is in reach: a blade cuts
+  every foe in a ring around you, a bolt flies at the nearest one. Every skill you have learned casts
   itself as soon as it is ready and has something worth casting at: a bolt at the nearest foe, a
   burst where they are thickest, a ring when they are close, a shield when they press in. Skills cost
   nothing but their cooldown. Your part is where to stand: walk out of the red, away from bolts, and
@@ -64,6 +64,12 @@ you choose where to stand, what to wear and which skills to deepen.
 - **Packs and champions.** 25 kinds of foe: some walk up and hit, some keep away and shoot, some
   charge from afar, some hex. About one pack in seven is led by a champion with a name of its own:
   Swift, Stout, Burning, Frostbound, Volatile or Leeching. A champion leaves a hoard to choose from.
+- **Weapons carry an element.** Every weapon from a chest is Burning, Tidal, Tarred, Rime, Charged,
+  Venom or Gale: +15% damage of that element, and every plain blow leaves its mark (Burn, Wet, Oil,
+  Chill, Poison), throws a spark (Charged) or comes faster (Gale). A Tidal spear on the Rimeguard
+  wets what her Frost then freezes.
+- **Rime Aegis keeps the Rimeguard standing.** Once learned she always takes 10% less, 2% less again
+  with every rank; cast, she takes 60% less for 8 seconds.
 - **Things to wear.** A weapon, an off hand, head, body, feet and two charms. Items are plain, magic
   (one or two properties), rare (three or four) or unique: ten one-of-a-kind things, each with a rule
   of its own, such as the Copper Rod (conducted lightning arcs at full strength) or the Wisp Jar (a

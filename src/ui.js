@@ -5,7 +5,7 @@
 
 // Plain DOM helpers: pixel icons, item pictures, modals, toasts, tooltips. No framework.
 
-import { RARITY, SLOTS, STAT_TEXT, ELEMENTS, REACTIONS, HEROES, SKILLS } from './data.js';
+import { RARITY, SLOTS, STAT_TEXT, ELEMENTS, REACTIONS, HEROES, SKILLS, WEAPON_EL } from './data.js';
 import { renderIcon } from './gfx.js';
 import { model } from './models.js';
 import { itemScore } from './sim.js';
@@ -136,6 +136,7 @@ export function itemTip(it, worn = undefined, note = '') {
   const [rname, color] = RARITY[it.rarity], out = [`<h4 style="color:${color}">${it.name}</h4><div class="threat" style="color:#9a93a8">${rname ? rname + ' ' : ''}${it.kind && it.kind !== 'x' && it.rarity !== 'plain' ? it.kind : SLOTS[it.slot][0]} · level ${it.ilvl}</div>`];
   if (it.base.dmg) out.push(`<div><b>${it.base.dmg[0]} to ${it.base.dmg[1]}</b> damage · <b>${it.base.aps}</b> blows a second</div>`);
   for (const k in it.base) if (k !== 'dmg' && k !== 'aps') out.push(`<div>${line(k, it.base[k])}</div>`);
+  if (it.el) out.push(`<div style="color:${ELEMENTS[it.el].color}"><b>${ELEMENTS[it.el].name}</b> · +15% ${ELEMENTS[it.el].name} damage. ${WEAPON_EL[it.el][1]}</div>`);
   for (const k in it.stats) out.push(`<div style="color:#7fb4ff">${line(k, it.stats[k])}</div>`);
   if (it.text) out.push(`<div style="color:#ff9a3a">${it.text}</div>`);
   if (worn !== undefined) { const d = itemScore(it) - itemScore(worn); out.push(worn ? `<div class="threat" style="color:${d > 0 ? '#7de08a' : '#ff8a70'}">${d > 0 ? 'Better' : 'No better'} than your ${worn.name}</div>` : '<div class="threat" style="color:#7de08a">Nothing worn there yet</div>'); }

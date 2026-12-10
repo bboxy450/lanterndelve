@@ -46,7 +46,7 @@ export const SKILLS = {
   downpour: S('Downpour', 'water', 'burst', 'cloud', 6, 6, 'Rain over a wide patch of ground for 5 seconds: foes in it are Wet and slowed.', { dmg: 0.2, r: 3.4, range: 9, mark: ['wet', 3], zone: { dur: 5, tick: 0.5, dmg: 0.2, slow: 2 } }),
   thunderhead: S('Thunderhead', 'storm', 'buff', 'bolt', 10, 14, 'For 10 seconds a cloud follows you and strikes a foe near you again and again.', { dur: 10, strike: { every: 0.6, dmg: 1.3, range: 6.5 } }),
   shards: S('Ice Shards', 'frost', 'bolt', 'flake', 1, 0.8, 'Three shards of ice in a fan. They Chill what they hit.', { dmg: 0.9, speed: 12, n: 3, spread: 0.2, mark: ['chill', 3] }),
-  aegis: S('Rime Aegis', 'frost', 'buff', 'shield', 2, 10, 'For 8 seconds you take half damage, and whatever strikes you is Chilled.', { dur: 8, ward: 0.5, chillBack: 3 }),
+  aegis: S('Rime Aegis', 'frost', 'buff', 'shield', 2, 10, 'Learned, it hardens you: you always take 10% less, and 2% less again with every rank. Cast, for 8 seconds you take 60% less, and whatever strikes you is Chilled.', { dur: 8, ward: 0.4, chillBack: 3, guard: [8, 2] }),
   blizzard: S('Blizzard', 'frost', 'burst', 'cloud', 6, 7, 'A storm of ice over a patch of ground for 5 seconds.', { dmg: 0.3, r: 3.4, range: 9, mark: ['chill', 2], zone: { dur: 5, tick: 0.5, dmg: 0.4 } }),
   slam: S('Glacial Slam', 'frost', 'nova', 'crack', 10, 9, 'Strike the ground. Everything near you is hurt and Frozen.', { dmg: 1.7, r: 3.4, freeze: 2.2 }),
   knives: S('Throwing Knives', 'air', 'bolt', 'fan', 1, 0.5, 'Three knives in a fan. Each passes through the first foe it meets.', { dmg: 0.65, speed: 15, n: 3, spread: 0.16, pierce: 1 }),
@@ -55,14 +55,15 @@ export const SKILLS = {
   whirl: S('Whirling Steel', 'air', 'nova', 'daggers', 10, 5, 'Spin with both blades: three quick cuts at everything near you.', { dmg: 0.75, r: 2.5, hits: 3 }),
 };
 
-// Heroes. `basic` is the plain attack, struck by itself at the nearest foe in reach; `grow` is the life a level adds.
+// Heroes. `basic` is the plain attack, struck by itself whenever a foe is in reach: a blade cuts every foe in a ring
+// `range` around you, a bolt (`shot`) flies at the nearest. `grow` is the life a level adds.
 // POWER multiplies every hero's damage: a hero here fights hordes, not packs.
 export const POWER = 1.3;
 export const HEROES = {
-  ember: { name: 'Ember Warden', blurb: 'Soaks foes in oil and sets them alight.', els: ['fire', 'oil'], life: 70, grow: [9], basic: { range: 1.4, aps: 1.25, el: 'fire', mark: ['burn', 1] }, skills: ['flask', 'wave', 'flamesentry', 'wildfire'], sig: 'A lantern on a staff: your blows leave Burn.' },
+  ember: { name: 'Ember Warden', blurb: 'Soaks foes in oil and sets them alight.', els: ['fire', 'oil'], life: 70, grow: [9], basic: { range: 2.0, aps: 1.25, el: 'fire', mark: ['burn', 1] }, skills: ['flask', 'wave', 'flamesentry', 'wildfire'], sig: 'A lantern on a staff: your blows leave Burn.' },
   tide: { name: 'Tidecaller', blurb: 'Drenches the field, then calls the lightning.', els: ['water', 'storm'], life: 52, grow: [6], basic: { range: 7.5, aps: 1.2, el: 'storm', shot: 13 }, skills: ['splash', 'chain', 'downpour', 'thunderhead'], sig: 'A storm glass: your plain attack is a bolt of lightning.' },
-  rime: { name: 'Rimeguard', blurb: 'Stands behind a wall of ice and freezes what comes.', els: ['frost', 'water'], life: 84, grow: [11], basic: { range: 1.7, aps: 1.2, el: 'frost', mark: ['chill', 1.5] }, skills: ['shards', 'aegis', 'blizzard', 'slam'], sig: 'An ice spear: long reach, and your blows Chill.' },
-  dusk: { name: 'Duskblade', blurb: 'Strikes fast and often, and is gone before the answer comes.', els: ['air', 'earth'], life: 60, grow: [7], basic: { range: 1.3, aps: 1.9, el: 'air', dmg: 0.72 }, skills: ['knives', 'step', 'venom', 'whirl'], sig: 'A blade in each hand: quick blows, each a little lighter.' },
+  rime: { name: 'Rimeguard', blurb: 'Stands behind a wall of ice and freezes what comes.', els: ['frost', 'water'], life: 84, grow: [11], basic: { range: 2.3, aps: 1.2, el: 'frost', mark: ['chill', 1.5] }, skills: ['shards', 'aegis', 'blizzard', 'slam'], sig: 'An ice spear: long reach, and your blows Chill.' },
+  dusk: { name: 'Duskblade', blurb: 'Strikes fast and often, and is gone before the answer comes.', els: ['air', 'earth'], life: 60, grow: [7], basic: { range: 1.8, aps: 1.9, el: 'air', dmg: 0.72 }, skills: ['knives', 'step', 'venom', 'whirl'], sig: 'A blade in each hand: quick blows, each a little lighter.' },
 };
 // Perks: what a level can offer besides a skill. Each card adds `n` to the hero's `stat` once more, up to `max` times.
 // area: skills reach further; bolts: more bolts in every throw; magnet: gold and draughts come from further off;
@@ -149,6 +150,13 @@ export const DEPTH_LEVELS = 26; // each time the King falls the Gloom goes deepe
 
 // --- items ------------------------------------------------------------------------------------------------------
 // What a hero wears: slot -> [name, how many, icon].
+// Every weapon from a chest carries an element: [word in its name, what its blows do, the mark they leave].
+// It also gives +15% damage of that element. Air leaves no mark but strikes faster; Storm throws a spark instead.
+export const WEAPON_EL = {
+  fire: ['Burning', 'Your blows Burn.', 'burn'], water: ['Tidal', 'Your blows leave foes Wet.', 'wet'], oil: ['Tarred', 'Your blows leave foes Oiled.', 'oil'],
+  frost: ['Rime', 'Your blows Chill.', 'chill'], storm: ['Charged', 'Your blows throw a spark at a foe nearby.', null], earth: ['Venom', 'Your blows Poison.', 'poison'],
+  air: ['Gale', 'Your blows come 12% faster.', null],
+};
 export const SLOTS = { weapon: ['Weapon', 1, 'sword'], offhand: ['Off hand', 1, 'shield'], head: ['Head', 1, 'helm'], body: ['Body', 1, 'pouch'], feet: ['Feet', 1, 'boot'], charm: ['Charm', 2, 'gem'] };
 // Base items: [name, art, what it always gives at item level 1]. Damage and armour grow with the item's level.
 export const BASES = {
@@ -177,9 +185,9 @@ export const STAT_TEXT = {
 };
 // Uniques: one of a kind, each with a rule of its own (`u`, read by sim.js) on top of its numbers.
 export const UNIQUES = [
-  { slot: 'weapon', name: 'Copper Rod', art: 'bolt', base: { dmg: [4, 7], aps: 1.1 }, stats: { stormPct: 30, cdPct: 8 }, u: 'rod', text: 'Conducted lightning arcs at full strength, not half.' },
-  { slot: 'weapon', name: 'Flint and Steel', art: 'burst', base: { dmg: [4, 8], aps: 1 }, stats: { firePct: 25, oilPct: 25 }, u: 'flint', text: 'Explosions are half again as big and as deadly.' },
-  { slot: 'weapon', name: 'Ice Pick', art: 'flake', base: { dmg: [3, 7], aps: 1.2 }, stats: { frostPct: 30 }, u: 'pick', text: 'Shattering a Frozen foe deals triple, not double.' },
+  { slot: 'weapon', name: 'Copper Rod', art: 'bolt', base: { dmg: [4, 7], aps: 1.1 }, stats: { stormPct: 30, cdPct: 8 }, u: 'rod', el: 'storm', text: 'Conducted lightning arcs at full strength, not half.' },
+  { slot: 'weapon', name: 'Flint and Steel', art: 'burst', base: { dmg: [4, 8], aps: 1 }, stats: { firePct: 25, oilPct: 25 }, u: 'flint', el: 'fire', text: 'Explosions are half again as big and as deadly.' },
+  { slot: 'weapon', name: 'Ice Pick', art: 'flake', base: { dmg: [3, 7], aps: 1.2 }, stats: { frostPct: 30 }, u: 'pick', el: 'frost', text: 'Shattering a Frozen foe deals triple, not double.' },
   { slot: 'weapon', name: "Butcher's Cleaver", art: 'axe', base: { dmg: [6, 10], aps: 0.85 }, stats: { dmgPct: 20, lifeOnHit: 2 }, u: 'cleaver', text: 'Every kill gives back a tenth of your life.' },
   { slot: 'offhand', name: 'Wisp Jar', art: 'lantern', base: { cdPct: 6 }, stats: { lifeRegen: 0.8 }, u: 'wisp', text: 'A wisp flies with you and strikes what you strike.' },
   { slot: 'head', name: "Seer's Circlet", art: 'crown', base: { armor: 3, cdPct: 5 }, stats: { skills: 1 }, u: 'circlet', text: 'Every mark you leave lasts half again as long.' },
